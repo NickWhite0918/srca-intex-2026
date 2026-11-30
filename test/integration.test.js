@@ -13,12 +13,19 @@ const { seed, examples } = require('../db/seed');
 const { hashPassword, encrypt, newMfaSecret, totp } = require('../src/security');
 const { submitEntry, publicMetrics } = require('../src/services');
 const { csvCell } = require('../src/routes/admin');
+const crm = require('../src/crm');
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || !new URL(connection).pathname.endsWith('_test')) throw new Error('Set TEST_DATABASE_URL to a dedicated database whose name ends in _test. Integration tests clear only this database.');
 let db, app, sessionStore, config, directory, users;
 const password = crypto.randomBytes(24).toString('hex');
 const csrf = html => html.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
+const contactInput = (extra = {}) => ({ display_name: 'CRM Test Person', email: `${crypto.randomUUID()}@example.test`,
+  country: 'Solomon Islands', type: 'business', organization: 'Synthetic organization', organization_role: 'Coordinator',
+  phone: '+677 555 0100', status: 'New', owner_id: '', ...extra });
+const inquiryInput = (extra = {}) => ({ email: 'repeat-crm@example.test', name: 'Original Sender', type: 'business',
+  country: 'Solomon Islands', message: 'A synthetic inquiry.', consent: 'yes', pillars: ['education'],
+  support_types: ['expertise'], source_page: '/contact', ...extra });
 const entry = (extra = {}) => ({ id: crypto.randomUUID(), initiativeId: examples[0].id, type: 'people_served', date: '2026-11-29', peopleServed: 7, latitude: -9.43, longitude: 159.95, note: 'Private testing note', photos: [], consents: [], ...extra });
 async function login(role = 'admin') {
   const user = users[role], agent = request.agent(app);
@@ -146,4 +153,231 @@ test('bad metrics, future dates, missing guardian consent details, and malformed
   const assetId = crypto.randomUUID(), body = entry({ photos: [{ id: assetId, altText: 'An empty classroom', hasPeople: false }] });
   await agent.post('/api/field/entries').set('X-CSRF-Token', token).send(body).expect(201);
   await agent.put(`/api/field/entries/${body.id}/photos/${assetId}`).set('X-CSRF-Token', token).set('Content-Type', 'image/png').send(Buffer.from('not a photo')).expect(400);
+});
+
+test('CRM creates and edits contacts, preserves sender snapshots, and manages related people', async () => {
+  const admin = await login(), input = contactInput({ email: 'MANUAL@example.test', owner_id: users.editor.id });
+  const newForm = await admin.agent.get('/admin/contacts/new').expect(200);
+  assert.match(newForm.text, /New contact/);
+  const created = await admin.agent.post('/admin/contacts').type('form').send({ ...input, _csrf: admin.token }).expect(303);
+  const id = created.headers.location.split('/').pop();
+  let contact = await db('contacts').where({ id }).first();
+  assert.equal(contact.email, 'manual@example.test');
+  const duplicate = await admin.agent.post('/admin/contacts').type('form').send({ ...input, _csrf: admin.token }).expect(409);
+  assert.match(duplicate.text, /already uses that email/);
+  assert.match(duplicate.text, /value="CRM Test Person"/);
+  await submitInquiryForTest({ email: contact.email });
+  contact = await db('contacts').where({ id }).first();
+  await admin.agent.post('/admin/contacts/'+id).type('form').send({ ...input, email: 'changed@example.test',
+    display_name: 'Changed profile', version: contact.version, _csrf: admin.token }).expect(303);
+  assert.equal((await db('inquiries').where({ contact_id: id }).first()).sender_name, 'Original Sender');
+  assert.equal((await db('inquiries').where({ contact_id: id }).first()).sender_email, 'manual@example.test');
+  const detail = await admin.agent.get('/admin/contacts/'+id).expect(200);
+  assert.match(detail.text, /Original Sender/);
+  contact = await db('contacts').where({ id }).first();
+  await admin.agent.post('/admin/contacts/'+id+'/people').type('form').send({ display_name: '<script>Person</script>',
+    email: 'EXTRA@example.test', phone: '', organization_role: 'Partner', version: contact.version, _csrf: admin.token }).expect(303);
+  let person = await db('contact_people').where({ contact_id: id }).first();
+  assert.equal(person.email, 'extra@example.test');
+  assert.match((await admin.agent.get('/admin/contacts/'+id)).text, /&lt;script&gt;Person/);
+  contact = await db('contacts').where({ id }).first();
+  await admin.agent.get('/admin/contacts/'+id+'/people/'+person.id+'/edit').expect(200);
+  await admin.agent.post('/admin/contacts/'+id+'/people/'+person.id).type('form').send({ display_name: 'Updated Person',
+    email: '', phone: '+677 555 0101', organization_role: 'Director', version: contact.version, _csrf: admin.token }).expect(303);
+  person = await db('contact_people').where({ id: person.id }).first();
+  assert.equal(person.display_name, 'Updated Person');
+  assert.equal(person.email, null);
+  contact = await db('contacts').where({ id }).first();
+  await admin.agent.post('/admin/contacts/'+id+'/people/'+person.id+'/delete').type('form')
+    .send({ version: contact.version, confirm: '', _csrf: admin.token }).expect(400);
+  await admin.agent.post('/admin/contacts/'+id+'/people/'+person.id+'/delete').type('form')
+    .send({ version: contact.version, confirm: 'remove', _csrf: admin.token }).expect(303);
+  assert.equal((await db('contact_people').where({ contact_id: id })).length, 0);
+  await db('staff_users').where({ id: users.editor.id }).update({ active: false });
+  const editForm = await admin.agent.get('/admin/contacts/'+id+'/edit').expect(200);
+  assert.match(editForm.text, /inactive; existing owner/);
+  contact = await db('contacts').where({ id }).first();
+  await admin.agent.post('/admin/contacts/'+id).type('form').send({ ...contactInput({ email: contact.email, owner_id: users.editor.id }), version: contact.version, _csrf: admin.token }).expect(303);
+  assert.equal((await db('contacts').where({ id }).first()).owner_id, users.editor.id);
+  const audits = await db('audit_events').where({ entity_type: 'contact', entity_id: id });
+  assert.ok(audits.some(row => row.action === 'crm.created'));
+  assert.ok(audits.some(row => row.action === 'crm.person-deleted'));
+  assert.ok(audits.every(row => !JSON.stringify(row.detail).includes('example.test')));
+});
+async function submitInquiryForTest(extra) { return require('../src/services').submitInquiry(db, inquiryInput(extra)); }
+
+test('CRM stage saves are versioned, preserve ownership and enforce permissions and CSRF', async () => {
+  const admin = await login(), editor = await login('editor'), viewer = await login('viewer');
+  const contact = await crm.saveContact(db, users.admin, null, contactInput({ owner_id: users.editor.id }));
+  await request(app).get('/api/crm/board').expect(401);
+  await request(app).post('/api/crm/contacts/'+contact.id+'/stage').send({ status: 'Contacted', version: 1 }).expect(403);
+  await viewer.agent.get('/admin/contacts/new').expect(403);
+  await viewer.agent.post('/admin/contacts').type('form').send({ ...contactInput(), _csrf: viewer.token }).expect(403);
+  await viewer.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', viewer.token)
+    .send({ status: 'Contacted', version: 1 }).expect(403);
+  await admin.agent.post('/api/crm/contacts/'+contact.id+'/stage').send({ status: 'Contacted', version: 1 }).expect(403);
+  await admin.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', admin.token)
+    .send({ status: 'Invented stage', version: 1 }).expect(400);
+  const saves = await Promise.all([
+    admin.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', admin.token).send({ status: 'Contacted', version: 1 }),
+    editor.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', editor.token).send({ status: 'In conversation', version: 1 }),
+  ]);
+  assert.deepEqual(saves.map(result => result.status).sort(), [200, 409]);
+  const saved = await db('contacts').where({ id: contact.id }).first();
+  assert.equal(saved.version, 2); assert.equal(saved.owner_id, users.editor.id);
+  assert.equal((await db('audit_events').where({ action: 'crm.stage-changed', entity_id: contact.id })).length, 1);
+  await editor.agent.post('/admin/contacts/'+contact.id+'/stage').type('form')
+    .send({ _csrf: editor.token, status: 'Partner/Donor', version: saved.version }).expect(303);
+  await editor.agent.get('/admin/contacts/export').expect(403);
+  await editor.agent.get('/admin/contacts/'+contact.id+'/delete').expect(403);
+  const viewerBoard = await viewer.agent.get('/admin/contacts').expect(200);
+  assert.doesNotMatch(viewerBoard.text, /class="crm-move-form"/);
+  assert.match(viewerBoard.text, /draggable="false"/);
+});
+
+test('CRM archive and repeat inquiries retain history and owner, then reopen archived leads to New', async () => {
+  const editor = await login('editor');
+  await submitInquiryForTest({});
+  let contact = await db('contacts').where({ email: 'repeat-crm@example.test' }).first();
+  await db('contacts').where({ id: contact.id }).update({ status: 'Closed', owner_id: users.editor.id });
+  await submitInquiryForTest({ message: 'Active repeat keeps the stage.' });
+  contact = await db('contacts').where({ id: contact.id }).first();
+  assert.equal(contact.status, 'Closed');
+  await editor.agent.post('/admin/contacts/'+contact.id+'/notes').type('form')
+    .send({ body: 'Retain this staff note.', version: contact.version, _csrf: editor.token }).expect(303);
+  contact = await db('contacts').where({ id: contact.id }).first();
+  await editor.agent.post('/admin/contacts/'+contact.id+'/archive').type('form')
+    .send({ version: contact.version, _csrf: editor.token }).expect(303);
+  let archived = await db('contacts').where({ id: contact.id }).first();
+  assert.ok(archived.archived_at);
+  const active = await editor.agent.get('/admin/contacts').expect(200);
+  assert.doesNotMatch(active.text, new RegExp('data-contact-id="'+contact.id+'"'));
+  const archiveBoard = await editor.agent.get('/admin/contacts?archive=archived').expect(200);
+  assert.match(archiveBoard.text, new RegExp('data-contact-id="'+contact.id+'"'));
+  assert.doesNotMatch(archiveBoard.text, /class="crm-move-form"/);
+  await editor.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', editor.token)
+    .send({ version: archived.version, status: 'New' }).expect(409);
+  await editor.agent.post('/admin/contacts/'+contact.id+'/restore').type('form')
+    .send({ version: archived.version, _csrf: editor.token }).expect(303);
+  contact = await db('contacts').where({ id: contact.id }).first();
+  assert.equal(contact.status, 'Closed');
+  await crm.setArchived(db, users.editor, contact.id, contact.version, true);
+  archived = await db('contacts').where({ id: contact.id }).first();
+  await submitInquiryForTest({ email: 'REPEAT-CRM@example.test', message: 'Reopen archived lead.' });
+  const reopened = await db('contacts').where({ id: contact.id }).first();
+  assert.equal(reopened.archived_at, null); assert.equal(reopened.archived_by, null);
+  assert.equal(reopened.status, 'New'); assert.equal(reopened.owner_id, users.editor.id);
+  assert.ok(reopened.version > archived.version);
+  assert.equal((await db('inquiries').where({ contact_id: contact.id })).length, 3);
+  assert.equal((await db('contact_notes').where({ contact_id: contact.id })).length, 1);
+  assert.equal((await db('audit_events').where({ action: 'crm.reopened-by-inquiry', entity_id: contact.id })).length, 1);
+});
+
+test('CRM permanent deletion is confirmed, admin-only, transactional and leaves a minimal audit event', async () => {
+  const admin = await login(), editor = await login('editor');
+  await submitInquiryForTest({});
+  let contact = await db('contacts').first();
+  await crm.addNote(db, users.admin, contact.id, { body: 'Private note not copied into deletion audit.', version: contact.version });
+  contact = await db('contacts').where({ id: contact.id }).first();
+  await crm.savePerson(db, users.admin, contact.id, null, { display_name: 'Additional Person', email: 'extra@example.test', version: contact.version });
+  contact = await db('contacts').where({ id: contact.id }).first();
+  await admin.agent.post('/admin/contacts/'+contact.id+'/delete').type('form')
+    .send({ version: contact.version, confirm_email: contact.email, _csrf: admin.token }).expect(409);
+  await crm.setArchived(db, users.admin, contact.id, contact.version, true);
+  contact = await db('contacts').where({ id: contact.id }).first();
+  const confirmation = await admin.agent.get('/admin/contacts/'+contact.id+'/delete').expect(200);
+  assert.match(confirmation.text, /1 inquiries/); assert.match(confirmation.text, /1 notes/); assert.match(confirmation.text, /1 related people/);
+  await editor.agent.post('/admin/contacts/'+contact.id+'/delete').type('form')
+    .send({ version: contact.version, confirm_email: contact.email, _csrf: editor.token }).expect(403);
+  await admin.agent.post('/admin/contacts/'+contact.id+'/delete').type('form')
+    .send({ version: contact.version, confirm_email: 'wrong@example.test', _csrf: admin.token }).expect(400);
+  assert.equal((await db('contacts').where({ id: contact.id })).length, 1);
+  await admin.agent.post('/admin/contacts/'+contact.id+'/delete').type('form')
+    .send({ version: contact.version, confirm_email: contact.email, _csrf: admin.token }).expect(303);
+  for (const table of ['contacts','inquiries','contact_notes','contact_people']) {
+    assert.equal((await db(table).where(table==='contacts'?{ id: contact.id }:{ contact_id: contact.id })).length, 0);
+  }
+  assert.equal((await db('inquiry_pillars')).length, 0);
+  const deleted = await db('audit_events').where({ action: 'crm.deleted', entity_id: contact.id }).first();
+  assert.deepEqual(deleted.detail, { notes: 1, people: 1, inquiries: 1 });
+  await admin.agent.get('/admin/contacts/'+contact.id).expect(404);
+});
+
+test('CRM board and list paginate beyond 200 with accurate filters, escaped fragments and admin CSV', async () => {
+  const admin = await login();
+  const rows = Array.from({ length: 221 }, (_, i) => ({ id: crypto.randomUUID(), email: 'page-'+i+'@example.test',
+    display_name: i===0?'100% _ <script>synthetic</script>':'Page Person '+i, country: 'Solomon Islands',
+    type: 'business', status: 'New', owner_id: users.admin.id }));
+  await db('contacts').insert(rows);
+  const board = await admin.agent.get('/admin/contacts').expect(200);
+  assert.match(board.text, /id="crm-total">221<\/strong> matching/);
+  assert.equal((board.text.match(/class="crm-card"/g)||[]).length, 50);
+  assert.match(board.text, /crm-load-more/);
+  const seen = new Set();
+  for (let page=1;page<=5;page++) {
+    const batch = await admin.agent.get('/api/crm/contacts').query({ status: 'New', page }).expect(200);
+    for (const match of batch.body.html.matchAll(/data-contact-id="([^"]+)"/g)) { assert.ok(!seen.has(match[1])); seen.add(match[1]); }
+    assert.equal(batch.body.total, 221); assert.equal(batch.body.hasMore, page<5);
+  }
+  assert.equal(seen.size, 221);
+  await admin.agent.get('/api/crm/board?status=Unknown').expect(400);
+  await admin.agent.get('/api/crm/contacts?page=-1').expect(400);
+  const filtered = await admin.agent.get('/api/crm/contacts').query({ q:'100% _', type:'business', owner:users.admin.id }).expect(200);
+  assert.equal(filtered.body.total, 1);
+  assert.match(filtered.body.html, /&lt;script&gt;/); assert.doesNotMatch(filtered.body.html, /<script>synthetic/);
+  const list = await admin.agent.get('/admin/contacts?view=list&page=5').expect(200);
+  assert.equal((list.text.match(/<tr><td>/g)||[]).length, 21);
+  const empty = await admin.agent.get('/api/crm/contacts?owner=unassigned').expect(200); assert.equal(empty.body.total, 0);
+  const exportCsv = await admin.agent.get('/admin/contacts/export').expect(200);
+  assert.match(exportCsv.text, /archived_at/); assert.ok(exportCsv.text.includes('page-220@example.test'));
+});
+
+test('CRM migration preserves foundation data and generated SQL creates the complete schema', async () => {
+  const schema = 'migration_'+crypto.randomBytes(6).toString('hex');
+  await db.transaction(async tx => {
+    await tx.raw('CREATE SCHEMA ??', [schema]); await tx.raw('SET LOCAL search_path TO ??', [schema]);
+    await require('../db/migrations/202611300001_foundation').up(tx);
+    const ownerId=crypto.randomUUID(), contactId=crypto.randomUUID();
+    await tx('staff_users').insert({ id:ownerId, email:'legacy-owner@example.test', display_name:'Legacy owner', password_hash:'synthetic', role:'editor' });
+    await tx('contacts').insert({ id:contactId, email:'legacy@example.test', display_name:'Legacy profile', country:'Solomon Islands', type:'business', status:'In conversation', owner_id:ownerId });
+    await tx('inquiries').insert({ id:crypto.randomUUID(), contact_id:contactId, inquiry_type:'business', message:'Original inquiry', source_page:'/contact', consented_at:tx.fn.now() });
+    await require('../db/migrations/202611300002_crm').up(tx);
+    const migrated=await tx('contacts').where({ id:contactId }).first();
+    assert.equal(migrated.status,'In conversation'); assert.equal(migrated.owner_id,ownerId); assert.equal(migrated.version,1); assert.equal(migrated.archived_at,null);
+    const oldInquiry=await tx('inquiries').first(); assert.equal(oldInquiry.message,'Original inquiry');
+    assert.equal(oldInquiry.sender_snapshot_source,'legacy_contact'); assert.equal(oldInquiry.sender_email,'legacy@example.test');
+    await tx.raw('DROP SCHEMA ?? CASCADE',[schema]);
+  });
+  const exported = 'export_'+crypto.randomBytes(6).toString('hex');
+  await db.transaction(async tx => {
+    await tx.raw('CREATE SCHEMA ??',[exported]); await tx.raw('SET LOCAL search_path TO ??',[exported]);
+    const sql=(await fs.readFile(path.join(__dirname,'../db/schema.sql'),'utf8')).replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,'');
+    await tx.raw(sql);
+    await tx('contact_people').select('*'); await tx('contacts').select('version','archived_at'); await tx('inquiries').select('sender_name','sender_email');
+    await tx.raw('DROP SCHEMA ?? CASCADE',[exported]);
+  });
+});
+
+test('CRM inquiry matching is atomic with simultaneous archive reopen and confirmed deletion', async () => {
+  const { submitInquiry } = require('../src/services');
+  let contact = await crm.saveContact(db, users.admin, null, contactInput({ email:'race@example.test', owner_id:users.editor.id, status:'Closed' }));
+  contact = await crm.setArchived(db, users.admin, contact.id, contact.version, true);
+  await Promise.all([submitInquiry(db, inquiryInput({email:contact.email,message:'First simultaneous inquiry'})),
+    submitInquiry(db, inquiryInput({email:contact.email,message:'Second simultaneous inquiry'}))]);
+  let current = await db('contacts').where({ email:contact.email }).first();
+  assert.equal((await db('contacts').where({ email:contact.email })).length,1);
+  assert.equal((await db('inquiries').where({contact_id:current.id})).length,2);
+  assert.equal(current.status,'New'); assert.equal(current.owner_id,users.editor.id); assert.equal(current.archived_at,null);
+  current = await crm.setArchived(db, users.admin, current.id, current.version, true);
+  const outcomes = await Promise.allSettled([
+    crm.deleteContact(db, users.admin, current.id, {version:current.version,confirm_email:current.email}),
+    submitInquiry(db, inquiryInput({email:current.email,message:'Inquiry racing a confirmed delete'})),
+  ]);
+  assert.equal(outcomes[1].status,'fulfilled');
+  const survivor = await db('contacts').where({email:current.email}).first();
+  assert.ok(survivor); assert.equal(survivor.status,'New'); assert.equal(survivor.archived_at,null);
+  if(outcomes[0].status==='rejected'){
+    assert.equal(outcomes[0].reason.status,409); assert.equal(survivor.id,current.id); assert.equal(survivor.owner_id,users.editor.id);
+  } else assert.notEqual(survivor.id,current.id);
+  assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
 });

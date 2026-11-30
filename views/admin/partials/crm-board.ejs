@@ -1,0 +1,7 @@
+<div class="crm-board" aria-label="CRM pipeline columns">
+<% columns.forEach((stage,index)=>{ %><section class="crm-column" data-stage="<%= stage.status %>" aria-labelledby="crm-stage-<%= index %>">
+<header class="crm-column-heading"><h2 id="crm-stage-<%= index %>"><%= stage.status %></h2><span class="crm-count" aria-label="<%= stage.total %> records"><%= stage.total %></span></header>
+<div class="crm-cards"><% stage.contacts.forEach(contact=>{ %><%- include('crm-card',{contact}) %><% }) %></div>
+<% if(!stage.contacts.length){ %><p class="crm-column-empty">No matching records</p><% } %>
+<% if(stage.hasMore){ %><a class="button small secondary crm-load-more" href="<%= queryLink({view:'list',status:stage.status,page:2}) %>" data-stage="<%= stage.status %>" data-next-page="2">Load more <%= stage.status %> records</a><% } %>
+</section><% }) %></div>

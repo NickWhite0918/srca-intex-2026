@@ -19,15 +19,15 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 11 | Contact | Validated consent-aware inquiry form and receipt |
 | 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; recovery procedure pending |
 | 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export |
-| 14 | Lite CRM | Inquiry/contact list and detail |
-| 15 | Notes / additional contacts | Notes working; additional contact relationships pending |
-| 16 | Ownership / pipeline | Staff owner and New/Contacted/In conversation/Partner-Donor/Closed statuses |
-| 17 | Filtering / CSV | Filters and audited admin CSV; formula neutralization |
+| 14 | Lite CRM | Board/list, search, paginated filters, create/edit, archive/restore and confirmed admin delete; acceptance evidence in CRM.md |
+| 15 | Notes / additional contacts | Notes plus related-person create/edit/admin removal; related people share the parent pipeline |
+| 16 | Ownership / pipeline | Staff owner and five-stage board, drag/form moves, optimistic version checks; archived inquiry reopens New |
+| 17 | Filtering / CSV | Shared board/list filters, 50-row pages/load-more, accurate counts; audited all-record admin CSV with archive flag and formula neutralization |
 | 18 | Auto-reply / notifications | Pending mail provider, templates, verified sending domain |
 | 19 | Spam / rate limits | Honeypot and shared PostgreSQL rate limits; operational monitoring pending |
-| 20 | Repeat submitter | Normalized email matches contact; keeps previous owner/status |
+| 20 | Repeat submitter | Normalized primary email matches; active repeat preserves owner/status; archived repeat restores New and retains owner/history |
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
-| 22 | CRUD on all tables | Partial workflows only; full staff CRUD pending |
+| 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
 | 23 | Site drafts / publishing / history | Pending content-management module |
 | 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
 | 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |

@@ -98,3 +98,7 @@ Build an AWS source bundle with `npm run package:aws`. Deployment is a separate 
 - [AI assistance disclosure](docs/AI-DISCLOSURE.md)
 
 The team must understand and verify the submitted work. Final content, brand approval, normalization workbook, client policies, and course evidence remain the team's responsibility. No third-party open-source license has been applied to this private client project; ownership/handoff must follow the course and client agreement.
+
+## CRM board
+
+The CRM now includes a five-stage board/list, contact create/edit, related people, version-checked moves, archive/restore and confirmed admin deletion. See [CRM guide and migration/demo notes](docs/CRM.md). Browser/accessibility checks use pinned dev-only Playwright and Lighthouse; run npm run test:browser with a dedicated _test database. Physical-phone and independent acceptance checks remain separate from automation.

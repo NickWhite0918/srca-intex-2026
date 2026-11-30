@@ -36,3 +36,11 @@ Deployed as `field-route-b4024f4`; Beanstalk reported successful completion and 
 - Once AI triage exists, evaluate at least 30 realistic inquiries and record accuracy, override behavior, service outage behavior, data sent and running cost.
 
 Keep real screenshots and evidence in the appropriate course board/submission. Record failures and fixes honestly; never recreate before-sprint evidence after the sprint.
+
+## CRM pipeline verification — 2026-11-30
+
+On the CRM feature branch, npm ci, npm run check, npm audit --audit-level=high (zero vulnerabilities), all 15 integration groups against an isolated local PostgreSQL 18.6 database, and npm run package:aws passed. This includes the original eight groups and seven CRM groups for create/edit, related people, role/CSRF guards, two-session stage conflicts, archive/reopen, confirmed deletion, more than 200 records, legacy migration/SQL import, inactive-owner retention and inquiry/deletion races.
+
+The browser suite passed actual password/MFA sign-in and CRM pages in desktop Chromium 158 and iPhone 13 WebKit emulation: create, notes/related people, desktop drag/drop, keyboard/touch stage forms, failed requests, stale tabs, reload persistence, archive/reopen and confirmed deletion. A WebKit page-overflow failure was corrected with containment of the board scroller and retested. Authenticated board Lighthouse accessibility scored 100 using Lighthouse 13.6.0. This score is scoped to the tested CRM board, not a declaration of full-site WCAG conformance.
+
+Synthetic screenshots/results and a report with authentication headers removed are emitted under artifacts/crm-qa; CI uploads these as crm-browser-evidence. Physical iPhone/Android checks and independent team acceptance remain pending. No production/shared database was used, migrated or cleared by these checks. See CRM.md for migration and demo instructions.

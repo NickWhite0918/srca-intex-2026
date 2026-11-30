@@ -49,7 +49,7 @@ function createApp({ config, db }) {
       res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
       res.set('Cache-Control', 'no-store');
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !safeEqual(req.get('X-CSRF-Token') || req.body?._csrf, req.session.csrf)) {
-        return req.path.startsWith('/api/') ? res.status(403).json({ error: 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
+        return req.path.startsWith('/api/') ? res.status(403).json({ error: req.path.startsWith('/api/crm/') ? 'Refresh your CRM session and review the latest board before trying again.' : 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
       }
       next();
     } catch (error) { next(error); }

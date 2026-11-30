@@ -20,15 +20,23 @@ async function submitInquiry(db, body) {
   const source = v.text(body.source_page || '/contact', 'source page', 200);
   if (!source.startsWith('/') || source.startsWith('//')) throw fail('Invalid source page.');
   return db.transaction(async tx => {
-    await tx('contacts').insert({ id: randomUUID(), email, display_name: name, country, type,
+    let [contact] = await tx('contacts').insert({ id: randomUUID(), email, display_name: name, country, type,
       phone: v.text(body.phone || '', 'phone', 60, false), organization,
-      organization_role: v.text(body.organization_role || '', 'organization role', 150, false) }).onConflict('email').ignore();
-    // Repeat inquiries preserve existing staff ownership, pipeline status and contact details.
-    const contact = await tx('contacts').where({ email }).first();
+      organization_role: v.text(body.organization_role || '', 'organization role', 150, false) }).onConflict('email').merge(['email']).returning('*');
+    // The no-op email upsert locks the matched row, including against concurrent deletion.
+    // Active repeats preserve staff ownership, stage and profile; archived matches reopen below.
+    const wasArchived = Boolean(contact.archived_at);
+    const [updated] = await tx('contacts').where({ id: contact.id }).update({
+      version: tx.raw('version + 1'), updated_at: tx.fn.now(),
+      ...(wasArchived ? { archived_at: null, archived_by: null, status: 'New' } : {}),
+    }).returning('*');
+    if (wasArchived) await audit(tx, null, 'crm.reopened-by-inquiry', 'contact', contact.id, { from: contact.status, to: 'New' });
+    contact = updated;
     const id = randomUUID();
     await tx('inquiries').insert({ id, contact_id: contact.id, inquiry_type: type, message,
       giving_range: giving || null, university_program: program || null, source_page: source,
-      newsletter_opt_in: body.newsletter_opt_in === 'yes', consented_at: new Date() });
+      newsletter_opt_in: body.newsletter_opt_in === 'yes', consented_at: new Date(),
+      sender_name: name, sender_email: email, sender_snapshot_source: 'submitted' });
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
