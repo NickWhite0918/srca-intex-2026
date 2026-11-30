@@ -72,6 +72,15 @@ test('inquiries persist, repeat email matches preserve pipeline, and no-consent 
   const result = await staff.get(`/admin/contacts/${contact.id}`).expect(200);
   assert.match(result.text, /&lt;script&gt;/); assert.doesNotMatch(result.text, /<script>alert/);
 });
+
+test('field app canonical URL redirects once and serves the signed-in field workspace', async () => {
+  await request(app).get('/field').expect(302).expect('Location', '/field/');
+  await request(app).get('/field/').expect(302).expect('Location', '/login');
+  const { agent } = await login('editor');
+  const page = await agent.get('/field/').expect(200);
+  assert.match(page.text, /id="entry-form"/);
+  await agent.get('/field').redirects(2).expect(200);
+});
 test('CSRF, anonymous access, and viewer/editor export permissions are enforced on the server', async () => {
   await request(app).post('/inquiries').send({}).expect(403);
   await request(app).get('/api/field/bootstrap').expect(401);
