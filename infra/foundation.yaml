@@ -110,7 +110,8 @@ Resources:
       VPCSecurityGroups: [!Ref DbSecurityGroup]
       PubliclyAccessible: false
       MultiAZ: false
-      BackupRetentionPeriod: 7
+      # This account's free plan rejects retention greater than one day.
+      BackupRetentionPeriod: 1
       AutoMinorVersionUpgrade: true
       DeletionProtection: true
       CopyTagsToSnapshot: true
