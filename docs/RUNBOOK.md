@@ -24,7 +24,7 @@ For rollback, redeploy the previous known-good EB version after checking migrati
 
 ## Backup and restore
 
-Proposed RDS configuration has seven-day automated backups, encrypted storage, deletion protection and snapshot-on-stack-removal. S3 has versioning. These are not a tested restore. Restore RDS to a **separate** instance/subnet group, validate table counts and a sample core flow privately, verify required S3 versions/consent state, then remove only the temporary restore resources after approval. Keep secret/key recovery separate from database backups. Document recovery time and data loss interval based on the actual exercise.
+RDS configuration has one-day automated backup retention (the account's free-plan limit), encrypted storage, deletion protection and snapshot-on-stack-removal. S3 has versioning. These are not a tested restore. Restore RDS to a **separate** instance/subnet group, validate table counts and a sample core flow privately, verify required S3 versions/consent state, then remove only the temporary restore resources after approval. Keep secret/key recovery separate from database backups. Document recovery time and data loss interval based on the actual exercise. Longer backup retention requires an explicitly approved account-plan change.
 
 ## Handoff and cost cleanup
 

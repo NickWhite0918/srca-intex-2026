@@ -47,9 +47,9 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 39 | Triage override logging | Audit infrastructure exists; triage-specific workflow pending |
 | 40 | Draft replies | Pending; human must approve sending |
 | 41 | Donor drafts from field data | Pending; use approved data and review before sending |
-| 42 | HTTPS / audit | Audit events working; HTTPS enforcement configured for production, AWS deployment pending |
+| 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
 | 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
-| 44 | Daily backups | Seven-day RDS automated backups specified in infra; deployment/restore proof pending |
+| 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
 | 45 | Privacy / form consent | Required inquiry consent and optional newsletter; draft privacy copy needs client policy |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
 | 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
@@ -60,7 +60,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 ## Course constraints and evidence still required
 
 - PostgreSQL on RDS/Aurora, Elastic Beanstalk, separate nonoverlapping VPC excluding `10.10.0.0/16`, ALB in at least two AZs, custom DNS, HTTPS redirect, Secrets Manager injection into EB environment.
-- New VPC proposed `10.20.0.0/16`; never modify the existing lab's database, application, network, or DNS records.
+- New VPC deployed at `10.20.0.0/16`; live AWS/DNS/security checks are in DEPLOYMENT.md. Never modify the existing lab's database, application, network, or DNS records.
 - Feature branch merged through a PR: preserve the foundation PR URL and use the same workflow afterward.
 - Database normalization workbook must show each required normal form plus surrogate-key tab. Migrations, `db/schema.sql`, and this repository's diagram do **not** replace that workbook or the final ERD.
 - Sessions demonstrate cookies. OpenStreetMap links alone do **not** demonstrate an external API call: add and document a useful external API integration. Staff inquiry/pipeline dashboard provides the starter management metric.

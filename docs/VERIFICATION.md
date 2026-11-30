@@ -8,6 +8,12 @@ Verification on November 30, 2026: seven integration test groups passed locally 
 
 The foundation uses [feature branch PR #1](https://github.com/NickWhite0918/srca-intex-2026/pull/1); retain its merged history for the course requirement.
 
+## Live deployment checks · November 30, 2026
+
+The Ohio deployment at https://srca.3-06.is404.net passed live HTTPS, DNS, HTTP redirect, `/readyz`, anonymous access denial, password plus MFA, inquiry-to-CRM persistence, idempotent field receipt, private S3 upload, approval publication and consent-withdrawal checks. Database reads confirmed the synthetic record was excluded again afterward. The synthetic staff account was deactivated, the synthetic inquiry marked Closed and field record Rejected; public counters returned to zero. No real client data or owner authenticator secret was used in the test.
+
+AWS checks confirmed an encrypted private RDS instance, one-day automated backup retention, two ALB availability zones, standard app CPU credits, IMDSv2, private versioned S3 and secure runtime-secret references. The database operator tunnel was closed. This does not replace the physical-phone, restore, accessibility or final client handoff exercises below. See [deployment inventory](DEPLOYMENT.md).
+
 ## Required manual checks before claiming release readiness
 
 - Fresh teammate setup from README, using a different local database and no help from the original machine.

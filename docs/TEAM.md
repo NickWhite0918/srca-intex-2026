@@ -4,6 +4,8 @@ The team is Nick (`NickWhite0918`), Jackson (`mccleanjackson`), Tye (`t20buck`),
 
 ## First session
 
+The shared integration site is https://srca.3-06.is404.net. Use separate local databases for development; this shared environment is not a test-suite target. Nick's initial operator access is described in DEPLOYMENT.md. Each staff member should get their own account and authenticator; do not share Nick's password or MFA.
+
 1. Accept the invitation; clone this repository; follow README.md to run it with your own PostgreSQL database.
 2. Ask your AI to read AGENTS.md and the linked docs before generating any feature code. Claude, Cursor and Copilot have small pointer files already included.
 3. Sign in as a staff user you create locally; submit an inquiry; record a field entry; approve it; verify the public counters change. This is the common integration path everyone should understand.

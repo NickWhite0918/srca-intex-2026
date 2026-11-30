@@ -1,0 +1,60 @@
+# Shared AWS environment
+
+Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 first-week budget; no paid-plan upgrade. Region: Ohio (`us-east-2`). The application foundation is an integration/demo starting point; the requirements checklist still applies.
+
+## Inventory
+
+| Item | Value |
+|---|---|
+| Public hostname | https://srca.3-06.is404.net |
+| Application / environment | `srca-intex` / `srca-intex-web` |
+| Environment ID | `e-wmut2e9bjw` |
+| EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
+| Deployed application version / source commit | `foundation-9a40ad6` / `9a40ad6dd251943844450ae9ffe4938e14ab29db` |
+| Platform | Node 24 on AL2023, 6.12.4 |
+| Infrastructure stack | `srca-intex-core` |
+| VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |
+| App capacity | One `t3.micro`, min/max 1, 8-GB gp3, standard CPU credits, IMDSv2 required |
+| Database | `srca-intex-core-database-pabofhkbdvvi`, PostgreSQL 18.3, `db.t4g.micro`, encrypted 20-GB gp3, Single-AZ, private |
+| DB backup retention | One day, daily automated backups; longer retention was rejected by the account free plan |
+| Runtime DB user | `srca_app`, separate from migration owner `srca_owner` |
+| Runtime roles | `srca-eb-service` and `srca-eb-app` instance profile |
+| Private photo bucket | `srca-intex-core-photos-vbu38zb3xlqc`, public access blocked, versioning enabled |
+| Initial staff credential | Secrets Manager secret named `srca-intex/initial-admin`; never copy its value into the repository |
+
+Get exact subnet/security-group/bucket/secret ARNs from the CloudFormation outputs. Runtime access is limited to its three application secrets and project S3 bucket, plus AWS's standard EB web-tier/SSM policies. The runtime profile cannot retrieve the owner password or initial staff credential. Migrations were applied through an SSM port-forwarding tunnel with RDS TLS certificate validation; RDS has no public endpoint.
+
+## Cost controls
+
+AWS budget `srca-first-week-35-usd` has a $35 gross-cost limit and email alerts to the owner at 50%, 80% and 100%. It excludes credits/refunds when measuring costs and covers the **whole account**, including existing lab usage. Its reporting window includes the first deployment week through December 7. This is conservative while project cost-allocation tags become available. A budget notification is not an automatic hard stop; inspect actual and forecast spend in Billing. Do not add capacity or paid services without approval.
+
+Min/max app capacity is fixed at one; there is no NAT gateway, Multi-AZ DB, storage autoscaling, paid AI, email provider, or paid account upgrade. The original planning envelope is $20–35/week before credits; actual low-traffic infrastructure should be lower. Existing lab costs are separate resources but contribute to the account budget.
+
+## DNS and initial access
+
+The professor portal contains a `srca` CNAME to the EB hostname and a separate ACM validation CNAME. Keep the validation record so certificate renewal can work. Both were verified through public DNS.
+
+Nick's initial staff email is `nickwhite0918@gmail.com`. Retrieve the generated password privately from the named Secrets Manager secret, sign in at `/login`, and enroll an authenticator. There is no shared default password or MFA bypass. Create additional staff through the operator CLI; the complete staff-management UI is still a future feature. Never paste passwords or authenticator QR codes into issues, AI chats, screenshots or documents.
+
+## Verification state
+
+- CloudFormation core stack: CREATE_COMPLETE.
+- App health: Green; live `/readyz` returned 200 after schema and runtime-role bootstrap.
+- Public DNS CNAMEs: verified.
+- Instance security group: only project AppSecurityGroup; no direct public app/SSH ingress; IMDSv2 required.
+- Initial staff admin: created, awaiting owner authenticator enrollment.
+- ACM certificate: ISSUED with DNS validation SUCCESS. ALB serves HTTPS on 443 with a TLS 1.2/1.3 policy; port 80 redirects to the canonical HTTPS host. HTTPS homepage and `/readyz` returned 200; HTTP returned 301. ALB spans two availability zones.
+- Live smoke test passed: anonymous staff access denied, inquiry persisted to CRM, password then MFA, field UUID retry receipt, private S3 photo upload, approval publication, consent withdrawal revocation and result exclusion.
+- Synthetic verification contact is labeled and Closed. Its field record is Rejected, the synthetic staff account is inactive, and public counters returned to zero. These retained private fixtures/audit events are not client impact or real inquiries.
+- The deployment-only SSM database tunnel was closed after verification; no permanent public database or SSH access was opened.
+- Physical Android offline test, slow-3G timing, full accessibility, backup restore and final client content: pending course/team work.
+
+## Updating the shared environment
+
+Merge reviewed changes to main after CI passes. Package the exact source commit with `npm run package:aws`, upload under a new `srca/` source-bucket key, create a unique EB application version and deploy that version to `srca-intex-web`. Run migrations once as an authorized operator through SSM, before or after deployment as dictated by backward compatibility. Never run integration tests against this database.
+
+After each deployment check health, HTTPS, a real core flow and CPU-credit mode. EB updates can replace listener defaults; retain the application HTTPS redirect and verify the ALB's port-80 redirect after changes. Keep runtime secrets as EB secret references, not ordinary environment plaintext. Record the new source commit/application version here.
+
+## Failed initial attempt
+
+`srca-intex-foundation` is the rolled-back first attempt, rejected for seven-day RDS retention. It did not create a live database. CloudFormation retained an **empty private bucket**, `srca-intex-foundation-photos-g5rtlmfhfwzu`, because the template intentionally retains S3 data. The failed stack and empty bucket are outside the live app and contain no client data; preserve this history until the owner approves exact cleanup. Existing `cougarcalc` lab resources were not changed.
