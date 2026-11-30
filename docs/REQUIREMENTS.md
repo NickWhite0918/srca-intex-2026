@@ -21,12 +21,12 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export |
 | 14 | Lite CRM | Inquiry/contact list and detail |
 | 15 | Notes / additional contacts | Notes working; additional contact relationships pending |
-| 16 | Ownership / pipeline | Staff owner and new/in_progress/waiting/closed statuses |
+| 16 | Ownership / pipeline | Staff owner and New/Contacted/In conversation/Partner-Donor/Closed statuses |
 | 17 | Filtering / CSV | Filters and audited admin CSV; formula neutralization |
 | 18 | Auto-reply / notifications | Pending mail provider, templates, verified sending domain |
 | 19 | Spam / rate limits | Honeypot and shared PostgreSQL rate limits; operational monitoring pending |
 | 20 | Repeat submitter | Normalized email matches contact; keeps previous owner/status |
-| 21 | No response in 5 business days | Dashboard calculation; staff manually records response; mail integration pending |
+| 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | Partial workflows only; full staff CRUD pending |
 | 23 | Site drafts / publishing / history | Pending content-management module |
 | 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |

@@ -4,7 +4,9 @@
 
 The Node/Supertest suite runs against a dedicated PostgreSQL database. It checks the page shells and a combined field-shell byte budget, real inquiry persistence and repeat-email matching, missing consent, escaped content, CSRF and access guards, viewer/editor export denial, MFA and token replay, concurrent idempotency, changed-payload conflict retention, ten entries with photo upload retries, approval gating, consent withdrawal, malformed photos and invalid metrics/dates.
 
-Local verification on November 30, 2026: seven integration test groups passed using PostgreSQL 18; syntax checks passed; dependency audit reported zero vulnerabilities after updating Sharp. PostgreSQL 17 is the CI target and must pass CI before the foundation is merged. A desktop browser opened the local homepage successfully. These statements describe software checks, not student-authored course test findings.
+Verification on November 30, 2026: seven integration test groups passed locally using PostgreSQL 18. [GitHub CI also passed with PostgreSQL 17](https://github.com/NickWhite0918/srca-intex-2026/actions/runs/46501303720), including syntax, integration, dependency audit and AWS source packaging. The local audit reported zero vulnerabilities after updating Sharp. YAML syntax checks passed. A desktop browser displayed the homepage and university inquiry form without console errors or horizontal overflow. The browser viewport override did not take effect, so mobile layout verification remains pending. These statements describe software checks, not student-authored course test findings.
+
+The foundation uses [feature branch PR #1](https://github.com/NickWhite0918/srca-intex-2026/pull/1); retain its merged history for the course requirement.
 
 ## Required manual checks before claiming release readiness
 
