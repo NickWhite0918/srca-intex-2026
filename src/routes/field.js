@@ -8,7 +8,8 @@ const staff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
 function mountField(app, { db, config, storage }) {
   const publicDirectory = path.join(__dirname, '../../public/field');
-  app.get('/field', (req, res) => res.redirect('/field/'));
+  // String routes also match a trailing slash by default; only redirect the exact bare path.
+  app.get(/^\/field$/, (req, res) => res.redirect('/field/'));
   app.get('/field/', staff, (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
   app.get('/field/offline.html', (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
   app.get('/field/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(publicDirectory, 'manifest.webmanifest')));
