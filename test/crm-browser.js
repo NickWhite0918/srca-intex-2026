@@ -46,6 +46,7 @@ async function main() {
         await page.getByLabel('Authenticator code').fill(totp(user.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click();
         await page.getByRole('link', { name: 'CRM', exact: true }).click();
+        await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         await page.getByRole('link', { name: 'New contact', exact: true }).click();
         const leadEmail = crypto.randomUUID() + '@example.test', company = 'Synthetic ' + profile.name + ' partner';
         await page.getByLabel('Name', { exact: true }).fill('Synthetic ' + profile.name + ' lead');
@@ -67,6 +68,7 @@ async function main() {
         await page.getByRole('heading', { name: 'Synthetic related person', exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
         await page.getByRole('link', { name: 'CRM', exact: true }).click();
+        await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         const card = () => page.locator('.crm-card[data-contact-id="' + contact.id + '"]');
         if (profile.name === 'desktop') {
           await card().dragTo(page.locator('.crm-column[data-stage="Contacted"]'));
@@ -87,6 +89,7 @@ async function main() {
         assert.equal(await card().getAttribute('data-status'), movedStatus);
         await context.unroute(routePattern);
         const second = await context.newPage(); await second.goto('/admin/contacts');
+        await second.locator('#crm-board-region[data-ready="true"]').waitFor();
         const secondCard = second.locator('.crm-card[data-contact-id="' + contact.id + '"]');
         await secondCard.getByLabel('Move to').selectOption('Closed'); await secondCard.getByRole('button', { name: 'Move' }).click();
         await second.locator('#crm-feedback').filter({ hasText: 'Contact moved to Closed.' }).waitFor();

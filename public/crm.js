@@ -121,4 +121,5 @@
     } catch (error) { announce(error.message, true); }
     finally { delete link.dataset.loading; link.removeAttribute('aria-disabled'); }
   });
+  region.dataset.ready = 'true';
 })();
