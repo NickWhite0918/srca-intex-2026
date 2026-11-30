@@ -14,6 +14,14 @@ The Ohio deployment at https://srca.3-06.is404.net passed live HTTPS, DNS, HTTP 
 
 AWS checks confirmed an encrypted private RDS instance, one-day automated backup retention, two ALB availability zones, standard app CPU credits, IMDSv2, private versioned S3 and secure runtime-secret references. The database operator tunnel was closed. This does not replace the physical-phone, restore, accessibility or final client handoff exercises below. See [deployment inventory](DEPLOYMENT.md).
 
+## Field-page redirect correction · November 30, 2026
+
+The first live smoke check exercised the field API and uploads but missed opening the authenticated field HTML page. The user found `/field/` redirecting to itself. Express's default [non-strict routing](https://expressjs.com/en/5x/api/application/#app.settings.table) let the earlier `/field` string redirect also match `/field/`. The correction uses an exact regular-expression source route for canonicalization.
+
+Reproduced the self-redirect through the actual Express router before the change, then verified it reaches the field HTML handler after the change. [CI for the fix passed all eight integration groups](https://github.com/NickWhite0918/srca-intex-2026/actions/runs/46510790866), including bare-path canonicalization, anonymous login redirection, authenticated field HTML and bounded redirect following. Local full DB tests were blocked by loopback connectivity during this correction; CI used real PostgreSQL. No cookies, staff accounts, queued records or production database schema were reset.
+
+Deployed as `field-route-b4024f4`; Beanstalk reported successful completion and healthy status. Live `/field/` navigation in a separate browser profile reached the normal sign-in page without looping. That profile was not signed in, so authenticated field HTML was verified in CI rather than through the user's live session. The first smoke test's API coverage must not be represented as proof of every browser page.
+
 ## Required manual checks before claiming release readiness
 
 - Fresh teammate setup from README, using a different local database and no help from the original machine.

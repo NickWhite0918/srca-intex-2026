@@ -10,7 +10,7 @@ Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 fir
 | Application / environment | `srca-intex` / `srca-intex-web` |
 | Environment ID | `e-wmut2e9bjw` |
 | EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
-| Deployed application version / source commit | `foundation-9a40ad6` / `9a40ad6dd251943844450ae9ffe4938e14ab29db` |
+| Deployed application version / source commit | `field-route-b4024f4` / `b4024f4c87853b2cec5c6cb6137045f5a5ef4c4e` |
 | Platform | Node 24 on AL2023, 6.12.4 |
 | Infrastructure stack | `srca-intex-core` |
 | VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |

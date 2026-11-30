@@ -26,5 +26,6 @@ This repository is the team's technical source of truth. Read this file, README.
 - New schema changes go into a new dated Knex migration. Coordinate table/field changes before parallel work; update the ERD/data dictionary, SQL export, affected forms, service functions, and tests together.
 - Keep fixtures synthetic. Do not run integration tests against development, shared, or production databases; TEST_DATABASE_URL must identify a dedicated `_test` database.
 - Run `npm run check` and relevant `npm test` cases; use `npm audit` after dependency changes. Record what actually ran. Do not invent manual tests, screenshots, client approval, accessibility compliance or AWS deployment success.
+- Cover signed-in page navigation as well as APIs. Canonical URL redirects must match only their exact source path: Express string routes normally match both trailing-slash forms and can otherwise redirect the destination to itself.
 - Update docs/REQUIREMENTS.md honestly: partial interfaces are not completed features. Keep AI-tool-specific instruction files as pointers here so rules do not drift.
 - Before handing off, summarize behavior changed, why, checks, migrations, and remaining limits. Include a short reproduction/demo path. The team owns review, course submissions, Trello time tracking and FigJam evidence.
