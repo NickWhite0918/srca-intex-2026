@@ -1,0 +1,38 @@
+{
+  "name": "srca-intex-2026",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared SRCA public site, staff workspace and offline field application",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:migrate": "node scripts/database.js migrate",
+    "db:seed": "node scripts/database.js seed",
+    "db:sql": "node scripts/database.js sql",
+    "staff:create": "node scripts/create-staff.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "check": "node scripts/check.js",
+    "package:aws": "node scripts/package-aws.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1181.0",
+    "connect-pg-simple": "10.0.0",
+    "dotenv": "17.4.2",
+    "ejs": "3.1.10",
+    "express": "5.3.0",
+    "express-session": "1.19.0",
+    "helmet": "8.3.0",
+    "knex": "3.3.0",
+    "otpauth": "9.6.0",
+    "pg": "8.23.1",
+    "qrcode": "1.5.4",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "supertest": "7.3.2",
+    "yazl": "3.3.1"
+  }
+}

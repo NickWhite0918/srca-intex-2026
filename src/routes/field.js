@@ -1,0 +1,50 @@
+const express = require('express');
+const path = require('node:path');
+const sharp = require('sharp');
+const { requireRole, audit, rateLimit } = require('../security');
+const { submitEntry, fail } = require('../services');
+const v = require('../validation');
+const staff = requireRole('admin', 'editor', 'viewer');
+const editors = requireRole('admin', 'editor');
+function mountField(app, { db, config, storage }) {
+  const publicDirectory = path.join(__dirname, '../../public/field');
+  app.get('/field', (req, res) => res.redirect('/field/'));
+  app.get('/field/', staff, (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
+  app.get('/field/offline.html', (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
+  app.get('/field/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(publicDirectory, 'manifest.webmanifest')));
+  app.get('/field/sw.js', (req, res) => res.set('Service-Worker-Allowed', '/field/').type('js').sendFile(path.join(publicDirectory, 'sw.js')));
+  app.get('/api/field/bootstrap', staff, async (req, res) => {
+    res.json({ user: req.user, csrf: req.session.csrf, initiatives: await db('initiatives').where({ active: true }).select('id', 'name', 'kind', 'pillar_id').orderBy('name') });
+  });
+  app.post('/api/field/entries', editors, rateLimit(db, config, 'field', 100), async (req, res) => {
+    const result = await submitEntry(db, req.user, req.body);
+    res.status(result.conflict ? 409 : result.duplicate ? 200 : 201).json(result.conflict ? { ...result, error: 'A different version already exists. Both versions were preserved. Ask staff to review Sync conflicts.' } : result);
+  });
+  app.put('/api/field/entries/:entryId/photos/:id', editors, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), async (req, res) => {
+    const id = v.uuid(req.params.id), entryId = v.uuid(req.params.entryId);
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw fail('Upload a JPEG, PNG, or WebP photo under 5 MB.');
+    const result = await db.transaction(async tx => {
+      const entry = await tx('field_entries').where({ id: entryId, recorded_by: req.user.id }).first();
+      if (!entry) throw fail('Entry not found.', 404);
+      const asset = await tx('entry_assets').where({ id, entry_id: entryId }).forUpdate().first();
+      if (!asset) throw fail('Photo not found.', 404);
+      if (asset.uploaded_at) return { id, uploaded: true, duplicate: true };
+      if (entry.status !== 'pending') throw fail('This entry has already been reviewed.', 409);
+      let data;
+      try { data = await sharp(req.body, { limitInputPixels: 40000000 }).rotate().resize(1280, 1280, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer(); }
+      catch { throw fail('This photo could not be read. Choose a JPEG, PNG, or WebP image.'); }
+      const objectKey = `${id}.webp`;
+      await storage.put(objectKey, data);
+      await tx('entry_assets').where({ id }).update({ object_key: objectKey, uploaded_at: new Date() });
+      await audit(tx, req.user.id, 'field.photo-uploaded', 'asset', id, { bytes: data.length });
+      return { id, uploaded: true };
+    });
+    res.json(result);
+  });
+  app.get('/admin/media/:id', staff, async (req, res) => {
+    const asset = await db('entry_assets').where('id', v.uuid(req.params.id)).whereNotNull('uploaded_at').first();
+    if (!asset) return res.sendStatus(404);
+    res.type('webp').set('Cache-Control', 'no-store').send(await storage.get(asset.object_key));
+  });
+}
+module.exports = { mountField };

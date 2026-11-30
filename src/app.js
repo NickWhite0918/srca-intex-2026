@@ -1,0 +1,73 @@
+const express = require('express');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const helmet = require('helmet');
+const session = require('express-session');
+const { Pool } = require('pg');
+const PgStore = require('connect-pg-simple')(session);
+const { safeEqual } = require('./security');
+const { mountAuth } = require('./routes/auth');
+const { mountPublic } = require('./routes/public');
+const { mountAdmin } = require('./routes/admin');
+const { mountField } = require('./routes/field');
+const { createStorage } = require('./storage');
+
+function createApp({ config, db }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(__dirname, '../views'));
+  app.use((req, res, next) => {
+    res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
+    res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
+    next();
+  });
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
+  app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
+  app.get('/readyz', async (req, res) => {
+    try { await db.raw('SELECT 1'); res.json({ status: 'ready' }); }
+    catch { res.status(503).json({ status: 'unavailable' }); }
+  });
+  if (config.production) app.use((req, res, next) => req.secure ? next() : res.redirect(308, `${config.origin}${req.originalUrl}`));
+  app.use('/assets', express.static(path.join(__dirname, '../public'), { maxAge: config.production ? '1h' : 0, index: false }));
+  const sessionPool = new Pool({ ...config.connection, max: 5 });
+  const sessionStore = new PgStore({ pool: sessionPool, tableName: 'sessions', createTableIfMissing: false });
+  sessionStore.on('error', () => console.error('Session store unavailable'));
+  app.use(session({ store: sessionStore, name: 'srca.sid', secret: config.sessionSecret, resave: false, saveUninitialized: false,
+    cookie: { httpOnly: true, secure: config.production, sameSite: 'lax', maxAge: 8 * 3600000 } }));
+  app.use(express.urlencoded({ extended: false, limit: '32kb' }));
+  app.use(express.json({ limit: '96kb' }));
+  app.use(async (req, res, next) => {
+    try {
+      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role').where({ id: req.session.userId, active: true }).first() : null;
+      if (!req.user) delete req.session.userId;
+      req.session.csrf ||= crypto.randomBytes(32).toString('hex');
+      res.locals.user = req.user;
+      res.locals.csrf = req.session.csrf;
+      res.locals.path = req.path;
+      res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
+      res.set('Cache-Control', 'no-store');
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !safeEqual(req.get('X-CSRF-Token') || req.body?._csrf, req.session.csrf)) {
+        return req.path.startsWith('/api/') ? res.status(403).json({ error: 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
+      }
+      next();
+    } catch (error) { next(error); }
+  });
+  const storage = createStorage(config);
+  mountAuth(app, { db, config });
+  mountPublic(app, { db, config, storage });
+  mountAdmin(app, { db, config });
+  mountField(app, { db, config, storage });
+  app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    const status = error.status || (['23503', '23505', '23514', '22P02'].includes(error.code) ? 400 : 500);
+    const message = status < 500 ? error.message : 'We could not complete this request. Please try again.';
+    if (status >= 500) console.error(JSON.stringify({ event: 'request.failed', code: error.code || error.name }));
+    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message });
+    res.status(status).render('message', { title: status === 409 ? 'Review needed' : 'Please check your request', message });
+  });
+  return { app, sessionStore: { close: async () => { await sessionStore.close(); await sessionPool.end(); } } };
+}
+module.exports = { createApp };

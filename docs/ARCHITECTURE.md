@@ -1,0 +1,56 @@
+# Architecture and data flow
+
+## Chosen foundation
+
+One Express process serves EJS public/admin pages and a small JavaScript PWA. PostgreSQL is the shared data authority. This keeps a four-person team on the same stack and avoids a separate frontend API deployment. Public routes, staff routes and field JSON routes call common domain services; do not build three independent applications.
+
+```mermaid
+flowchart LR
+  Visitor[Donor or partner] --> Public[Public EJS pages]
+  Public --> Inquiry[Inquiry service]
+  Inquiry --> DB[(PostgreSQL)]
+  Staff[Staff + MFA] --> Admin[Admin EJS pages]
+  Admin --> DB
+  Phone[Field PWA] --> Queue[(Device IndexedDB queue)]
+  Queue -->|Reconnect / retry UUID| API[Authenticated field API]
+  API --> DB
+  API --> Media[Private photo storage]
+  DB --> Review[Staff review + consent checks]
+  Review --> Approved[Approved result projections]
+  Approved --> Public
+```
+
+## Modules and contracts
+
+| Area | Entry points | Rule |
+|---|---|---|
+| Public | `/`, `/our-work/:pillar`, `/businesses`, `/impact-map`, `/contact` | EJS escapes content; public totals query only approved records. |
+| CRM | `POST /inquiries`, `/admin/contacts` | Normalize email; keep repeat inquiries separately; preserve existing owner/status. |
+| Auth | `/login`, `/login/mfa`, `POST /logout` | Password + verified authenticator code; PostgreSQL session; server roles. |
+| Field bootstrap | `GET /api/field/bootstrap` | Staff identity, active initiative list and current CSRF token; no-store. |
+| Field submission | `POST /api/field/entries` | Client UUID; transaction; identical retry returns receipt; changed payload returns 409 and retains a conflict. |
+| Photo sync | `PUT /api/field/entries/:entryId/photos/:photoId` | Existing owned entry/placeholder, bounded image body, server validation/compression; idempotent receipt. |
+| Review | `POST /admin/entries/:id/review` | Admin/editor; expected version; pending photos block approval; audit every decision. |
+| Withdrawal | `POST /admin/consents/:id/withdraw` | Hide every linked public photo immediately; keep private review/audit evidence. |
+
+The field POST accepts `id`, `initiativeId`, `type`, `date`, typed metrics, GPS or an unavailable-location reason, a private note, `photos[]` metadata and `consents[]`. See `validateEntry` for exact validation. Photo metadata uses `{id, altText, hasPeople}`; consent records use `{id, personName, consentedBy, guardianConsent, consentedAt}`. All IDs are UUIDs generated once on the device. The server supplies staff identity, review state and timestamps; clients cannot approve their own payload by setting a JSON field.
+
+## Database
+
+The migration creates staff users/sessions; pillar/initiative reference tables; CRM contacts, inquiries, pillar/support joins and staff notes; field entries, photo placeholders, consent records and consent joins; conflicts, rate-limit counters and audit events. Relationships use foreign keys and surrogate keys. Multi-selects are join tables. Scalar metrics are explicit typed columns. Money uses fixed precision and the field business form labels revenue as SBD.
+
+The executable schema is the migration history. `npm run db:sql` exports the current foundation create-and-populate SQL for a **new empty** database; it does not replace incremental migrations on an existing database. The final 1NF→2NF→3NF workbook, surrogate-key tab, and detailed ERD remain separate IS 402 deliverables; this starter schema does not claim that process is complete.
+
+People-served totals sum service reports, not unique persons. Visits count approved visit entries. Business employee/revenue displays use the most recent approved dated report, not a sum of snapshots. Public locations are initiative-level coordinates rounded to two decimals in outgoing map links; private entry GPS never goes into the public pages. Staff notes and consent names stay private.
+
+## Offline behavior
+
+The `/field/` service worker caches only the static field shell and its assets. IndexedDB holds the active reference list and complete queued records with photo Blobs. It never caches admin HTML, authentication endpoints, API responses or public media. The same queue module runs in the page and Background Sync worker; foreground/manual retry works when Background Sync is unsupported. First use and staff authentication require a connection.
+
+An entry leaves the device queue only after metadata and every photo have a successful server receipt. A dropped response can be retried with the same UUID without duplicating data. Photos retry as whole, already-compressed files; **byte-range resumable uploads are not implemented**. New conflicting content is preserved for comparison, but a complete staff resolution/edit workflow is still outstanding. Browser data clearing, private-mode storage restrictions, device loss and lack of a device screen lock remain operational risks; the physical-phone test is mandatory before claiming completion.
+
+## Planned AWS deployment
+
+Internet → DNS CNAME → public Application Load Balancer in two public subnets → Beanstalk nginx/Node instance(s) → private RDS PostgreSQL. Private S3 stores photos. ACM terminates HTTPS. Secrets Manager supplies runtime secrets through Beanstalk environment properties. CloudWatch collects bounded-retention logs. One app instance and a Single-AZ database reduce demo cost; the app configuration can scale into both availability zones. This is not database failover redundancy.
+
+Use a new `10.20.0.0/16` VPC in Ohio. Existing school lab resources use different CIDRs and are not part of this application. Details, deployment prerequisites, and cost assumptions are in AWS.md.

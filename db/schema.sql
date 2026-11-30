@@ -1,0 +1,82 @@
+-- Generated from the foundation migration. For a NEW, EMPTY database only.
+BEGIN;
+
+    CREATE TABLE staff_users (
+      id uuid PRIMARY KEY, email text NOT NULL UNIQUE CHECK (email = lower(email)),
+      display_name text NOT NULL, password_hash text NOT NULL,
+      role text NOT NULL CHECK (role IN ('admin','editor','viewer')),
+      mfa_secret text, mfa_last_counter bigint, active boolean NOT NULL DEFAULT true,
+      failed_attempts integer NOT NULL DEFAULT 0, locked_until timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE sessions (sid varchar PRIMARY KEY, sess json NOT NULL, expire timestamptz NOT NULL);
+    CREATE INDEX sessions_expire_idx ON sessions(expire);
+    CREATE TABLE pillars (id text PRIMARY KEY, name text NOT NULL UNIQUE);
+    INSERT INTO pillars VALUES ('education','Education'),('basic-needs','Basic human needs'),('job-creation','Job creation');
+    CREATE TABLE initiatives (
+      id uuid PRIMARY KEY, slug text NOT NULL UNIQUE, name text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('project','business')), pillar_id text NOT NULL REFERENCES pillars(id),
+      summary text NOT NULL DEFAULT '', locality text NOT NULL DEFAULT '',
+      public_latitude numeric(8,5) CHECK(public_latitude BETWEEN -90 AND 90),
+      public_longitude numeric(9,5) CHECK(public_longitude BETWEEN -180 AND 180),
+      is_demo boolean NOT NULL DEFAULT true, active boolean NOT NULL DEFAULT true,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE contacts (
+      id uuid PRIMARY KEY, email text NOT NULL UNIQUE CHECK(email = lower(email)),
+      display_name text NOT NULL, phone text, organization text, organization_role text, country text NOT NULL,
+      type text NOT NULL CHECK(type IN ('donor','funder','university','business','volunteer','other')),
+      status text NOT NULL DEFAULT 'New' CHECK(status IN ('New','Contacted','In conversation','Partner/Donor','Closed')),
+      owner_id uuid REFERENCES staff_users(id), created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE inquiries (
+      id uuid PRIMARY KEY, contact_id uuid NOT NULL REFERENCES contacts(id),
+      inquiry_type text NOT NULL, message text NOT NULL, source_page text NOT NULL,
+      giving_range text, university_program text, newsletter_opt_in boolean NOT NULL DEFAULT false,
+      consented_at timestamptz NOT NULL, staff_responded_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX inquiries_contact_idx ON inquiries(contact_id, created_at DESC);
+    CREATE TABLE inquiry_pillars (inquiry_id uuid REFERENCES inquiries(id) ON DELETE CASCADE, pillar_id text REFERENCES pillars(id), PRIMARY KEY(inquiry_id,pillar_id));
+    CREATE TABLE inquiry_support_types (inquiry_id uuid REFERENCES inquiries(id) ON DELETE CASCADE, support_type text NOT NULL, PRIMARY KEY(inquiry_id,support_type));
+    CREATE TABLE contact_notes (id uuid PRIMARY KEY, contact_id uuid NOT NULL REFERENCES contacts(id), author_id uuid REFERENCES staff_users(id), body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE field_entries (
+      id uuid PRIMARY KEY, initiative_id uuid NOT NULL REFERENCES initiatives(id),
+      recorded_by uuid NOT NULL REFERENCES staff_users(id), occurred_on date NOT NULL,
+      entry_type text NOT NULL CHECK(entry_type IN ('visit','people_served','business_metrics')),
+      people_served integer CHECK(people_served >= 0), employees integer CHECK(employees >= 0),
+      hours numeric(12,2) CHECK(hours >= 0), monthly_revenue numeric(14,2) CHECK(monthly_revenue >= 0),
+      latitude numeric(8,5) CHECK(latitude BETWEEN -90 AND 90), longitude numeric(9,5) CHECK(longitude BETWEEN -180 AND 180),
+      location_unavailable_reason text, note text NOT NULL DEFAULT '',
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      version integer NOT NULL DEFAULT 1, submission_hash text NOT NULL,
+      reviewed_by uuid REFERENCES staff_users(id), reviewed_at timestamptz, review_note text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CHECK ((latitude IS NOT NULL AND longitude IS NOT NULL) OR length(location_unavailable_reason) > 0),
+      CHECK (entry_type <> 'people_served' OR people_served IS NOT NULL)
+    );
+    CREATE INDEX entries_review_idx ON field_entries(status, created_at DESC);
+    CREATE TABLE consents (
+      id uuid PRIMARY KEY, entry_id uuid NOT NULL REFERENCES field_entries(id),
+      person_name text NOT NULL, consented_by text NOT NULL, guardian_consent boolean NOT NULL DEFAULT false,
+      consented_at timestamptz NOT NULL, recorded_by uuid NOT NULL REFERENCES staff_users(id),
+      withdrawn_at timestamptz, withdrawn_by uuid REFERENCES staff_users(id)
+    );
+    CREATE TABLE entry_assets (
+      id uuid PRIMARY KEY, entry_id uuid NOT NULL REFERENCES field_entries(id),
+      alt_text text NOT NULL, has_people boolean NOT NULL, object_key text UNIQUE,
+      uploaded_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE asset_consents (asset_id uuid REFERENCES entry_assets(id), consent_id uuid REFERENCES consents(id), PRIMARY KEY(asset_id, consent_id));
+    CREATE TABLE audit_events (
+      id bigserial PRIMARY KEY, actor_id uuid REFERENCES staff_users(id), action text NOT NULL,
+      entity_type text NOT NULL, entity_id text, detail jsonb NOT NULL DEFAULT '{}',
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE sync_conflicts (id uuid PRIMARY KEY, entry_id uuid NOT NULL REFERENCES field_entries(id), submitted_by uuid NOT NULL REFERENCES staff_users(id), candidate jsonb NOT NULL, received_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz);
+    CREATE TABLE request_limits (key text PRIMARY KEY, hits integer NOT NULL, reset_at timestamptz NOT NULL);
+  
+INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
+INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
+INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;
+COMMIT;

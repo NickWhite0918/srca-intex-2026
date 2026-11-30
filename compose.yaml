@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: srca_development
+      POSTGRES_USER: srca_local
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in your shell before starting Docker}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - srca_local_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U srca_local -d srca_development"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  srca_local_db:
