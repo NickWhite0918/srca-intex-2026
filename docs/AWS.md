@@ -1,0 +1,57 @@
+# AWS deployment plan and costs
+
+**Prepared, not deployed.** Review this concrete configuration and spending with Nick before creating billable resources. Existing class lab resources are separate and must remain untouched. Region: **Ohio (`us-east-2`)**. Proposed hostname: **`srca.3-06.is404.net`**, using the signed-in professor DNS portal; no domain purchase is required.
+
+## Resource configuration
+
+`infra/foundation.yaml` defines a new VPC `10.20.0.0/16`, two public subnets in different AZs, two private database subnets, restricted security groups, a private encrypted 20-GB PostgreSQL `db.t4g.micro`, seven-day automated backups, deletion protection, private versioned S3 and four generated Secrets Manager secrets. It creates no NAT gateway. RDS uses the currently supported regional default PostgreSQL version; record the selected version at deployment. Locally tested on PostgreSQL 18, CI targets 17.
+
+Create an independent Elastic Beanstalk application/environment (`srca-intex` / `srca-intex-web`) on current **Node 24, AL2023**. Use a load-balanced web environment, an application load balancer in both public subnets, minimum 1 / maximum 2 `t3.micro` app instances, 8-GB instance root volume, no SSH/key pair, enhanced health, `/readyz` health check, seven-day logs. App instances use public IPv4 for outbound package/Secrets/S3 access, with inbound HTTP allowed only from the project ALB. RDS remains private. Review EB's automatically added security groups to ensure none opens direct instance access. ALB-to-instance HTTP remains inside this VPC; public traffic must use HTTPS.
+
+The existing VPCs reviewed were `10.0.0.0/16` and `172.31.0.0/16`. Recheck before launch; the course additionally prohibits `10.10.0.0/16`. AWS quotas, account service restrictions and exact regional engine/platform choices must be validated in the actual deployment. The template has not been deployed or AWS-validated yet.
+
+## Low-traffic estimate
+
+Budget estimate before credits, based on a small us-east-2 deployment, roughly 168 hours for a week / 730 for a month:
+
+| Component | Weekly | Monthly |
+|---|---:|---:|
+| 1 t3.micro app + small EBS | $2–3 | $8–11 |
+| ALB hourly charge and light LCU traffic | $4–6 | $17–25 |
+| About 3 public IPv4 addresses (2 ALB, 1 app) | $2.52 | $10.95 |
+| Small PostgreSQL instance + 20 GB storage | $3–6 | $13–26 |
+| Four secrets, S3, backups, logs and light transfer | $1–4 | $3–12 |
+| **Planning envelope with headroom** | **$20–35** | **$60–100** |
+
+These are estimates, not a billing cap. Traffic, scale-out, CPU credits, retained backups/object versions and existing lab resources can add charges. Credit eligibility/remaining balance must be checked privately in Billing; do not publish account billing details in this repository. No paid-plan upgrade or new paid AI/email subscription is included. Use cost allocation tags `Project=srca-intex`, configure budget alerts, and inspect daily usage. Alerts do not stop charges.
+
+Sources checked 2026-11-30: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [VPC IPv4](https://aws.amazon.com/vpc/pricing/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/). Refresh prices before committing to hosting.
+
+## Deployment sequence
+
+1. Confirm resource/spend approval, account free-plan limitations, region, quotas and currently unused hostname. Validate the template with CloudFormation, review a change set, then create only this new stack. Review deletion/snapshot/retention behavior before accepting it.
+2. Request an **ACM public certificate in us-east-2** for `srca.3-06.is404.net`. Add only its supplied validation CNAME in the professor portal. Wait for `Issued`. Do not alter the existing lab certificate's validation record.
+3. Create an EB service role using AWS's recommended enhanced-health/service policies. Create a separate EC2 instance profile with the recommended EB web-tier role policy, `AmazonSSMManagedInstanceCore` for controlled administration, and a project-specific inline policy granting `secretsmanager:GetSecretValue` **only** on RuntimePassword, SessionSecret, MfaKey; `s3:GetObject/PutObject/DeleteObject` only on `PhotoBucket/*`; and `s3:ListBucket` only on PhotoBucket. AWS-managed encryption avoids a custom KMS grant. Never grant the runtime profile access to OwnerPassword or unrelated resources. An administrator, not the app, runs migrations.
+4. Package with `npm run package:aws`. Create the new EB environment using its source ZIP, project VPC/subnets/groups, ALB certificate/listeners, instance profile and settings above. Initial health may be red until DB bootstrap; do not weaken `/readyz` to hide it. Verify selected Node platform supports Secrets Manager environment injection.
+5. Set nonsecret environment values below. Under EB **environment secrets**, map the three secret variables to their individual secret ARNs using `aws:elasticbeanstalk:application:environmentsecrets`. Do not paste secret values into ordinary environment fields, logs, repo files or screenshots. Secrets are fetched at environment boot; rotate via controlled restart/redeploy.
+6. Bootstrap privately: use an authorized Session Manager port-forwarding session through the app instance to the RDS endpoint (no inbound SSH), or an approved temporary VPC administration environment. Run migration/seed scripts as `srca_owner` using the owner secret retrieved privately. For a loopback tunnel, set `DB_TLS_SERVER_NAME` to the actual RDS endpoint and retain CA validation. Run `infra/runtime-grants.sql` through psql and privately set `srca_app`'s password to RuntimePassword. Create the first staff admin through `npm run staff:create` as an operator, then discard owner credentials from the shell. The normal web process uses only `srca_app`.
+7. In the DNS portal add **only** `srca` CNAME → the new EB environment's hostname. ACM's separate CNAME remains. Configure listener 443 with ACM and listener 80 redirect to 443; application HTTPS redirect is a second guard. Verify `/healthz` and `/readyz`, then external HTTPS pages, MFA, inquiry → CRM, field → review → public metric and S3 media/withdrawal. Do not report deployment complete until these pass.
+8. Save resource IDs, deployed commit, selected platform/engine, certificate expiry/renewal status, cost observations and verification evidence in team handoff documentation. Do not record secrets. Exercise backup restore into a separate temporary database before marking backup recovery complete.
+
+| Environment variable | Production value |
+|---|---|
+| NODE_ENV | production |
+| PUBLIC_ORIGIN | https://srca.3-06.is404.net |
+| DB_HOST / DB_PORT / DB_NAME / DB_USER | DatabaseHost output / 5432 / srca / srca_app |
+| DB_PASSWORD | RuntimePassword secret ARN via EB environment secrets |
+| DB_SSL | true (bundled AWS RDS CA is used) |
+| SESSION_SECRET | SessionSecret ARN via EB environment secrets |
+| MFA_ENCRYPTION_KEY | MfaKey ARN via EB environment secrets |
+| STORAGE_DRIVER / S3_BUCKET / AWS_REGION | s3 / PhotoBucket output / us-east-2 |
+| TRUST_PROXY_HOPS | 2 (ALB + nginx; recheck if topology changes) |
+
+Do not set `DATABASE_URL` alongside separate production DB variables. Do not run schema migrations from every app startup. There are no GitHub AWS credentials and no automatic cloud deployment workflow in this foundation.
+
+The professor DNS portal currently offers A/CNAME only. SPF/DMARC TXT records require instructor help or another controlled sending domain. Do not claim email authentication completed because the website's CNAME works.
+
+References: [EB Node platform](https://docs.aws.amazon.com/elasticbeanstalk/latest/platforms/platforms-supported.html#platforms-supported.nodejs), [EB environment secrets](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), [RDS TLS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html), [SSM port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html).

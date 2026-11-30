@@ -1,0 +1,5 @@
+---
+description: Shared SRCA project context and implementation conventions
+alwaysApply: true
+---
+Read AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/REQUIREMENTS.md and docs/TEAM.md. AGENTS.md is the canonical shared instruction file. Do not create a separate stack or duplicate project rules here.

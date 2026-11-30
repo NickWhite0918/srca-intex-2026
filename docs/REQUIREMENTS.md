@@ -1,0 +1,69 @@
+# Requirements and honest status
+
+Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f26), reviewed 2026-11-30, and Nick's 50-feature list. This checklist describes the initial foundation. A page shell or database table does not mean the complete feature is delivered.
+
+**Core path:** public inquiry → CRM → field record/photos → review → approved public results. Add features in small branches through these shared modules.
+
+| # | Feature | Foundation status / next work |
+|---|---|---|
+| 1 | Logo variants | Interim SVG mark only; client-approved full/icon/color/black/white assets needed |
+| 2 | Brand guide | Shared CSS colors/type; final guide and photo direction needed |
+| 3 | Home | Connected shell and approved-data counters |
+| 4 | About | Starter content; client review needed |
+| 5 | Our Work / pillars | Three database-driven pillar pages and initiative detail |
+| 6 | Impact Map | Approved project locations and OpenStreetMap links; embedded map pending |
+| 7 | Our Businesses | Database list and latest approved business snapshot |
+| 8 | Accountability | Shell; approved reports/documents pending |
+| 9 | Get Involved | Donor/university/business paths into conditional inquiry form |
+| 10 | University board | Shell only; board/application workflow pending |
+| 11 | Contact | Validated consent-aware inquiry form and receipt |
+| 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; recovery procedure pending |
+| 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export |
+| 14 | Lite CRM | Inquiry/contact list and detail |
+| 15 | Notes / additional contacts | Notes working; additional contact relationships pending |
+| 16 | Ownership / pipeline | Staff owner and new/in_progress/waiting/closed statuses |
+| 17 | Filtering / CSV | Filters and audited admin CSV; formula neutralization |
+| 18 | Auto-reply / notifications | Pending mail provider, templates, verified sending domain |
+| 19 | Spam / rate limits | Honeypot and shared PostgreSQL rate limits; operational monitoring pending |
+| 20 | Repeat submitter | Normalized email matches contact; keeps previous owner/status |
+| 21 | No response in 5 business days | Dashboard calculation; staff manually records response; mail integration pending |
+| 22 | CRUD on all tables | Partial workflows only; full staff CRUD pending |
+| 23 | Site drafts / publishing / history | Pending content-management module |
+| 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
+| 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |
+| 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |
+| 27 | University scoring / funding | Pending |
+| 28 | Offline PWA | Manifest, icons, scoped offline shell; physical Android install test pending |
+| 29 | Results / photos / GPS | Type-specific form and schema; manual GPS or unavailable reason; private notes |
+| 30 | Offline save / sync | IndexedDB queue, stable UUID, account checks, retry on reconnect; phone exercise pending |
+| 31 | Photo upload / resume | Compressed queued blobs retry independently; whole-file retry, no byte-range resume |
+| 32 | Conflict resolution | Identical retry receipt; changed payload retained and staff comparison; explicit resolution UI pending |
+| 33 | Approved results / as-of | Approved active projects only; visits/served encounters and dated business snapshot |
+| 34 | Mobile first | Responsive shared CSS; full device review pending |
+| 35 | Under 1 MB first load | Automated static/HTML budget passes; measured mobile cold-load evidence pending |
+| 36 | Image compression | Browser resizing and server-validated WebP conversion |
+| 37 | Slow 3G | Small local assets; throttled timing and phone evidence pending |
+| 38 | AI triage | Pending provider, human review, 30 labeled test cases, evaluation |
+| 39 | Triage override logging | Audit infrastructure exists; triage-specific workflow pending |
+| 40 | Draft replies | Pending; human must approve sending |
+| 41 | Donor drafts from field data | Pending; use approved data and review before sending |
+| 42 | HTTPS / audit | Audit events working; HTTPS enforcement configured for production, AWS deployment pending |
+| 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
+| 44 | Daily backups | Seven-day RDS automated backups specified in infra; deployment/restore proof pending |
+| 45 | Privacy / form consent | Required inquiry consent and optional newsletter; draft privacy copy needs client policy |
+| 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
+| 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
+| 48 | Build vs buy | Initial comparison in DECISIONS.md; refine vendor costs and operational fit |
+| 49 | Running costs | Small AWS configuration/estimate in AWS.md; measure after deployment |
+| 50 | Handoff | README, team/AI guide, architecture, schema SQL, deployment and runbook; client handoff pending |
+
+## Course constraints and evidence still required
+
+- PostgreSQL on RDS/Aurora, Elastic Beanstalk, separate nonoverlapping VPC excluding `10.10.0.0/16`, ALB in at least two AZs, custom DNS, HTTPS redirect, Secrets Manager injection into EB environment.
+- New VPC proposed `10.20.0.0/16`; never modify the existing lab's database, application, network, or DNS records.
+- Feature branch merged through a PR: preserve the foundation PR URL and use the same workflow afterward.
+- Database normalization workbook must show each required normal form plus surrogate-key tab. Migrations, `db/schema.sql`, and this repository's diagram do **not** replace that workbook or the final ERD.
+- Sessions demonstrate cookies. OpenStreetMap links alone do **not** demonstrate an external API call: add and document a useful external API integration. Staff inquiry/pipeline dashboard provides the starter management metric.
+- Show real Android offline capture of ten records/photos, reconnect and sync without duplicates; attach actual evidence. Verify slow-3G load, accessibility, backup restore, security configuration, AI evaluation and disclosure.
+- Daily Scrum artifacts/screenshots/time tracking, Trello and FigJam updates remain team work. Do not fabricate evidence or mark planned features complete.
+- Written brief says Thursday **December 3, 2026, 11:59 p.m.**, presentations Friday December 4. An older Canvas snapshot referenced Friday 11 a.m.; follow the earlier written deadline unless the instructor clarifies.

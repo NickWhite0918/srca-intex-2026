@@ -1,0 +1,35 @@
+name: Foundation checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: srca_test
+          POSTGRES_PASSWORD: ci-only-disposable-password
+          POSTGRES_DB: srca_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U srca_test -d srca_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://srca_test:ci-only-disposable-password@localhost:5432/srca_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run package:aws

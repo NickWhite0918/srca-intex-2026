@@ -1,0 +1,1 @@
+Read AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/REQUIREMENTS.md and docs/TEAM.md before changing this repository. AGENTS.md holds the common coding, data, security and team conventions. Keep this file as a pointer to prevent tool-specific rules from drifting.

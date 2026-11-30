@@ -1,0 +1,67 @@
+const QRCode = require('qrcode');
+const { checkPassword, hashPassword, encrypt, decrypt, totp, newMfaSecret, audit, rateLimit } = require('../security');
+const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+function mountAuth(app, { db, config }) {
+  const dummyHash = hashPassword('non-account-placeholder-for-timing-only');
+  app.get('/login', (req, res) => req.user ? res.redirect('/admin') : res.render('login', { title: 'Staff sign in', error: null }));
+  app.post('/login', rateLimit(db, config, 'login', 20), async (req, res) => {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '').slice(0, 200);
+    const user = await db('staff_users').where({ email, active: true }).first();
+    const valid = await checkPassword(password, user?.password_hash || await dummyHash);
+    if (!valid || !user || (user.locked_until && new Date(user.locked_until) > new Date())) {
+      if (user) await db('staff_users').where({ id: user.id }).update({ failed_attempts: db.raw('failed_attempts + 1'), locked_until: db.raw("CASE WHEN failed_attempts >= 9 THEN now() + interval '15 minutes' ELSE locked_until END") });
+      return res.status(401).render('login', { title: 'Staff sign in', error: 'Sign-in failed. Check your details, or wait 15 minutes if this account is temporarily locked.' });
+    }
+    await regenerate(req);
+    req.session.pendingUserId = user.id;
+    req.session.pendingSince = Date.now();
+    res.redirect('/login/mfa');
+  });
+  async function pending(req, res, next) {
+    if (!req.session.pendingUserId || Date.now() - req.session.pendingSince > 5 * 60000) return res.redirect('/login');
+    req.pendingUser = await db('staff_users').where({ id: req.session.pendingUserId, active: true }).first();
+    if (!req.pendingUser) return res.redirect('/login');
+    next();
+  }
+  async function renderMfa(req, res, error = null, status = 200) {
+    let qr = null, secret = null;
+    if (!req.pendingUser.mfa_secret) {
+      req.session.enrollment ||= encrypt(newMfaSecret(), config.encryptionKey);
+      secret = decrypt(req.session.enrollment, config.encryptionKey);
+      qr = await QRCode.toDataURL(totp(req.pendingUser.email, secret).toString(), { width: 220, margin: 1 });
+    }
+    return res.status(status).render('mfa', { title: qr ? 'Set up your authenticator' : 'Verify your sign-in', qr, secret, error });
+  }
+  app.get('/login/mfa', pending, (req, res) => renderMfa(req, res));
+  app.post('/login/mfa', rateLimit(db, config, 'mfa', 20), pending, async (req, res) => {
+    const token = String(req.body.token || '');
+    if (!req.pendingUser.mfa_secret && !req.session.enrollment) return res.redirect('/login/mfa');
+    const secret = decrypt(req.pendingUser.mfa_secret || req.session.enrollment, config.encryptionKey);
+    const delta = /^\d{6}$/.test(token) ? totp(req.pendingUser.email, secret).validate({ token, window: 1 }) : null;
+    const counter = Math.floor(Date.now() / 30000) + (delta || 0);
+    const ok = delta !== null && await db.transaction(async tx => {
+      const current = await tx('staff_users').where({ id: req.pendingUser.id }).forUpdate().first();
+      if (current.mfa_secret && decrypt(current.mfa_secret, config.encryptionKey) !== secret) return false;
+      if (!current.active || (current.mfa_last_counter !== null && counter <= Number(current.mfa_last_counter))) return false;
+      await tx('staff_users').where({ id: current.id }).update({ mfa_secret: encrypt(secret, config.encryptionKey), mfa_last_counter: counter, failed_attempts: 0, locked_until: null });
+      await audit(tx, current.id, 'staff.login', 'staff', current.id);
+      return true;
+    });
+    if (!ok) {
+      req.session.mfaAttempts = (req.session.mfaAttempts || 0) + 1;
+      if (req.session.mfaAttempts >= 5) { await regenerate(req); return res.redirect('/login'); }
+      return renderMfa(req, res, 'That code was invalid or already used. Wait for a new code and try again.', 401);
+    }
+    const id = req.pendingUser.id;
+    await regenerate(req);
+    req.session.userId = id;
+    res.redirect('/admin');
+  });
+  app.post('/logout', async (req, res) => {
+    await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
+    res.clearCookie('srca.sid', { httpOnly: true, secure: config.production, sameSite: 'lax' });
+    res.redirect('/login');
+  });
+}
+module.exports = { mountAuth };
