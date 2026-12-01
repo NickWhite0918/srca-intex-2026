@@ -6,14 +6,14 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 
 | # | Feature | Foundation status / next work |
 |---|---|---|
-| 1 | Logo variants | Interim SVG mark only; client-approved full/icon/color/black/white assets needed |
-| 2 | Brand guide | Shared CSS colors/type; final guide and photo direction needed |
-| 3 | Home | Connected shell and approved-data counters |
-| 4 | About | Starter content; client review needed |
-| 5 | Our Work / pillars | Three database-driven pillar pages and initiative detail |
-| 6 | Impact Map | Approved project locations and OpenStreetMap links; embedded map pending |
+| 1 | Logo variants | Team logo in use: compact mark (header, favicon, app icons) and full logo (footer, About), built by scripts/build-logos.js; one-color black/white versions, editable source files and client approval still needed |
+| 2 | Brand guide | Site palette taken from the logo (navy #0b2a5b, royal blue #1650b0, island green #1e7b34, sun yellow #f6bd16), text pairs checked at 4.5:1+; written guide, typography choice and photo direction needed |
+| 3 | Home | Hero with donate box (one-time/monthly, hands off to a prefilled donor inquiry; no online payment yet), sourced program figures, stacking pillar panels with CSS scroll transitions, approved-data counters, get-involved paths; stand-in Wikimedia Commons landscape photos with credits (no beneficiaries shown); replace with SRCA consented photos (same file names in public/images/, update credits in src/content.js) |
+| 4 | About | Mission, who we serve, how needs are found, how it's run, Solomon Islands context/history, pilots; board/leadership and client review pending |
+| 5 | Our Work / pillars | Pillar overview and per-pillar detail from the client deck, plus database-driven projects and approved results; photos and success stories pending |
+| 6 | Impact Map | Home page has a custom interactive island map (static SVG from public-domain Natural Earth province outlines via geoBoundaries, built by scripts/build-map.js): approved project sites only, project-level coordinates, pillar filters, details panel, keyboard and no-JS fallbacks; /impact-map page still lists locations with OpenStreetMap links |
 | 7 | Our Businesses | Database list and latest approved business snapshot |
-| 8 | Accountability | Shell; approved reports/documents pending |
+| 8 | Accountability | Funding, need identification, verification process, live approved counters and figure sources; annual report, financials, legal status and governance documents pending from client |
 | 9 | Get Involved | Donor/university/business paths into conditional inquiry form |
 | 10 | University board | Shell only; board/application workflow pending |
 | 11 | Contact | Validated consent-aware inquiry form and receipt |

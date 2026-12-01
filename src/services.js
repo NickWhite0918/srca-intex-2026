@@ -134,6 +134,17 @@ async function publicMetrics(db, pillar) {
   const row = await query.select(db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people, count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits, count(*)::int as entries, max(e.occurred_on)::text as as_of")).first();
   return row;
 }
+// Map sites for the public home page: active projects with a project-level public location and at least one
+// approved field entry. Uses the same approval rules as publicMetrics; raw field GPS is never used.
+async function publicMapSites(db) {
+  return db('initiatives as i').join('field_entries as e', function () { this.on('e.initiative_id', 'i.id').andOnVal('e.status', 'approved'); })
+    .where('i.active', true).whereNotNull('i.public_latitude').whereNotNull('i.public_longitude')
+    .groupBy('i.id').orderBy('i.name')
+    .select('i.slug', 'i.name', 'i.kind', 'i.pillar_id', 'i.locality', 'i.summary', 'i.is_demo', 'i.public_latitude', 'i.public_longitude',
+      db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people"),
+      db.raw("count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits"),
+      db.raw('count(*)::int as entries'), db.raw('max(e.occurred_on)::text as as_of'));
+}
 async function publicPhotos(db, assetId) {
   const query = db('entry_assets as a').join('field_entries as e', 'e.id', 'a.entry_id').join('initiatives as i', 'i.id', 'e.initiative_id')
     .where({ 'e.status': 'approved', 'i.active': true }).whereNotNull('a.uploaded_at')
@@ -145,4 +156,4 @@ async function publicPhotos(db, assetId) {
     }).select('a.id', 'a.alt_text', 'i.name').orderBy('a.created_at', 'desc');
   return assetId ? query.where('a.id', assetId) : query.limit(50);
 }
-module.exports = { submitInquiry, validateEntry, submitEntry, reviewEntry, publicMetrics, publicPhotos, fail };
+module.exports = { submitInquiry, validateEntry, submitEntry, reviewEntry, publicMetrics, publicMapSites, publicPhotos, fail };

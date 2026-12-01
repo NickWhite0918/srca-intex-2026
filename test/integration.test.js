@@ -59,6 +59,9 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
+  const home = await request(app).get('/').expect(200);
+  assert.match(home.text, /id="where-we-work"/);
+  assert.doesNotMatch(home.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the public map');
   const field = await request(app).get('/field/offline.html').expect(200);
   let bytes = Buffer.byteLength(field.text);
   for (const asset of ['/assets/site.css','/assets/icon.svg','/assets/field/queue.js','/assets/field/app.js']) { const result = await request(app).get(asset).expect(200); bytes += Buffer.byteLength(result.text || result.body); }
