@@ -8,9 +8,9 @@ const pitches = require('../pitches');
 const content = require('../content');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
-function mountAdmin(app, { db, external }) {
+function mountAdmin(app, { db, external, storage }) {
   mountCRM(app, { db });
-  mountContent(app, { db });
+  mountContent(app, { db, storage });
   app.get('/admin', allStaff, async (req, res) => {
     // Live conditions (src/external.js): today's exchange rate and a field forecast for approved project sites.
     // Each call is capped by a timeout and falls back to the last good value or a short message.

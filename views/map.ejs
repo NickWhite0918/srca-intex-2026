@@ -16,58 +16,58 @@
   const tally = value => `<span class="visually-hidden">${fmt(value)}</span><span aria-hidden="true" data-tally>${fmt(value)}</span>`;
 %>
 <div class="impact">
-  <section class="page-intro compact impact-intro">
-    <p class="eyebrow">OUR IMPACT</p>
+  <section<%- edit('page:impact-intro', 'Impact introduction') %> class="page-intro compact impact-intro">
+    <p class="eyebrow"><%= t('impact.our-impact', 'OUR IMPACT') %></p>
     <h1><%= copy['impact-intro'].heading %></h1>
     <p class="lead"><%= copy['impact-intro'].lead %></p>
   </section>
 
-  <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
+  <% if (banner) { %><img<%- edit('photo:impact-banner', 'Impact banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
   <section class="impact-stats" data-play data-duration="1500" aria-label="Approved results so far">
     <div><span class="impact-stat-value"><%- tally(sites.length) %></span><span class="impact-stat-label"><%= sites.length === 1 ? 'project or business' : 'projects and businesses' %> with approved results</span></div>
-    <div><span class="impact-stat-value"><%- tally(metrics.people) %></span><span class="impact-stat-label">people served, counted per visit</span></div>
-    <div><span class="impact-stat-value"><%- tally(metrics.visits) %></span><span class="impact-stat-label">approved field visits</span></div>
-    <div><span class="impact-stat-value"><%- tally(metrics.entries) %></span><span class="impact-stat-label">approved field reports</span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.people) %></span><span class="impact-stat-label"><%= t('impact.people-served-counted-per-visit', 'people served, counted per visit') %></span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.visits) %></span><span class="impact-stat-label"><%= t('impact.approved-field-visits', 'approved field visits') %></span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.entries) %></span><span class="impact-stat-label"><%= t('impact.approved-field-reports', 'approved field reports') %></span></div>
     <p class="impact-asof"><%= asOf ? `Latest approved report: ${asOf}.` : 'Results appear here as soon as staff approve the first field report.' %></p>
   </section>
 
   <section class="impact-section" id="map" aria-labelledby="impact-map-heading">
-    <div class="section-heading"><div><p class="eyebrow">WHERE WE WORK</p><h2 id="impact-map-heading">The impact map.</h2></div><p>Choose a point to see what’s happening there. Filter by focus area, or by projects and businesses. Locations are shown at the project level, never a person’s exact position.</p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.where-we-work', 'WHERE WE WORK') %></p><h2 id="impact-map-heading"><%= t('impact.the-impact-map', 'The impact map.') %></h2></div><p><%= t('impact.choose-a-point-to-see', 'Choose a point to see what’s happening there. Filter by focus area, or by projects and businesses. Locations are shown at the project level, never a person’s exact position.') %></p></div>
     <%- include('partials/island-map', { content, mapSites, mapHeadquarters, sitePhotos }) %>
   </section>
 
   <section class="impact-section" aria-labelledby="impact-pillars-heading">
-    <div class="section-heading"><div><p class="eyebrow">BY FOCUS AREA</p><h2 id="impact-pillars-heading">Where the results come from.</h2></div><p>Live approved results for each focus area, next to SRCA’s own program figures.</p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.by-focus-area', 'BY FOCUS AREA') %></p><h2 id="impact-pillars-heading"><%= t('impact.where-the-results-come-from', 'Where the results come from.') %></h2></div><p><%= t('impact.live-approved-results-for-each', 'Live approved results for each focus area, next to SRCA’s own program figures.') %></p></div>
     <div class="impact-pillars">
       <% pillarResults.forEach(({ id, metrics: m, sites: count }) => { const p = content.pillars[id]; if (!p) return; %>
       <article class="impact-pillar impact-<%= id %>" data-appear>
         <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
         <h3><%= p.heading %></h3>
         <dl class="impact-pillar-stats">
-          <div><dt>Sites</dt><dd><%= fmt(count) %></dd></div>
-          <div><dt>Visits</dt><dd><%= fmt(m.visits) %></dd></div>
-          <div><dt>People served</dt><dd><%= fmt(m.people) %></dd></div>
+          <div><dt><%= t('impact.sites', 'Sites') %></dt><dd><%= fmt(count) %></dd></div>
+          <div><dt><%= t('impact.visits', 'Visits') %></dt><dd><%= fmt(m.visits) %></dd></div>
+          <div><dt><%= t('impact.people-served', 'People served') %></dt><dd><%= fmt(m.people) %></dd></div>
         </dl>
         <p class="impact-program"><strong><%= p.stat.value %></strong> <%= p.stat.label %> <span>(program figure, <%= p.source.split(';')[0].replace('SR&C program data, ', '') %>)</span></p>
-        <a class="quiet-link" href="/our-work/<%= id %>">Projects and results →</a>
+        <a class="quiet-link" href="/our-work/<%= id %>"><%= t('impact.projects-and-results', 'Projects and results →') %></a>
       </article>
       <% }) %>
     </div>
   </section>
 
   <section class="impact-section" aria-labelledby="impact-sites-heading">
-    <div class="section-heading"><div><p class="eyebrow">PROJECTS AND BUSINESSES</p><h2 id="impact-sites-heading">Every site with approved results.</h2></div></div>
-    <% if (!sites.length) { %><div class="empty">No approved field reports have been published yet. Sites appear here once staff approve their first report.</div><% } %>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.projects-and-businesses', 'PROJECTS AND BUSINESSES') %></p><h2 id="impact-sites-heading"><%= t('impact.every-site-with-approved-results', 'Every site with approved results.') %></h2></div></div>
+    <% if (!sites.length) { %><div class="empty"><%= t('impact.no-approved-field-reports-have', 'No approved field reports have been published yet. Sites appear here once staff approve their first report.') %></div><% } %>
     <div class="impact-sites">
       <% sites.forEach(site => { const p = content.pillars[site.pillar_id]; const photo = sitePhotos[site.slug]; %>
       <article class="impact-site impact-<%= site.pillar_id %>" data-appear>
         <% if (photo) { %><img src="/media/<%= photo.id %>" alt="<%= photo.alt_text %>" loading="lazy"><% } else { %><% const band = site.kind === 'business' ? 'business' : site.pillar_id; %><div class="impact-site-band" aria-hidden="true"><span><%= site.kind === 'business' ? 'Business' : (bandLabels[site.pillar_id] || 'Project') %></span><%- bandIcons[band] || '' %></div><% } %>
         <div class="impact-site-body">
-          <p class="impact-site-tags"><span class="tag"><%= site.kind === 'business' ? 'Business' : 'Project' %></span><% if (p) { %><span class="tag"><%= shortNames[site.pillar_id] || p.name %></span><% } %><% if (site.is_demo) { %><span class="tag">Example</span><% } %></p>
+          <p class="impact-site-tags"><span class="tag"><%= site.kind === 'business' ? 'Business' : 'Project' %></span><% if (p) { %><span class="tag"><%= shortNames[site.pillar_id] || p.name %></span><% } %><% if (site.is_demo) { %><span class="tag"><%= t('impact.example', 'Example') %></span><% } %></p>
           <h3><a href="/initiatives/<%= site.slug %>"><%= site.name %></a></h3>
           <p class="muted"><%= site.locality %><%= site.public_latitude === null ? ' · location not mapped' : '' %></p>
           <p><%= site.summary %></p>
-          <dl class="impact-site-stats"><div><dt>Visits</dt><dd><%= fmt(site.visits) %></dd></div><div><dt>People served</dt><dd><%= fmt(site.people) %></dd></div><div><dt>Reports</dt><dd><%= fmt(site.entries) %></dd></div></dl>
+          <dl class="impact-site-stats"><div><dt><%= t('impact.visits-2', 'Visits') %></dt><dd><%= fmt(site.visits) %></dd></div><div><dt><%= t('impact.people-served-2', 'People served') %></dt><dd><%= fmt(site.people) %></dd></div><div><dt><%= t('impact.reports', 'Reports') %></dt><dd><%= fmt(site.entries) %></dd></div></dl>
           <p class="muted impact-site-asof">As of <%= site.as_of %></p>
         </div>
       </article>
@@ -77,32 +77,32 @@
 
   <% if (photos.length) { %>
   <section class="impact-section" aria-labelledby="impact-photos-heading">
-    <div class="section-heading"><div><p class="eyebrow">FROM THE FIELD</p><h2 id="impact-photos-heading">Recent photos.</h2></div><p>Shared only with recorded consent. Staff remove a photo as soon as consent is withdrawn.</p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.from-the-field', 'FROM THE FIELD') %></p><h2 id="impact-photos-heading"><%= t('impact.recent-photos', 'Recent photos.') %></h2></div><p><%= t('impact.shared-only-with-recorded-consent', 'Shared only with recorded consent. Staff remove a photo as soon as consent is withdrawn.') %></p></div>
     <div class="impact-photos"><% photos.forEach(photo => { %><figure><img src="/media/<%= photo.id %>" alt="<%= photo.alt_text %>" loading="lazy"><figcaption><%= photo.name %></figcaption></figure><% }) %></div>
   </section>
   <% } %>
 
   <section class="impact-section" aria-labelledby="impact-count-heading">
-    <div class="section-heading"><div><p class="eyebrow">HOW WE COUNT</p><h2 id="impact-count-heading">Honest numbers.</h2></div></div>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.how-we-count', 'HOW WE COUNT') %></p><h2 id="impact-count-heading"><%= t('impact.honest-numbers', 'Honest numbers.') %></h2></div></div>
     <div class="impact-count">
-      <article data-appear><span class="impact-count-num">1</span><h3>Recorded in the field</h3><p>Field staff log visits, people served and business numbers in our offline field app, even without a signal.</p></article>
-      <article data-appear><span class="impact-count-num">2</span><h3>Checked by staff</h3><p>A staff reviewer approves or rejects every report. Only approved reports count on this page.</p></article>
-      <article data-appear><span class="impact-count-num">3</span><h3>Shared with care</h3><p>People served is counted per visit, not as unique people. Maps show project locations, and photos need consent.</p></article>
+      <article data-appear><span class="impact-count-num">1</span><h3><%= t('impact.recorded-in-the-field', 'Recorded in the field') %></h3><p><%= t('impact.field-staff-log-visits-people', 'Field staff log visits, people served and business numbers in our offline field app, even without a signal.') %></p></article>
+      <article data-appear><span class="impact-count-num">2</span><h3><%= t('impact.checked-by-staff', 'Checked by staff') %></h3><p><%= t('impact.a-staff-reviewer-approves-or', 'A staff reviewer approves or rejects every report. Only approved reports count on this page.') %></p></article>
+      <article data-appear><span class="impact-count-num">3</span><h3><%= t('impact.shared-with-care', 'Shared with care') %></h3><p><%= t('impact.people-served-is-counted-per', 'People served is counted per visit, not as unique people. Maps show project locations, and photos need consent.') %></p></article>
     </div>
-    <p class="source-note">Program figures come from <%= content.glance.source %>. Read more on our <a href="/accountability">Accountability</a> page.</p>
+    <p class="source-note">Program figures come from <%= content.glance.source %>. Read more on our <a href="/accountability"><%= t('impact.accountability', 'Accountability') %></a> <%= t('impact.page', 'page.') %></p>
   </section>
 
   <% if (stories.length) { %>
   <section class="impact-section" aria-labelledby="impact-stories-heading">
-    <div class="section-heading"><div><p class="eyebrow">STORIES FROM THE FIELD</p><h2 id="impact-stories-heading">Behind the numbers.</h2></div><a class="quiet-link" href="/stories">All stories →</a></div>
+    <div class="section-heading"><div><p class="eyebrow"><%= t('impact.stories-from-the-field', 'STORIES FROM THE FIELD') %></p><h2 id="impact-stories-heading"><%= t('impact.behind-the-numbers', 'Behind the numbers.') %></h2></div><a class="quiet-link" href="/stories"><%= t('impact.all-stories', 'All stories →') %></a></div>
     <%- include('partials/story-cards', { stories }) %>
   </section>
   <% } %>
 
   <section class="ow-cta" data-appear aria-labelledby="impact-cta-heading">
-    <p class="eyebrow">BE PART OF THE NEXT RESULT</p>
-    <h2 id="impact-cta-heading">Help us add the next point to the map.</h2>
-    <div class="actions"><a class="button ow-cta-give" href="/contact?type=donor&amp;support=funding">Give to SRCA</a><a class="button secondary" href="/get-involved">Other ways to help</a></div>
+    <p class="eyebrow"><%= t('impact.be-part-of-the-next', 'BE PART OF THE NEXT RESULT') %></p>
+    <h2 id="impact-cta-heading"><%= t('impact.help-us-add-the-next', 'Help us add the next point to the map.') %></h2>
+    <div class="actions"><a class="button ow-cta-give" href="/contact?type=donor&amp;support=funding"><%= t('impact.give-to-srca', 'Give to SRCA') %></a><a class="button secondary" href="/get-involved"><%= t('impact.other-ways-to-help', 'Other ways to help') %></a></div>
   </section>
 </div>
 <script src="/assets/motion.js"></script>

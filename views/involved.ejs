@@ -1,23 +1,23 @@
 <%- include('partials/header') %>
 <div class="gi">
-  <section class="page-intro compact"><p class="eyebrow">GET INVOLVED</p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
-  <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
+  <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%= t('involved.get-involved', 'GET INVOLVED') %></p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
+  <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
   <nav class="gi-picker" aria-label="Ways to get involved">
     <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
   </nav>
   <% content.involvement.forEach((path, index) => { const person = content.contacts[path.contact]; %>
   <section class="gi-path gi-<%= path.id %>" id="<%= path.id %>" aria-labelledby="gi-<%= path.id %>-heading" data-appear>
-    <div class="gi-path-main">
+    <div class="gi-path-main"<%- edit(`page:involved-${path.id}`, `${path.label} path`) %>>
       <span class="card-number"><%= String(index + 1).padStart(2, '0') %> / <%= path.label.toUpperCase() %></span>
       <h2 id="gi-<%= path.id %>-heading"><%= path.heading %></h2>
       <p class="lead"><%= path.intro %></p>
       <ul class="gi-ways"><% path.ways.forEach(way => { %><li><strong><%= way.title %></strong><span><%= way.text %></span></li><% }) %></ul>
       <div class="actions"><a class="button" href="<%= path.cta.href %>"><%= path.cta.label %> →</a><% if (path.secondary) { %><a class="quiet-link" href="<%= path.secondary.href %>"><%= path.secondary.label %> →</a><% } %></div>
     </div>
-    <div class="gi-path-side"><p class="gi-side-label">Your contact</p><%- include('partials/contact-card', { person, current: true }) %></div>
+    <div class="gi-path-side"<%- edit('page:contact-teams', 'Contact teams') %>><p class="gi-side-label"><%= t('involved.your-contact', 'Your contact') %></p><%- include('partials/contact-card', { person, current: true }) %></div>
   </section>
   <% }) %>
-  <section class="gi-other"><h2>Something else in mind?</h2><p>Volunteers, churches and other organizations are welcome too.</p><a class="button secondary" href="/contact?type=other">Send a general inquiry →</a></section>
+  <section class="gi-other"><h2><%= t('involved.something-else-in-mind', 'Something else in mind?') %></h2><p><%= t('involved.volunteers-churches-and-other-organizations', 'Volunteers, churches and other organizations are welcome too.') %></p><a class="button secondary" href="/contact?type=other"><%= t('involved.send-a-general-inquiry', 'Send a general inquiry →') %></a></section>
 </div>
 <script src="/assets/motion.js"></script>
 <%- include('partials/footer') %>

@@ -139,7 +139,7 @@ test('staff content drafts stay private, need review to publish, keep every vers
 
   // Invalid drafts are refused with field errors and nothing is saved.
   const invalid = await editor.post('/admin/content/page/home-hero').type('form').send({ _csrf: editorToken, version: '1', heading: '', lead: 'x' }).expect(400);
-  assert.match(invalid.text, /Enter a heading/);
+  assert.match(invalid.text, /Enter the heading \(up to 120 characters\)/);
   assert.equal((await db('content_revisions').count('* as count').first()).count, '0');
 
   // A saved draft is private: the public page, and a signed-out preview link, still show the live text.
@@ -360,6 +360,143 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
     assert.match((await staff.get('/admin').expect(200)).text, /Online gifts, last 30 days/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
+});
+
+test('admins edit more page text and page photos, can publish directly, and photos stay private until published', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { agent: editor, token: editorToken } = await login('editor');
+  const { agent: admin, token: adminToken } = await login('admin');
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  const list = (await admin.get('/admin/content').expect(200)).text;
+  assert.match(list, /Focus area · Education/); assert.match(list, /Contact teams/); assert.match(list, /Home · Banner/);
+
+  // Focus-area text: an admin saves and publishes in one step; it shows on the home page and Our work.
+  const form = (await admin.get('/admin/content/page/focus-education/edit').expect(200)).text;
+  assert.match(form, /Item 1 title/); assert.match(form, /Save and publish now/);
+  const fields = { _csrf: adminToken, version: '1', heading: 'Room to learn and grow.', intro: 'New education intro.', summary: 'New summary.', item0_title: 'Tuition help', item0_text: 'Fees from nursery to Form 7.', item1_title: 'Church funds', item1_text: 'P-13 funds.', item2_title: 'Essentials', item2_text: 'Uniforms and books.', item3_title: 'Mentoring', item3_text: 'Growth.' };
+  const direct = await admin.post('/admin/content/page/focus-education').type('form').send({ ...fields, publish_now: 'yes' }).expect(303);
+  assert.match(direct.headers.location, /published=1/);
+  const focusId = direct.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
+  assert.match((await request(app).get('/').expect(200)).text, /Room to learn and grow\./);
+  assert.match((await request(app).get('/our-work').expect(200)).text, /Tuition help/);
+  const directAudit = await db('audit_events').where({ entity_id: focusId, action: 'content.published' }).first();
+  assert.equal(directAudit.detail.without_review, true);
+  // Editors can save but not publish without review.
+  await editor.post(`/admin/content/${focusId}`).type('form').send({ ...fields, _csrf: editorToken, version: '3', heading: 'Editor heading.', publish_now: 'yes' }).expect(403);
+  assert.equal((await db('content_revisions').where({ item_id: focusId }).orderBy('number', 'desc').first()).state, 'draft');
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /Editor heading/);
+
+  // Contact teams: emails are checked, and an empty optional name keeps the team label.
+  const teams = { _csrf: adminToken, version: '1', donor_team: 'Our giving team', donor_name: '', donor_email: 'not-an-email', donor_helps: 'Gifts', university_team: 'Our university partnerships team', university_name: '', university_email: '', university_helps: 'Student projects', business_team: 'Our business partnerships team', business_name: '', business_email: '', business_helps: 'Mentoring' };
+  assert.match((await admin.post('/admin/content/page/contact-teams').type('form').send(teams).expect(400)).text, /Enter a valid email/);
+  await admin.post('/admin/content/page/contact-teams').type('form').send({ ...teams, donor_email: 'Giving@Example.test', publish_now: 'yes' }).expect(303);
+  const contactPage = (await request(app).get('/contact?type=donor').expect(200)).text;
+  assert.match(contactPage, /Our giving team/); assert.match(contactPage, /giving@example\.test/);
+
+  // Photos: uploads are resized to WebP and saved as a private draft.
+  const png = await sharp({ create: { width: 2000, height: 1400, channels: 3, background: { r: 30, g: 120, b: 60 } } }).png().toBuffer();
+  await viewer.post('/admin/content/photo/home-hero/upload?alt=x&version=1').set('x-csrf-token', viewerToken).set('content-type', 'image/png').send(png).expect(403);
+  await editor.post('/admin/content/photo/home-hero/upload?alt=x&version=1').set('x-csrf-token', editorToken).set('content-type', 'image/png').send(Buffer.from('not an image')).expect(400);
+  const upload = await editor.post('/admin/content/photo/home-hero/upload?alt=A%20new%20banner%20photo&version=1').set('x-csrf-token', editorToken).set('content-type', 'image/png').send(png).expect(200);
+  const photoId = upload.body.redirect.match(/content\/([a-f0-9-]{36})/)[1];
+  const draft = await db('content_revisions').where({ item_id: photoId }).first();
+  assert.match(draft.fields.object_key, /^[a-f0-9-]{36}\.webp$/);
+  const stored = await sharp(await fs.readFile(path.join(directory, draft.fields.object_key))).metadata();
+  assert.deepEqual([stored.format, stored.width, stored.height], ['webp', 1600, 1067]);
+  await request(app).get(`/site-photo/${draft.id}`).expect(404);
+  await editor.get(`/site-photo/${draft.id}`).expect(200).expect('Content-Type', /webp/);
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /site-photo/);
+  // A form post can't point the photo at another stored file: the key only comes from an upload.
+  // Adjusting (focus point and zoom) re-crops the kept original on the server; forged keys are ignored.
+  assert.match(draft.fields.source_key, /^[a-f0-9-]{36}\.webp$/);
+  assert.deepEqual([draft.fields.focus_x, draft.fields.focus_y, draft.fields.zoom], [50, 50, 1]);
+  await editor.post(`/admin/content/${photoId}`).type('form').send({ _csrf: editorToken, version: '2', alt: 'Changed description', object_key: 'someone-elses-file.webp', source_key: 'someone-elses-file.webp', focus_x: '20', focus_y: '80', zoom: '9' }).expect(303);
+  const altOnly = await db('content_revisions').where({ item_id: photoId, number: 2 }).first();
+  assert.equal(altOnly.fields.source_key, draft.fields.source_key); assert.notEqual(altOnly.fields.object_key, 'someone-elses-file.webp');
+  assert.deepEqual([altOnly.fields.focus_x, altOnly.fields.focus_y, altOnly.fields.zoom, altOnly.fields.alt], [20, 80, 3, 'Changed description']);
+  const adjusted = await sharp(await fs.readFile(path.join(directory, altOnly.fields.object_key))).metadata();
+  assert.deepEqual([adjusted.width, adjusted.height], [1600, 1067]);
+  await editor.get(`/admin/content/photo-original/${altOnly.id}`).expect(200).expect('Content-Type', /webp/);
+  await request(app).get(`/admin/content/photo-original/${altOnly.id}`).expect(302);
+  // Photos never replaced can be adjusted too: the bundled file is the original.
+  assert.match((await editor.get('/admin/content/photo/about-team/edit').expect(200)).text, /<form method="post" action="\/admin\/content\/photo\/about-team"/);
+  const bundled = await editor.post('/admin/content/photo/about-team').type('form').send({ _csrf: editorToken, version: '1', alt: 'The team', focus_x: '50', focus_y: '30', zoom: '1.5' }).expect(303);
+  const bundledRevision = await db('content_revisions').where({ item_id: bundled.headers.location.match(/content\/([a-f0-9-]{36})/)[1] }).first();
+  assert.equal(bundledRevision.fields.source_key, '');
+  const bundledSize = await sharp(await fs.readFile(path.join(directory, bundledRevision.fields.object_key))).metadata();
+  assert.deepEqual([bundledSize.width, bundledSize.height, bundledRevision.fields.zoom], [1200, 800, 1.5]);
+  // After review and publishing, the page uses the new photo and description for everyone.
+  await editor.post(`/admin/content/${photoId}/submit`).type('form').send({ _csrf: editorToken, version: '3', number: '2' }).expect(303);
+  await admin.post(`/admin/content/${photoId}/publish`).type('form').send({ _csrf: adminToken, version: '4', number: '2' }).expect(303);
+  const home = (await request(app).get('/').expect(200)).text;
+  assert.match(home, new RegExp(`src="/site-photo/${altOnly.id}"`)); assert.match(home, /alt="Changed description"/);
+  await request(app).get(`/site-photo/${altOnly.id}`).expect(200).expect('Content-Type', /webp/);
+  // Going back to the original photo restores the bundled file.
+  await admin.post(`/admin/content/${photoId}/unpublish`).type('form').send({ _csrf: adminToken, version: '5' }).expect(303);
+  assert.match((await request(app).get('/').expect(200)).text, /src="\/assets\/images\/home-hero\.webp"/);
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
+
+test('edit mode outlines editable parts for editors, opens the right editor in a panel, and stays invisible to visitors', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { agent: editor, token: editorToken } = await login('editor');
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  // Off by default; viewers can't turn it on; editors can, and it returns them to the page they were on.
+  assert.doesNotMatch((await editor.get('/').expect(200)).text, /data-edit=/);
+  await viewer.post('/admin/edit-mode').type('form').send({ _csrf: viewerToken, return_to: '/' }).expect(403);
+  const on = await editor.post('/admin/edit-mode').type('form').send({ _csrf: editorToken, return_to: '/our-work' }).expect(303);
+  assert.equal(on.headers.location, '/our-work');
+  await editor.post('/admin/edit-mode').type('form').send({ _csrf: editorToken, return_to: '//evil.example' }).expect(303).expect('location', '/').then(() => editor.post('/admin/edit-mode').type('form').send({ _csrf: editorToken, return_to: '/' }));
+  const home = (await editor.get('/').expect(200)).text;
+  assert.match(home, /class="edit-mode-banner"/); assert.match(home, /EDIT MODE IS ON/);
+  for (const target of ['page:home-hero', 'photo:home-hero', 'page:focus-education', 'photo:pillar-education']) assert.match(home, new RegExp(`data-edit="${target}"`));
+  assert.match(home, /src="\/assets\/edit-mode\.js"/);
+  assert.match((await editor.get('/get-involved').expect(200)).text, /data-edit="page:contact-teams"/);
+  // Visitors and viewers never see edit outlines.
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|edit-mode-banner/);
+  assert.doesNotMatch((await viewer.get('/').expect(200)).text, /data-edit=/);
+
+  // The Edit button opens the matching editor in the compact panel layout.
+  const open = await editor.get('/admin/content/open?target=page:focus-education&embed=1').expect(303);
+  assert.equal(open.headers.location, '/admin/content/page/focus-education/edit?embed=1');
+  const panel = (await editor.get(open.headers.location).expect(200)).text;
+  assert.match(panel, /<body class=embed>/); assert.doesNotMatch(panel, /class="site-header"/); assert.match(panel, /name="embed" value="1"/);
+  await editor.get('/admin/content/open?target=nope:thing').expect(404);
+  // Saving in the panel stays in the panel and tells the page which draft to preview.
+  const saved = await editor.post('/admin/content/page/focus-education').type('form').send({ _csrf: editorToken, embed: '1', version: '1', heading: 'Panel heading.', intro: 'Intro.', summary: 'Summary.', item0_title: 'A', item0_text: 'a', item1_title: 'B', item1_text: 'b', item2_title: 'C', item2_text: 'c', item3_title: 'D', item3_text: 'd' }).expect(303);
+  assert.match(saved.headers.location, /\?saved=1&embed=1$/);
+  const after = (await editor.get(saved.headers.location).expect(200)).text;
+  const draft = await db('content_revisions').orderBy('created_at', 'desc').first();
+  assert.match(after, new RegExp(`data-embed-status="saved" data-preview-id="${draft.id}"`));
+  assert.match((await editor.get(`/?preview=${draft.id}`).expect(200)).text, /Panel heading\./);
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /Panel heading/);
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
+
+test('all fixed page wording and content figures are editable, and unedited wording keeps its default', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { SECTIONS } = require('../src/site-sections');
+  // Every public page's fixed wording is registered from its t() calls.
+  for (const page of ['home', 'about', 'work', 'impact', 'businesses', 'pitch', 'involved', 'contact', 'accountability', 'shared']) assert.ok(SECTIONS[`copy-${page}`]?.fields.length > 0, page);
+  const homeWords = SECTIONS['copy-home'].fields;
+  const heading = homeWords.find(f => f.default === 'Find your way to help.');
+  assert.ok(heading, 'home paths heading is editable');
+  const { agent: admin, token } = await login('admin');
+  const before = (await request(app).get('/').expect(200)).text;
+  assert.match(before, /Find your way to help\./);
+  // Change one phrase; everything else on the page keeps its default.
+  await admin.post('/admin/content/page/copy-home').type('form').send({ _csrf: token, version: '1', [heading.name]: 'Choose how you’d like to help.', publish_now: 'yes' }).expect(303);
+  const after = (await request(app).get('/').expect(200)).text;
+  assert.match(after, /Choose how you’d like to help\./); assert.doesNotMatch(after, /Find your way to help\./);
+  assert.match(after, /Give to SRCA/);
+  // Figures from SRCA's records are editable too, with their source.
+  await admin.post('/admin/content/page/glance-figures').type('form').send({ _csrf: token, version: '1', stat0_value: '1,024', source: 'SR&C program data, December 2026', publish_now: 'yes' }).expect(303);
+  const glance = (await request(app).get('/about').expect(200)).text;
+  assert.match(glance, /1,024/); assert.match(glance, /SR&amp;C program data, December 2026/);
+  // Edit mode's banner opens the wording for the page being viewed.
+  await admin.post('/admin/edit-mode').type('form').send({ _csrf: token, return_to: '/' }).expect(303);
+  assert.match((await admin.get('/accountability').expect(200)).text, /data-edit-all="page:copy-accountability"/);
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
 });
 
 test('business pitches validate, save privately with a reference, and only editors can review them', async () => {

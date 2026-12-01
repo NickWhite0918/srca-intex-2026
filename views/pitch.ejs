@@ -6,7 +6,7 @@
   const errorKeys = Object.keys(errors);
   const names = { submitter_name: 'Your name', phone: 'Phone', email: 'Email', province: 'Province', community: 'Village or community', title: 'Name of your idea', idea: 'What the business would do', customers: 'Who would buy', needs: 'What you need', startup_cost_sbd: 'Start-up cost', jobs_estimate: 'Jobs', stage: 'How far along', pillar_id: 'Focus area', experience: 'Your experience', consent: 'Consent' };
 %>
-<section class="page-intro compact"><p class="eyebrow">PITCH A BUSINESS IDEA</p><h1>Tell us your idea.</h1><p class="lead">Simple answers are fine. Write in your own words. Our team in Honiara reads every pitch.</p></section>
+<section class="page-intro compact"><p class="eyebrow"><%= t('pitch.pitch-a-business-idea', 'PITCH A BUSINESS IDEA') %></p><h1><%= t('pitch.tell-us-your-idea', 'Tell us your idea.') %></h1><p class="lead"><%= t('pitch.simple-answers-are-fine-write', 'Simple answers are fine. Write in your own words. Our team in Honiara reads every pitch.') %></p></section>
 <div class="pitch-layout">
   <div>
     <% if (errorKeys.length) { %>
@@ -17,51 +17,51 @@
     <% } %>
     <form class="form-panel pitch-form" method="post" action="/businesses/pitch" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="honeypot" aria-hidden="true"><label><%= t('pitch.website', 'Website') %><input name="website" tabindex="-1" autocomplete="off"></label></div>
 
-      <fieldset class="pitch-step"><legend><span>1</span> About you</legend>
+      <fieldset class="pitch-step"><legend><span>1</span> <%= t('pitch.about-you', 'About you') %></legend>
         <div class="form-grid">
-          <label id="field-submitter_name" class="full">Your name<input name="submitter_name" autocomplete="name" maxlength="120" required value="<%= val('submitter_name') %>" <%- invalid('submitter_name') %>><%- problem('submitter_name') %></label>
-          <label id="field-phone">Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+677 …" value="<%= val('phone') %>" <%- invalid('phone') %>><%- problem('phone') %></label>
-          <label id="field-email">Email <span class="optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254" value="<%= val('email') %>" <%- invalid('email') %>><%- problem('email') %></label>
-          <p class="full pitch-hint">Give us a phone number, an email, or both, so we can reach you.</p>
-          <label id="field-province">Province<select name="province" required <%- invalid('province') %>><option value="">Choose your province</option><% provinces.forEach(p => { %><option <%= val('province') === p ? 'selected' : '' %>><%= p %></option><% }) %></select><%- problem('province') %></label>
-          <label id="field-community">Village or community <span class="optional">(optional)</span><input name="community" maxlength="120" value="<%= val('community') %>" <%- invalid('community') %>><%- problem('community') %></label>
+          <label id="field-submitter_name" class="full"><%= t('pitch.your-name', 'Your name') %><input name="submitter_name" autocomplete="name" maxlength="120" required value="<%= val('submitter_name') %>" <%- invalid('submitter_name') %>><%- problem('submitter_name') %></label>
+          <label id="field-phone"><%= t('pitch.phone-or-whatsapp', 'Phone or WhatsApp') %><input name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+677 …" value="<%= val('phone') %>" <%- invalid('phone') %>><%- problem('phone') %></label>
+          <label id="field-email"><%= t('pitch.email', 'Email') %> <span class="optional"><%= t('pitch.optional', '(optional)') %></span><input name="email" type="email" autocomplete="email" maxlength="254" value="<%= val('email') %>" <%- invalid('email') %>><%- problem('email') %></label>
+          <p class="full pitch-hint"><%= t('pitch.give-us-a-phone-number', 'Give us a phone number, an email, or both, so we can reach you.') %></p>
+          <label id="field-province"><%= t('pitch.province', 'Province') %><select name="province" required <%- invalid('province') %>><option value=""><%= t('pitch.choose-your-province', 'Choose your province') %></option><% provinces.forEach(p => { %><option <%= val('province') === p ? 'selected' : '' %>><%= p %></option><% }) %></select><%- problem('province') %></label>
+          <label id="field-community"><%= t('pitch.village-or-community', 'Village or community') %> <span class="optional"><%= t('pitch.optional-2', '(optional)') %></span><input name="community" maxlength="120" value="<%= val('community') %>" <%- invalid('community') %>><%- problem('community') %></label>
         </div>
       </fieldset>
 
-      <fieldset class="pitch-step"><legend><span>2</span> Your idea</legend>
-        <label id="field-title">Name of your idea<input name="title" maxlength="120" required placeholder="e.g. Village solar phone charging" value="<%= val('title') %>" <%- invalid('title') %>><%- problem('title') %></label>
-        <label id="field-idea">What would the business do?<textarea name="idea" rows="4" maxlength="2000" required <%- invalid('idea') %>><%= val('idea') %></textarea><%- problem('idea') %></label>
-        <label id="field-customers">Who would buy from it, and why?<textarea name="customers" rows="3" maxlength="1000" required <%- invalid('customers') %>><%= val('customers') %></textarea><%- problem('customers') %></label>
-        <fieldset id="field-stage" class="pitch-choice" <%- errors.stage ? 'aria-describedby="stage-error"' : '' %>><legend>How far along is it?</legend>
+      <fieldset class="pitch-step"><legend><span>2</span> <%= t('pitch.your-idea', 'Your idea') %></legend>
+        <label id="field-title"><%= t('pitch.name-of-your-idea', 'Name of your idea') %><input name="title" maxlength="120" required placeholder="e.g. Village solar phone charging" value="<%= val('title') %>" <%- invalid('title') %>><%- problem('title') %></label>
+        <label id="field-idea"><%= t('pitch.what-would-the-business-do', 'What would the business do?') %><textarea name="idea" rows="4" maxlength="2000" required <%- invalid('idea') %>><%= val('idea') %></textarea><%- problem('idea') %></label>
+        <label id="field-customers"><%= t('pitch.who-would-buy-from-it', 'Who would buy from it, and why?') %><textarea name="customers" rows="3" maxlength="1000" required <%- invalid('customers') %>><%= val('customers') %></textarea><%- problem('customers') %></label>
+        <fieldset id="field-stage" class="pitch-choice" <%- errors.stage ? 'aria-describedby="stage-error"' : '' %>><legend><%= t('pitch.how-far-along-is-it', 'How far along is it?') %></legend>
           <div class="check-row"><% Object.entries(stages).forEach(([key, label]) => { %><label><input type="radio" name="stage" value="<%= key %>" required <%= val('stage') === key ? 'checked' : '' %>><%= label %></label><% }) %></div><%- problem('stage') %>
         </fieldset>
-        <label id="field-pillar_id">Does it help with one of our focus areas? <span class="optional">(optional)</span><select name="pillar_id" <%- invalid('pillar_id') %>><option value="">Not sure / none</option><% Object.entries(content.pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= val('pillar_id') === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- problem('pillar_id') %></label>
+        <label id="field-pillar_id"><%= t('pitch.does-it-help-with-one', 'Does it help with one of our focus areas?') %> <span class="optional"><%= t('pitch.optional-3', '(optional)') %></span><select name="pillar_id" <%- invalid('pillar_id') %>><option value=""><%= t('pitch.not-sure-none', 'Not sure / none') %></option><% Object.entries(content.pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= val('pillar_id') === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- problem('pillar_id') %></label>
       </fieldset>
 
-      <fieldset class="pitch-step"><legend><span>3</span> What it needs</legend>
-        <label id="field-needs">What do you need to start? <span class="optional">(optional)</span><textarea name="needs" rows="3" maxlength="1000" placeholder="Tools, a place, training, money for supplies…" <%- invalid('needs') %>><%= val('needs') %></textarea><%- problem('needs') %></label>
+      <fieldset class="pitch-step"><legend><span>3</span> <%= t('pitch.what-it-needs', 'What it needs') %></legend>
+        <label id="field-needs"><%= t('pitch.what-do-you-need-to', 'What do you need to start?') %> <span class="optional"><%= t('pitch.optional-4', '(optional)') %></span><textarea name="needs" rows="3" maxlength="1000" placeholder="Tools, a place, training, money for supplies…" <%- invalid('needs') %>><%= val('needs') %></textarea><%- problem('needs') %></label>
         <div class="form-grid">
-          <label id="field-startup_cost_sbd">Rough start-up cost in SBD <span class="optional">(optional)</span><input name="startup_cost_sbd" inputmode="decimal" maxlength="12" value="<%= val('startup_cost_sbd') %>" <%- invalid('startup_cost_sbd') %>><%- problem('startup_cost_sbd') %></label>
-          <label id="field-jobs_estimate">How many jobs could it create? <span class="optional">(optional)</span><input name="jobs_estimate" inputmode="numeric" maxlength="4" value="<%= val('jobs_estimate') %>" <%- invalid('jobs_estimate') %>><%- problem('jobs_estimate') %></label>
+          <label id="field-startup_cost_sbd"><%= t('pitch.rough-start-up-cost-in', 'Rough start-up cost in SBD') %> <span class="optional"><%= t('pitch.optional-5', '(optional)') %></span><input name="startup_cost_sbd" inputmode="decimal" maxlength="12" value="<%= val('startup_cost_sbd') %>" <%- invalid('startup_cost_sbd') %>><%- problem('startup_cost_sbd') %></label>
+          <label id="field-jobs_estimate"><%= t('pitch.how-many-jobs-could-it', 'How many jobs could it create?') %> <span class="optional"><%= t('pitch.optional-6', '(optional)') %></span><input name="jobs_estimate" inputmode="numeric" maxlength="4" value="<%= val('jobs_estimate') %>" <%- invalid('jobs_estimate') %>><%- problem('jobs_estimate') %></label>
         </div>
-        <label id="field-experience">Have you worked a job or run a business before? <span class="optional">(optional)</span><textarea name="experience" rows="3" maxlength="1000" <%- invalid('experience') %>><%= val('experience') %></textarea><%- problem('experience') %></label>
+        <label id="field-experience"><%= t('pitch.have-you-worked-a-job', 'Have you worked a job or run a business before?') %> <span class="optional"><%= t('pitch.optional-7', '(optional)') %></span><textarea name="experience" rows="3" maxlength="1000" <%- invalid('experience') %>><%= val('experience') %></textarea><%- problem('experience') %></label>
       </fieldset>
 
-      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them. <a href="/privacy">Privacy notice</a></span></label><%- problem('consent') %>
-      <button class="button">Send my idea →</button>
+      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span><%= t('pitch.i-agree-that-srca-may', 'I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them.') %> <a href="/privacy"><%= t('pitch.privacy-notice', 'Privacy notice') %></a></span></label><%- problem('consent') %>
+      <button class="button"><%= t('pitch.send-my-idea', 'Send my idea →') %></button>
     </form>
   </div>
   <aside class="pitch-aside">
-    <h2>What makes a strong pitch</h2>
+    <h2><%= t('pitch.what-makes-a-strong-pitch', 'What makes a strong pitch') %></h2>
     <ul>
-      <li><strong>Clear:</strong> say in a sentence or two what you would sell or do.</li>
-      <li><strong>Real customers:</strong> who would pay, and how you know they want it.</li>
-      <li><strong>Local jobs:</strong> how it could give work to people near you.</li>
-      <li><strong>A first step:</strong> something small you could start with.</li>
+      <li><strong><%= t('pitch.clear', 'Clear:') %></strong> <%= t('pitch.say-in-a-sentence-or', 'say in a sentence or two what you would sell or do.') %></li>
+      <li><strong><%= t('pitch.real-customers', 'Real customers:') %></strong> <%= t('pitch.who-would-pay-and-how', 'who would pay, and how you know they want it.') %></li>
+      <li><strong><%= t('pitch.local-jobs', 'Local jobs:') %></strong> <%= t('pitch.how-it-could-give-work', 'how it could give work to people near you.') %></li>
+      <li><strong><%= t('pitch.a-first-step', 'A first step:') %></strong> <%= t('pitch.something-small-you-could-start', 'something small you could start with.') %></li>
     </ul>
-    <p class="muted">Sending a pitch doesn’t guarantee funding. Our team will contact you if your idea fits our work.</p>
+    <p class="muted"><%= t('pitch.sending-a-pitch-doesn-t', 'Sending a pitch doesn’t guarantee funding. Our team will contact you if your idea fits our work.') %></p>
   </aside>
 </div>
 <script src="/assets/pitch.js" defer></script>

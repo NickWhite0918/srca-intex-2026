@@ -22,7 +22,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '../views'));
   app.use((req, res, next) => {
-    res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
+    res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path; res.locals.edit = () => ''; res.locals.editMode = false; res.locals.t = (key, text) => text;
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
@@ -67,6 +67,13 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
       res.locals.path = req.path;
       res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
       res.set('Cache-Control', 'no-store');
+      // Edit mode (editors and admins): public pages outline each editable part with an Edit button
+      // (public/edit-mode.js). edit(target, label) adds the data attributes only while edit mode is on.
+      const editMode = Boolean(req.user && req.user.role !== 'viewer' && req.session.editMode);
+      const escapeAttr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      res.locals.editMode = editMode;
+      res.locals.edit = (target, label) => editMode ? ` data-edit="${escapeAttr(target)}" data-edit-label="${escapeAttr(label)}"` : '';
+      res.locals.embed = req.query.embed === '1' || req.body?.embed === '1';
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !safeEqual(req.get('X-CSRF-Token') || req.body?._csrf, req.session.csrf)) {
         return req.path.startsWith('/api/') ? res.status(403).json({ error: req.path.startsWith('/api/crm/') ? 'Refresh your CRM session and review the latest board before trying again.' : 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
       }
@@ -77,7 +84,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   mountAuth(app, { db, config });
   mountStaff(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
-  mountAdmin(app, { db, config, external });
+  mountAdmin(app, { db, config, external, storage });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   app.use((error, req, res, next) => {

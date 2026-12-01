@@ -739,3 +739,55 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 .give-cancelled{color:#0b2a5b;font-weight:600}
 .donate-thanks strong{color:#1e7b34}
 .donation-amount{font-variant-numeric:tabular-nums;font-weight:650}
+
+/* Admin editing: more page text, page photos, and publish-now for admins. */
+.content-group-row th{background:#f4f7fb;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#4e5a6e}
+.content-photo-link{display:inline-flex;align-items:center;gap:12px}
+.content-photo-link img{width:64px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.content-photo-current{margin:0 0 20px}
+.content-photo-current img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;background:#eef1f6;border-radius:10px}
+.content-photo-current figcaption{margin-top:6px;font-size:12.5px}
+.content-photo-version{display:block;max-width:100%;max-height:320px;border-radius:8px}
+.content-buttons{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.content-admin-note{font-size:12.5px;margin:10px 0 0}
+
+/* Edit mode: red banner, outlined editable parts with Edit buttons, and the side panel editor. */
+.edit-mode-banner{position:sticky;top:0;z-index:80;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 16px;background:#c62828;color:#fff;font-size:14px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.edit-mode-banner strong{letter-spacing:.06em}
+.edit-mode-banner form{margin:0}
+.edit-mode-banner button{border:1.5px solid #fff;background:transparent;color:#fff;border-radius:6px;padding:5px 12px;font-weight:700;font-size:13px}
+.edit-mode-banner button:hover{background:#fff;color:#c62828}
+.edit-toggle-form{margin:0}
+.edit-toggle{border:1.5px solid #0b2a5b;background:#fff;color:#0b2a5b;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:700}
+.edit-toggle[aria-pressed="true"]{background:#c62828;border-color:#c62828;color:#fff}
+.edit-host{position:relative}
+.edit-target{outline:2px dashed #c62828;outline-offset:4px}
+img.edit-target{outline-offset:-4px}
+.edit-button{position:absolute;top:8px;right:8px;z-index:70;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:6px 12px;background:#c62828;color:#fff;font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.edit-button.is-photo{top:12px;left:12px;right:auto}
+.edit-button:hover,.edit-button:focus-visible{background:#8e1b1b}
+.edit-panel{width:min(620px,100vw);height:100vh;max-height:100vh;margin:0 0 0 auto;padding:0;border:0;border-left:4px solid #c62828;box-shadow:-10px 0 40px rgba(11,42,91,.25)}
+.edit-panel::backdrop{background:rgba(11,42,91,.35)}
+.edit-panel-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:#c62828;color:#fff}
+.edit-panel-close{border:1.5px solid #fff;background:transparent;color:#fff;border-radius:6px;padding:4px 12px;font-weight:700}
+.edit-panel-frame{display:block;width:100%;height:calc(100% - 52px);border:0;background:#f7f9fc}
+body.embed .page{padding:16px 18px 30px;min-height:0}
+body.embed .content-layout{grid-template-columns:1fr}
+body.embed .section-heading{margin:4px 0 14px}
+body.embed h1{font-size:1.8rem}
+.ow-window .edit-button.is-photo{top:64px}
+
+/* Page photo adjuster: click the original to choose what stays in view, zoom, and see the result. */
+.photo-adjust{display:grid;gap:18px;margin:0 0 22px;padding:18px;border:1px solid #dde3ec;border-radius:12px;background:#f9fbfd}
+.photo-adjust-label{margin:0 0 8px;font-size:14px}
+.photo-adjust-label small{display:block;color:#4e5a6e}
+.photo-adjust-original{position:relative;overflow:hidden;border-radius:8px;cursor:crosshair;background:#0b2a5b;line-height:0}
+.photo-adjust-original img{display:block;width:100%;height:auto;opacity:.55;user-select:none}
+.photo-adjust-frame{position:absolute;border:3px solid #fff;box-shadow:0 0 0 9999px rgba(11,42,91,.35);border-radius:4px;pointer-events:none}
+.photo-adjust-dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#c62828;border:3px solid #fff;pointer-events:none}
+.photo-adjust-zoom{margin:0}
+.photo-adjust-zoom input{min-height:0;padding:0;border:0;accent-color:#0b2a5b}
+.photo-adjust-preview{position:relative;overflow:hidden;width:100%;border-radius:8px;background:#e8eff9}
+.photo-adjust-preview img{position:absolute;max-width:none}
+.edit-mode-banner .edit-all{background:#fff;color:#c62828;border-color:#fff}
+.edit-mode-banner .edit-all:hover{background:#ffe3e3;color:#8e1b1b}

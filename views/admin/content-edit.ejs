@@ -5,13 +5,14 @@
   const latest = record ? record.latest : null;
   const published = record ? record.published : null;
   const waiting = latest && latest.id !== (item && item.published_revision_id) && ['draft', 'in_review'].includes(latest.state);
-  const action = item ? `/admin/content/${item.id}` : kind === 'page' ? `/admin/content/page/${key}` : kind === 'business' ? `/admin/content/business/${key}` : '/admin/content/stories';
+  const action = item ? `/admin/content/${item.id}` : kind === 'page' ? `/admin/content/page/${key}` : kind === 'business' ? `/admin/content/business/${key}` : kind === 'photo' ? `/admin/content/photo/${key}` : '/admin/content/stories';
   const ownDraft = latest && latest.created_by === user.id && user.role === 'editor';
   const err = name => errors[name] ? `<p class="field-error" id="${name}-error">${errors[name]}</p>` : '';
   const describedBy = name => errors[name] ? `aria-describedby="${name}-error" aria-invalid="true"` : '';
   const stateLabel = r => (r.id === (item && item.published_revision_id)) ? 'Published' : (['draft', 'in_review'].includes(r.state) && latest && r.number !== latest.number) ? 'Older draft' : states[r.state];
 %>
-<p class="eyebrow"><a href="/admin/content">← Site content</a></p>
+<% if (!locals.embed) { %><p class="eyebrow"><a href="/admin/content">← Site content</a></p><% } %>
+<% if (locals.embed && notice && latest) { %><div hidden data-embed-status="<%= notice.startsWith('Saved and published') ? 'published' : 'saved' %>" data-preview-id="<%= latest.id %>"></div><% } %>
 <div class="section-heading content-title"><div><p class="eyebrow"><%= labels[kind] %></p><h1><%= label %></h1></div>
   <% if (publicPath) { %><a class="quiet-link" href="<%= publicPath %>">View live page ↗</a><% } %></div>
 <% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
@@ -20,14 +21,36 @@
 <div class="content-layout">
   <section class="card content-form" aria-labelledby="draft-heading">
     <h2 id="draft-heading"><%= latest ? (waiting ? `Version ${latest.number} · ${states[latest.state]}` : 'Edit as a new draft') : 'First draft' %></h2>
-    <p class="muted"><%= latest ? 'Saving creates a new version. The live page doesn’t change until a version is published.' : 'This shows the text the public page uses today. Saving creates version 1 as a draft.' %></p>
-    <form method="post" action="<%= action %>" novalidate>
-      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item ? item.version : 1 %>">
+    <p class="muted"><%= latest ? 'Saving creates a new version. The live page doesn’t change until a version is published.' : (kind === 'photo' ? 'This is the photo the page uses today. Uploading a new one creates version 1 as a draft.' : 'This shows the text the public page uses today. Saving creates version 1 as a draft.') %></p>
+    <form method="post" action="<%= action %>" novalidate<% if (kind === 'photo') { %> data-photo-upload="/admin/content/photo/<%= key %>/upload<%= locals.embed ? '?embed=1' : '' %>"<% } %>>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item ? item.version : 1 %>">
       <fieldset <%= canEdit ? '' : 'disabled' %>>
         <legend class="visually-hidden">Content</legend>
         <% if (kind === 'page') { %>
-          <% if (section && 'heading' in section) { %><label>Heading<input name="heading" maxlength="120" value="<%= values.heading %>" <%- describedBy('heading') %>><%- err('heading') %></label><% } %>
-          <label>Introduction<textarea name="lead" rows="4" maxlength="600" <%- describedBy('lead') %>><%= values.lead %></textarea><%- err('lead') %></label>
+          <% section.fields.forEach(f => { %>
+          <label><%= f.label %><% if (f.optional || f.hint) { %> <small><%= f.hint || 'Optional.' %></small><% } %>
+            <% if (f.long) { %><textarea name="<%= f.name %>" rows="<%= f.max > 450 ? 4 : 3 %>" maxlength="<%= f.max %>" <%- describedBy(f.name) %>><%= values[f.name] ?? '' %></textarea>
+            <% } else { %><input name="<%= f.name %>" <%= f.email ? 'type=email' : '' %> maxlength="<%= f.max %>" value="<%= values[f.name] ?? '' %>" <%- describedBy(f.name) %>><% } %>
+            <%- err(f.name) %></label>
+          <% }) %>
+        <% } else if (kind === 'photo') { %>
+          <% const original = latest && latest.fields.source_key ? `/admin/content/photo-original/${latest.id}` : `/assets/images/${slot.file}`; %>
+          <div class="photo-adjust" data-photo-adjust data-width="<%= slot.width %>" data-height="<%= slot.height %>">
+            <div class="photo-adjust-step">
+              <p class="photo-adjust-label"><strong>1. Choose what stays in view</strong> <small>Click the part of the photo that matters most, like a face. The box shows what the page will show.</small></p>
+              <div class="photo-adjust-original"><img src="<%= original %>" alt="" data-photo-original draggable="false"><span class="photo-adjust-frame" aria-hidden="true"></span><span class="photo-adjust-dot" aria-hidden="true"></span></div>
+            </div>
+            <label class="photo-adjust-zoom"><strong>2. Zoom</strong> <small>Slide right to zoom in.</small><input type="range" name="zoom" min="1" max="3" step="0.05" value="<%= values.zoom || 1 %>" data-photo-zoom aria-valuetext="<%= Math.round((values.zoom || 1) * 100) %>%"></label>
+            <input type="hidden" name="focus_x" value="<%= values.focus_x ?? 50 %>" data-photo-focus-x><input type="hidden" name="focus_y" value="<%= values.focus_y ?? 50 %>" data-photo-focus-y>
+            <div class="photo-adjust-step">
+              <p class="photo-adjust-label"><strong>How it will look</strong> <small><%= slot.width %> × <%= slot.height %> px on the page</small></p>
+              <div class="photo-adjust-preview" style="aspect-ratio:<%= slot.width %>/<%= slot.height %>"><img src="<%= original %>" alt="" data-photo-preview></div>
+              <button type="button" class="text-button" data-photo-reset>Reset to the whole photo</button>
+            </div>
+          </div>
+          <label>Use a different photo <small>Optional. JPEG, PNG or WebP, up to 12 MB. You can adjust it above before saving.</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" <%- describedBy('photo') %>><%- err('photo') %></label>
+          <label>Description (alt text) <small>What the photo shows, for people using screen readers. Don’t name people unless they agreed.</small><textarea name="alt" rows="2" maxlength="300" <%- describedBy('alt') %>><%= values.alt %></textarea><%- err('alt') %></label>
+          <p class="field-error" data-photo-status role="status" hidden></p>
         <% } else if (kind === 'business') { %>
           <label>Summary <small>Shown on the Businesses page (up to 400 characters).</small><textarea name="summary" rows="3" maxlength="400" <%- describedBy('summary') %>><%= values.summary %></textarea><%- err('summary') %></label>
           <label>Description <small>Optional. Shown on the business’s own page.</small><textarea name="description" rows="7" maxlength="3000" <%- describedBy('description') %>><%= values.description %></textarea><%- err('description') %></label>
@@ -44,7 +67,9 @@
           </fieldset>
         <% } %>
         <label>What changed <small>Optional, for the history.</small><input name="change_note" maxlength="300" placeholder="e.g. Updated the school fee figure"></label>
-        <button class="button small"><%= latest ? 'Save as new draft' : 'Save draft' %></button>
+        <div class="content-buttons"><button class="button small"><%= latest ? 'Save as new draft' : 'Save draft' %></button>
+        <% if (user.role === 'admin') { %><button class="button small secondary" name="publish_now" value="yes">Save and publish now</button><% } %></div>
+        <% if (user.role === 'admin') { %><p class="muted content-admin-note">As an admin you can publish straight away. It skips the second-person review and is recorded in the audit log.</p><% } %>
       </fieldset>
       <% if (!canEdit) { %><p class="muted">Viewers can read content and its history but can’t change it.</p><% } %>
     </form>
@@ -54,28 +79,28 @@
     <section class="card" aria-labelledby="status-heading">
       <h2 id="status-heading">Status</h2>
       <dl class="details-list">
-        <div><dt>Live version</dt><dd><%= published ? `Version ${published.number}, published ${formatDate(published.published_at)}${published.publisher ? ` by ${published.publisher}` : ''}` : (kind === 'page' ? 'Default text' : 'Not published') %></dd></div>
+        <div><dt>Live version</dt><dd><%= published ? `Version ${published.number}, published ${formatDate(published.published_at)}${published.publisher ? ` by ${published.publisher}` : ''}` : (['page', 'photo'].includes(kind) ? (kind === 'page' ? 'Default text' : 'The original photo') : 'Not published') %></dd></div>
         <% if (waiting) { %><div><dt>Waiting</dt><dd>Version <%= latest.number %> · <%= states[latest.state] %></dd></div><% } %>
       </dl>
       <% if (waiting && publicPath) { %><a class="quiet-link" href="<%= publicPath %>?preview=<%= latest.id %>">Preview version <%= latest.number %> on the page ↗</a><% } %>
       <% if (canEdit && waiting && latest.state === 'draft') { %>
-        <form method="post" action="/admin/content/<%= item.id %>/submit" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
+        <form method="post" action="/admin/content/<%= item.id %>/submit" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
           <p>When the draft is ready, send it for review. Another editor or an admin publishes it.</p><button class="button small">Send for review</button></form>
       <% } %>
       <% if (waiting && latest.state === 'in_review') { %>
         <p class="content-step-note">Sent for review<%= latest.submitter ? ` by ${latest.submitter}` : '' %> on <%= formatDate(latest.submitted_at) %>.</p>
         <% if (canEdit) { %>
           <% if (ownDraft) { %><p class="muted">You wrote this version, so another editor or an admin needs to publish it.</p><% } else { %>
-          <form method="post" action="/admin/content/<%= item.id %>/publish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
+          <form method="post" action="/admin/content/<%= item.id %>/publish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
             <% if (kind === 'story' && !latest.fields.consent_confirmed) { %><p class="field-error">Consent isn’t recorded for this story, so it can’t be published yet.</p><% } %>
             <button class="button small">Publish version <%= latest.number %></button></form>
           <% } %>
-          <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button">Send back to draft</button></form>
+          <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button">Send back to draft</button></form>
         <% } %>
       <% } %>
       <% if (canEdit && published) { %>
-        <form method="post" action="/admin/content/<%= item.id %>/unpublish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>">
-          <button class="text-button"><%= kind === 'page' ? 'Go back to the default text' : 'Take offline' %></button></form>
+        <form method="post" action="/admin/content/<%= item.id %>/unpublish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>">
+          <button class="text-button"><%= kind === 'page' ? 'Go back to the default text' : kind === 'photo' ? 'Go back to the original photo' : 'Take offline' %></button></form>
       <% } %>
     </section>
 
@@ -84,7 +109,7 @@
       <% if (!record || !record.revisions.length) { %><p class="muted">No versions yet. Saving the first draft starts the history.</p><% } else { %>
       <ol class="content-history">
         <% record.revisions.forEach(r => { %>
-        <li><a href="/admin/content/<%= item.id %>/versions/<%= r.number %>">Version <%= r.number %></a> <span class="tag <%= r.id === item.published_revision_id ? 'approved' : r.state === 'in_review' ? 'pending' : '' %>"><%= stateLabel(r) %></span>
+        <li><a href="/admin/content/<%= item.id %>/versions/<%= r.number %><%= locals.embed ? '?embed=1' : '' %>">Version <%= r.number %></a> <span class="tag <%= r.id === item.published_revision_id ? 'approved' : r.state === 'in_review' ? 'pending' : '' %>"><%= stateLabel(r) %></span>
           <span class="muted"><%= r.author %> · <%= formatDate(r.created_at) %><%= r.change_note ? ` · ${r.change_note}` : '' %></span></li>
         <% }) %>
       </ol>
@@ -92,4 +117,5 @@
     </section>
   </aside>
 </div>
+<% if (kind === 'photo') { %><script src="/assets/content-photo.js" defer></script><% } %>
 <%- include('../partials/footer') %>

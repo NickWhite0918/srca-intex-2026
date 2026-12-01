@@ -12,34 +12,43 @@
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { readAdjustments } = require('./site-photos');
 const { publicPhotos, fail } = require('./services');
 const content = require('./content');
 
-// Editable sections of public pages. Defaults are the text the pages showed before they were editable,
-// so a page looks the same until staff publish a change.
-const PAGE_SECTIONS = Object.freeze({
-  'home-hero': { label: 'Home · Opening', path: '/', heading: 'Opportunity starts with people.', lead: content.organization.mission },
-  'about-intro': { label: 'About · Introduction', path: '/about', heading: 'Bridging the gap between need and opportunity.', lead: content.organization.mission },
-  'work-intro': { label: 'Our work · Introduction', path: '/our-work', lead: 'Education, clean water and shelter, and job creation reinforce one another. Keep scrolling to see what each one includes.' },
-  'impact-intro': { label: 'Impact · Introduction', path: '/impact-map', heading: 'Results you can see, island by island.', lead: 'Every number and point on this page comes from field work our staff have recorded and approved. Nothing is counted until it’s checked.' },
-  'businesses-intro': { label: 'Businesses · Introduction', path: '/businesses', heading: 'Work that opens doors.', lead: 'About 9,000 young Solomon Islanders look for work each year, but only about 2,100 formal jobs are created. We’re building jobs, skills and businesses, and we want to hear your ideas.' },
-  'involved-intro': { label: 'Get involved · Introduction', path: '/get-involved', heading: 'Your part in a shared future.', lead: 'Choose the path that fits you. Each one ends with a short form that goes straight to our team.' },
-  'accountability-intro': { label: 'Accountability · Introduction', path: '/accountability', lead: 'How SRCA is funded, how we decide who to help, and how every result on this site is checked before it’s published.' },
-});
-const KIND_LABELS = Object.freeze({ page: 'Page section', business: 'Business profile', story: 'Story' });
+// Editable page sections and photo slots are defined in src/site-sections.js.
+const { SECTIONS: PAGE_SECTIONS, PHOTO_SLOTS, applyContent, wordingFor } = require('./site-sections');
+const KIND_LABELS = Object.freeze({ page: 'Page section', business: 'Business profile', story: 'Story', photo: 'Page photo' });
 const STATE_LABELS = Object.freeze({ draft: 'Draft', in_review: 'In review', published: 'Published', retired: 'Earlier version' });
 
 const slugify = text => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'story';
 
 // Reads the editable fields for one kind of content. Returns { errors, fields } like the public forms.
-function readFields(kind, key, body) {
+// For photos, the image's storage key never comes from the form: only the upload handler supplies it
+// (options.objectKey), so a request can't point a page photo at another stored file.
+function readFields(kind, key, body, options = {}) {
   const errors = {};
   const fields = {};
   const field = (name, rule, message) => { try { fields[name] = rule(); } catch { errors[name] = message; } };
   if (kind === 'page') {
-    const section = PAGE_SECTIONS[key];
-    if ('heading' in section) field('heading', () => v.text(body.heading, 'heading', 120), 'Enter a heading of up to 120 characters.');
-    field('lead', () => v.text(body.lead, 'introduction', 600), 'Enter an introduction of up to 600 characters.');
+    for (const f of PAGE_SECTIONS[key].fields) {
+      const what = f.label.toLowerCase();
+      field(f.name, () => {
+        // A field the form didn't send keeps its current text; one sent empty is checked like any other.
+        const sent = body[f.name] === undefined ? (options.previous?.[f.name] ?? f.default ?? '') : body[f.name];
+        const value = v.text(sent ?? '', what, f.max, !f.optional);
+        if (f.email && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error();
+        return f.email ? value.toLowerCase() : value;
+      }, f.email ? `Enter a valid email for ${what}, or leave it empty.` : f.optional ? `Use up to ${f.max.toLocaleString('en-US')} characters for ${what}.` : `Enter the ${what} (up to ${f.max.toLocaleString('en-US')} characters).`);
+    }
+  } else if (kind === 'photo') {
+    // The original and the cropped photo are produced by the server (src/site-photos.js); only the
+    // description, focus point and zoom come from the form.
+    field('alt', () => v.text(body.alt, 'alt text', 300), 'Describe the photo for people who can’t see it (up to 300 characters).');
+    Object.assign(fields, readAdjustments(body));
+    fields.source_key = options.sourceKey ?? options.previous?.source_key ?? '';
+    if (options.objectKey) fields.object_key = options.objectKey;
+    else errors.photo = 'We couldn’t prepare the photo. Please try again.';
   } else if (kind === 'business') {
     field('summary', () => v.text(body.summary, 'summary', 400), 'Enter a short summary of up to 400 characters.');
     field('description', () => v.text(body.description || '', 'description', 3000, false), 'Use up to 3,000 characters for the description.');
@@ -80,6 +89,9 @@ async function itemFor(tx, user, kind, key) {
     const business = await tx('initiatives').where({ slug: key, kind: 'business' }).first();
     if (!business) throw fail('Choose a business from the list.', 404);
     label = business.name; initiativeId = business.id;
+  } else if (kind === 'photo') {
+    if (!PHOTO_SLOTS[key]) throw fail('Choose a page photo from the list.', 404);
+    label = PHOTO_SLOTS[key].label;
   } else throw fail('Content not found.', 404);
   const item = { id: randomUUID(), kind, key, label, initiative_id: initiativeId, created_by: user.id };
   await tx('content_items').insert(item).onConflict('key').ignore();
@@ -87,7 +99,7 @@ async function itemFor(tx, user, kind, key) {
 }
 
 // Saves a new draft revision. `version` is the item version the editor started from (0 for a new item).
-async function saveDraft(db, user, { itemId, kind, key }, body) {
+async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
   return db.transaction(async tx => {
     let item;
     if (itemId) item = await lockItem(tx, itemId, body.version);
@@ -106,10 +118,10 @@ async function saveDraft(db, user, { itemId, kind, key }, body) {
         item = await lockItem(tx, item.id, body.version);
       }
     }
-    const { errors, fields } = readFields(item.kind, item.key, body);
+    const latest = await latestRevision(tx, item.id);
+    const { errors, fields } = readFields(item.kind, item.key, body, { objectKey: options.objectKey, sourceKey: options.sourceKey, previous: latest?.fields });
     const first = Object.values(errors)[0];
     if (first) throw Object.assign(fail(first), { fieldErrors: errors });
-    const latest = await latestRevision(tx, item.id);
     const revision = { id: randomUUID(), item_id: item.id, number: (latest?.number || 0) + 1, fields: JSON.stringify(fields), change_note: v.text(body.change_note || '', 'change note', 300, false), created_by: user.id };
     await tx('content_revisions').insert(revision);
     if (item.kind === 'story' && fields.title !== item.label) await tx('content_items').where({ id: item.id }).update({ label: fields.title });
@@ -133,8 +145,10 @@ async function changeState(db, user, itemId, body, action) {
     } else if (action === 'send_back') {
       if (revision.state !== 'in_review') throw fail('Only a version in review can be sent back.', 409);
       await tx('content_revisions').where({ id: revision.id }).update({ state: 'draft', submitted_by: null, submitted_at: null });
-    } else if (action === 'publish') {
-      if (revision.state !== 'in_review') throw fail('Send this draft for review before publishing it.', 409);
+    } else if (action === 'publish' || action === 'publish_direct') {
+      // Admins may publish a draft in one step ("Save and publish now"); everyone else needs review first.
+      if (action === 'publish_direct' ? user.role !== 'admin' : revision.state !== 'in_review') throw fail(action === 'publish_direct' ? 'Only admins can publish without review.' : 'Send this draft for review before publishing it.', action === 'publish_direct' ? 403 : 409);
+      if (!['draft', 'in_review'].includes(revision.state)) throw fail('This version can’t be published.', 409);
       if (user.role === 'editor' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
       if (item.kind === 'story') {
         if (!revision.fields.consent_confirmed) throw fail('Record that the people in this story agreed to share it before publishing.', 409);
@@ -145,7 +159,7 @@ async function changeState(db, user, itemId, body, action) {
       await tx('content_items').where({ id: item.id }).update({ published_revision_id: revision.id });
     } else throw fail('Choose a valid action.');
     await touch(tx, item);
-    await audit(tx, user.id, `content.${action === 'send_back' ? 'sent_back' : action === 'submit' ? 'submitted' : 'published'}`, 'content_item', item.id, { number });
+    await audit(tx, user.id, `content.${action === 'send_back' ? 'sent_back' : action === 'submit' ? 'submitted' : 'published'}`, 'content_item', item.id, { number, ...(action === 'publish_direct' ? { without_review: true } : {}) });
   });
 }
 
@@ -187,6 +201,7 @@ async function listContent(db) {
   const businesses = await db('initiatives').where({ kind: 'business' }).orderBy('name').select('slug', 'name', 'active');
   return {
     pages: Object.entries(PAGE_SECTIONS).map(([key, section]) => ({ key, ...section, item: byKey[`page:${key}`] || null })),
+    photos: Object.entries(PHOTO_SLOTS).map(([key, slot]) => ({ key, ...slot, item: byKey[`photo:${key}`] || null })),
     businesses: businesses.map(business => ({ ...business, item: byKey[`business:${business.slug}`] || null })),
     stories: items.filter(item => item.kind === 'story').sort((a, b) => b.updated_at - a.updated_at),
   };
@@ -205,7 +220,8 @@ async function getContent(db, id) {
 
 // Defaults shown in the editor before the first draft: the text the public page shows today.
 async function defaultsFor(db, kind, key) {
-  if (kind === 'page') { const { label, path, ...fields } = PAGE_SECTIONS[key]; return fields; }
+  if (kind === 'page') return Object.fromEntries(PAGE_SECTIONS[key].fields.map(f => [f.name, f.default]));
+  if (kind === 'photo') return { object_key: '', alt: content.photos[PHOTO_SLOTS[key].altKey]?.alt || '' };
   if (kind === 'business') { const business = await db('initiatives').where({ slug: key, kind: 'business' }).first(); return business ? { summary: business.summary, description: '' } : null; }
   return { title: '', summary: '', body: '', pillar_id: '', photo_id: '', consent_confirmed: false, consent_note: '' };
 }
@@ -215,7 +231,7 @@ async function defaultsFor(db, kind, key) {
 // Published page-section text, keyed by section, with defaults for sections never edited.
 async function pageCopy(db, preview) {
   const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'page').select('c.key', 'r.fields');
-  const copy = Object.fromEntries(Object.entries(PAGE_SECTIONS).map(([key, { label, path, ...fields }]) => [key, fields]));
+  const copy = Object.fromEntries(Object.entries(PAGE_SECTIONS).map(([key, section]) => [key, Object.fromEntries(section.fields.map(f => [f.name, f.default]))]));
   rows.forEach(row => { if (copy[row.key]) Object.assign(copy[row.key], row.fields); });
   if (preview?.kind === 'page' && copy[preview.key]) Object.assign(copy[preview.key], preview.fields);
   return copy;
@@ -253,9 +269,32 @@ async function previewRevision(db, user, id) {
 }
 
 // Where a piece of content appears on the public site (for preview and "view on site" links).
-const publicPathFor = item => item.kind === 'page' ? PAGE_SECTIONS[item.key]?.path : item.kind === 'story' ? `/stories/${item.key}` : '/businesses';
+const publicPathFor = item => item.kind === 'page' ? PAGE_SECTIONS[item.key]?.path : item.kind === 'photo' ? PHOTO_SLOTS[item.key]?.path : item.kind === 'story' ? `/stories/${item.key}` : '/businesses';
+
+// Everything a public page needs from published content in one read: page-section copy, the content object
+// with published text and photo alt text applied, and the URL of each published page photo.
+async function siteForRequest(db, preview) {
+  const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').whereIn('c.kind', ['page', 'photo']).select('c.kind', 'c.key', 'r.id as revision_id', 'r.fields');
+  if (preview && ['page', 'photo'].includes(preview.kind)) {
+    const index = rows.findIndex(row => row.kind === preview.kind && row.key === preview.key);
+    const row = { kind: preview.kind, key: preview.key, revision_id: preview.id, fields: preview.fields };
+    if (index >= 0) rows[index] = row; else rows.push(row);
+  }
+  const published = {}, photos = {};
+  rows.forEach(row => { if (row.kind === 'page') published[row.key] = row.fields; else if (PHOTO_SLOTS[row.key]) photos[row.key] = { alt: row.fields.alt, url: `/site-photo/${row.revision_id}` }; });
+  const copy = Object.fromEntries(Object.entries(PAGE_SECTIONS).map(([key, section]) => [key, Object.fromEntries(section.fields.map(f => [f.name, published[key]?.[f.name] ?? f.default]))]));
+  return { copy, content: applyContent(published, photos), photos, words: wordingFor(published) };
+}
+
+// A page photo revision may be served if it is published, or to signed-in staff (for preview and review).
+async function photoRevision(db, user, id) {
+  if (!/^[a-f0-9-]{36}$/i.test(id || '')) return null;
+  const row = await db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where({ 'r.id': id, 'c.kind': 'photo' }).select('r.id', 'r.fields', 'c.published_revision_id').first();
+  if (!row || (!user && row.published_revision_id !== row.id)) return null;
+  return row;
+}
 
 module.exports = {
   PAGE_SECTIONS, KIND_LABELS, STATE_LABELS, readFields, saveDraft, changeState, unpublish, restore, listContent, getContent, defaultsFor,
-  pageCopy, businessProfiles, publishedStories, publishedStory, previewRevision, publicPathFor,
+  pageCopy, businessProfiles, publishedStories, publishedStory, previewRevision, publicPathFor, siteForRequest, photoRevision, PHOTO_SLOTS,
 };
