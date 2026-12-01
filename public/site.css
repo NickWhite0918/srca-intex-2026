@@ -200,7 +200,7 @@ body:has(.ow){overflow-x:clip}
 /* Pillar features */
 .ow-feature{border-radius:22px;padding:44px;margin-bottom:8vh;background:var(--wash)}
 .ow-feature h3{font-size:clamp(1.5rem,2.6vw,2.2rem);margin:0 0 10px}
-.ow-wash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;align-items:center}
+.ow-wash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;align-items:center;overflow:hidden}
 .ow-wash-parts{--n:4;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .ow-wash-parts li{--t:clamp(0,calc(var(--p) * 5 - var(--k)),1);display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 12px;background:#fff;border-radius:16px;font-weight:650;color:#0b2a5b;box-shadow:0 10px 26px rgba(22,80,176,.1);opacity:var(--t);translate:calc((1 - var(--t)) * var(--fx,0px)) calc((1 - var(--t)) * var(--fy,40px));rotate:calc((1 - var(--t)) * var(--fr,0deg))}
 .ow-wash-parts li:nth-child(1){--fx:-60px;--fy:-30px;--fr:-8deg}.ow-wash-parts li:nth-child(2){--fx:60px;--fy:-30px;--fr:8deg}.ow-wash-parts li:nth-child(3){--fx:-60px;--fy:40px;--fr:6deg}.ow-wash-parts li:nth-child(4){--fx:60px;--fy:40px;--fr:-6deg}
