@@ -76,3 +76,8 @@ Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, repl
 ## Communication drafts and Slack alerts
 
 `src/communications.js` captures minimal outbox events in the same transaction as intake/creation, donations or owner changes; the Node server separately drains the queue. Admins manage encrypted Slack connection details, event switches and versioned message templates at `/admin/communications`. Customer contact opens editable email/text drafts in staff apps; no server-side customer sending occurs. See [COMMUNICATIONS.md](COMMUNICATIONS.md) for schema, privacy, setup and handoff. Staff review embeds recorded GPS through OpenStreetMap while keeping coordinates private to authenticated review.
+
+
+## Staff permissions and relationship scope
+
+[Roles and record access](ROLES.md) describes the incremental permission schema, fixed Admin bypass, custom roles/personal exceptions, read-only role preview, SQL-scoped CRM/donor/field reads, transactional authorization, named lead collaborators, internal donor directory and contact-permission-gated Slack onboarding. Server guards and queries enforce access independently of navigation. No new identity provider or framework is introduced.

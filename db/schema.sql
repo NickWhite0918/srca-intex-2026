@@ -276,7 +276,27 @@ Kind regards,
       CHECK (NOT subject_is_child OR guardian_consent), CHECK (subject_is_child OR NOT guardian_consent)
     );
     CREATE INDEX story_consents_item_idx ON story_consents(content_item_id);
-
+  CREATE TABLE staff_roles (
+    slug text PRIMARY KEY CHECK(slug ~ '^[a-z][a-z0-9-]{0,59}$'), name text NOT NULL,
+    permissions jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(permissions)='object'),
+    version integer NOT NULL DEFAULT 1 CHECK(version>0), updated_by uuid, updated_at timestamptz NOT NULL DEFAULT now()
+  );INSERT INTO staff_roles(slug,name,permissions) VALUES ('admin','Admin','{}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('editor','Editor (existing)','{"crm.view":true,"crm.create":true,"crm.edit":true,"crm.contact":true,"crm.archive":true,"crm.all":true,"crm.assign":true,"donors.view":true,"donations.view":true,"field.view":true,"field.submit":true,"field.all":true,"field.review":true,"field.consent":true,"field.conflicts":true,"pitches.view":true,"pitches.edit":true,"content.view":true,"content.edit":true,"content.publish":true,"roadmap.view":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('viewer','Viewer','{"content.view":true,"roadmap.view":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('crm-manager','CRM manager','{"crm.view":true,"crm.create":true,"crm.edit":true,"crm.contact":true,"crm.archive":true,"crm.all":true,"crm.assign":true,"donors.view":true,"donations.view":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('relationship-staff','Relationship staff','{"crm.view":true,"crm.create":true,"crm.edit":true,"crm.contact":true,"donors.view":true,"donations.view":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('field-worker','Field worker','{"field.view":true,"field.submit":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('field-reviewer','Field reviewer','{"field.view":true,"field.all":true,"field.review":true,"field.consent":true,"field.conflicts":true}');INSERT INTO staff_roles(slug,name,permissions) VALUES ('content-editor','Content editor','{"content.view":true,"content.edit":true}');ALTER TABLE staff_users DROP CONSTRAINT staff_users_role_check;
+    ALTER TABLE staff_invitations DROP CONSTRAINT staff_invitations_role_check;
+    ALTER TABLE staff_users ADD CONSTRAINT staff_users_role_fk FOREIGN KEY(role) REFERENCES staff_roles(slug);
+    ALTER TABLE staff_invitations ADD CONSTRAINT staff_invitations_role_fk FOREIGN KEY(role) REFERENCES staff_roles(slug);
+    ALTER TABLE staff_users ADD COLUMN permission_override jsonb CHECK(permission_override IS NULL OR jsonb_typeof(permission_override)='object');
+    CREATE TABLE contact_access (
+      contact_id uuid NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      staff_id uuid NOT NULL REFERENCES staff_users(id), access text NOT NULL CHECK(access IN ('view','edit')),
+      granted_by uuid REFERENCES staff_users(id), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(contact_id,staff_id)
+    );
+    CREATE INDEX contact_access_staff_idx ON contact_access(staff_id,contact_id);
+    ALTER TABLE communication_settings ADD COLUMN slack_join_url text, ADD COLUMN slack_channel_url text NOT NULL DEFAULT 'https://app.slack.com/client/T0CND8K4K8B/C0CNHGZKA4E';
+    CREATE FUNCTION protect_admin_role() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF OLD.slug='admin' THEN RAISE EXCEPTION 'Admin role is permanently protected'; END IF;
+      RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+    END $$;
+    CREATE TRIGGER staff_roles_protect_admin BEFORE UPDATE OR DELETE ON staff_roles FOR EACH ROW EXECUTE FUNCTION protect_admin_role();
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

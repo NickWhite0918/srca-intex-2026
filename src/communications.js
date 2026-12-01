@@ -44,6 +44,12 @@ async function saveSettings(db, actor, input, config) {
   // Never echo the supplied URL, including when a later validation fails.
   const supplied = v.text(input.webhook || '', 'Slack connection', 600, false);
   const encoded = supplied ? encrypt(webhook(supplied), connectionKey(config)) : null;
+  const join = v.text(input.slack_join_url || '', 'Slack team invitation', 1000, false);
+  if(join){
+    let url;try{url=new URL(join);}catch{throw fail('Use the Slack workspace invitation link.');}
+    if(url.protocol!=='https:'||url.hostname!=='join.slack.com'||url.port||url.username||url.password||url.search||url.hash||!/^\/t\/[\w-]+\/shared_invite\/[\w-]+$/.test(url.pathname))throw fail('Use an HTTPS join.slack.com workspace invitation link.');
+    values.slack_join_url=url.href;
+  }else if(input.clear_slack_join==='yes')values.slack_join_url=null;
   return db.transaction(async tx => {
     const current = await tx('communication_settings').where({ id: 1 }).forUpdate().first();
     if (current.version !== version(input.version)) throw fail('Another administrator changed these settings. Refresh and review them.', 409);

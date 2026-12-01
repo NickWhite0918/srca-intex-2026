@@ -79,7 +79,7 @@
   }
   function renderReadiness() {
     const panel = $('#entry-readiness');
-    if (!panel || !bootstrap || bootstrap.user.role === 'viewer') return;
+    if (!panel || !bootstrap || !bootstrap.canSubmit) return;
     const errors = entryErrors(); panel.replaceChildren();
     const heading = document.createElement('strong'); heading.textContent = errors.length ? 'Still needed before saving:' : 'Ready to save on this device.'; panel.append(heading);
     if (errors.length) { const list = document.createElement('ul'); for (const error of errors) { const li = document.createElement('li'); li.textContent = error.message; list.append(li); } panel.append(list); }
@@ -165,7 +165,7 @@
     const button = $('#save-entry'); button.disabled = true;
     let locallySaved = false;
     try {
-      if (!bootstrap?.user || bootstrap.user.role === 'viewer') throw new Error('An editor or admin account is needed to record entries.');
+      if (!bootstrap?.user || !bootstrap.canSubmit) throw new Error('Your role needs field submission permission to record entries.');
       const initiative = bootstrap.initiatives.find(i => i.id === $('#initiative').value);
       if (!initiative) throw new Error('Choose a project or business.');
       if (!location && !$('#location-reason').value.trim()) throw new Error('Capture GPS or explain why the location could not be captured.');
@@ -216,8 +216,8 @@
       if (bootstrap) {
         $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
-        $('#entry-fields').disabled = bootstrap.user.role === 'viewer';
-        if (bootstrap.user.role === 'viewer') notice('Your account is read-only. Ask an administrator for editor access to record entries.');
+        $('#entry-fields').disabled = !bootstrap.canSubmit;
+        if (!bootstrap.canSubmit) notice('Your account is read-only. Ask an administrator for field submission permission to record entries.');
       }
       await renderQueue();
       if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' }); navigator.serviceWorker.addEventListener('message', () => renderQueue()); }
