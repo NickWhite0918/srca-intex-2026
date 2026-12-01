@@ -21,57 +21,6 @@
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Island map: filter chips and a details panel. Without JavaScript, every marker is a plain link to its page.
-  const map = document.querySelector('#where-we-work');
-  if (map) {
-    const markers = [...map.querySelectorAll('.map-marker')];
-    const defaultPanel = map.querySelector('.map-panel-default');
-    const detail = map.querySelector('.map-panel-detail');
-    const set = (selector, text) => { detail.querySelector(selector).textContent = text; };
-    const showAll = () => {
-      markers.forEach(m => m.classList.remove('is-selected'));
-      detail.hidden = true; defaultPanel.hidden = false;
-    };
-    const select = marker => {
-      markers.forEach(m => m.classList.toggle('is-selected', m === marker));
-      const d = marker.dataset;
-      const pillarTag = detail.querySelector('.map-detail-pillar');
-      pillarTag.textContent = d.pillar === 'hq' ? 'Team base' : `${d.pillarName}${d.demo === 'yes' ? ' · Example project' : ''}`;
-      set('.map-detail-name', d.name);
-      set('.map-detail-locality', d.locality);
-      set('.map-detail-summary', d.summary);
-      const stats = detail.querySelector('.map-detail-stats');
-      stats.replaceChildren();
-      if (d.pillar !== 'hq') {
-        for (const [label, value] of [['Approved visits', d.visits], ['People-served reports', d.people]]) {
-          const item = document.createElement('div');
-          const dt = document.createElement('dt'); dt.textContent = label;
-          const dd = document.createElement('dd'); dd.textContent = Number(value).toLocaleString('en-US');
-          item.append(dt, dd); stats.append(item);
-        }
-        if (d.asOf) { const note = document.createElement('p'); note.className = 'muted'; note.style.gridColumn = '1/-1'; note.textContent = `As of ${d.asOf}`; stats.append(note); }
-      }
-      const link = detail.querySelector('.map-detail-link');
-      link.href = d.link; link.textContent = `${d.linkLabel} →`;
-      defaultPanel.hidden = true; detail.hidden = false;
-      // On narrow screens the panel sits below the map, so bring it into view.
-      if (window.matchMedia('(max-width: 900px)').matches) detail.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-    };
-    markers.forEach(marker => marker.addEventListener('click', event => { event.preventDefault(); select(marker); }));
-    map.querySelectorAll('.map-site-list a').forEach(link => link.addEventListener('click', event => {
-      const marker = markers.find(m => m.getAttribute('href') === link.getAttribute('href'));
-      if (marker) { event.preventDefault(); select(marker); }
-    }));
-    map.querySelector('.map-close').addEventListener('click', showAll);
-    map.addEventListener('keydown', event => { if (event.key === 'Escape') showAll(); });
-    map.querySelectorAll('.map-filter').forEach(button => button.addEventListener('click', () => {
-      const filter = button.dataset.filter;
-      map.querySelectorAll('.map-filter').forEach(b => { const on = b === button; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
-      markers.forEach(m => m.classList.toggle('is-dimmed', filter !== 'all' && m.dataset.pillar !== 'hq' && m.dataset.pillar !== filter));
-      showAll();
-    }));
-  }
-
   // Count headline numbers up from zero the first time they scroll into view.
   if (reduceMotion || !('IntersectionObserver' in window)) return;
   // Splits "600+" into prefix/number/suffix so only the number counts.

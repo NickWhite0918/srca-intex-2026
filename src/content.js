@@ -106,15 +106,82 @@ const country = {
   source: 'World Bank Country Diagnostic (2024), UNDP HDR 2022, IMF, ITU (2024), UN DESA',
 };
 
-// Stand-in photos from Wikimedia Commons (free licenses that require credit). None show SRCA
-// beneficiaries; replace them with SRCA's own consented photos and update or remove these credits.
+// SRCA's own photos, shared by SRCA for use on this site (built by scripts/build-photos.js).
+// Alt text describes each photo without naming the people in it, except the founders.
 const photos = {
-  hero: { alt: 'Leaf-roofed houses on stilts over the water, with green hills behind, in the Solomon Islands', credit: 'Leocadio Sebastian', license: 'CC BY 2.0', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/', source: 'https://commons.wikimedia.org/wiki/File:Solomon_Island_Field_Scoping_366.jpg' },
-  education: { alt: 'A village schoolhouse and playing field on Nggatokae', credit: 'Alex DeCiccio', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', source: 'https://commons.wikimedia.org/wiki/File:Solomon_Schoolhouse.jpg' },
-  'basic-needs': { alt: 'A rainwater tank for drinking water beside a house in Honiara', credit: 'Kahunapule Michael Johnson', license: 'CC BY-SA 2.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/', source: 'https://commons.wikimedia.org/wiki/File:Drinking_Water_(32531542411).jpg' },
-  'job-creation': { alt: 'Bananas for sale with handwritten price tags at Honiara Central Market', credit: 'Yvonne Green / DFAT', license: 'CC BY 2.0', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/', source: 'https://commons.wikimedia.org/wiki/File:Honiara_Central_Market,_Solomon_Islands,_2012._Photo-_Yvonne_Green_-_DFAT_(12783783673).jpg' },
+  hero: { alt: 'Homes on stilts along the waterfront of a coastal village in the Solomon Islands' },
+  education: { alt: 'Children in green school uniforms at their desks in an open-air classroom' },
+  'basic-needs': { alt: 'A family home with a new blue water tank and washing station, built by SRCA' },
+  'job-creation': { alt: 'SRCA’s local building crew beside a new water tank they installed' },
+  // focus = CSS object-position for the full-screen photo; card = corner for the title card, chosen to keep faces clear.
+  'work-education': { alt: 'Schoolchildren in green uniforms gathered with their teachers and visitors', focus: '50% 30%', card: 'bottom-left' },
+  'work-basic-needs': { alt: 'Two women beside a new water tank and concrete sink at their home', focus: '40% 62%', card: 'top-right' },
+  'work-job-creation': { alt: 'Women working together around a table during a small business class', focus: '50% 62%', card: 'top-right' },
+  repairBefore: { alt: 'Before: a small, damaged home made of rusted metal sheets' },
+  repairAfter: { alt: 'After: the rebuilt home, raised off the ground with a blue wall and a new porch' },
+  impactBanner: { alt: 'Families from a village gathered on a path in front of a leaf-roofed house' },
+  involvedBanner: { alt: 'Local crew members and a volunteer standing in front of a water tank they installed' },
+  founders: { alt: 'Founders Corey and Janis Lindley with a village community on a beach' },
+  team: { alt: 'The SRCA team together in the Honiara office' },
+  fieldOfficers: { alt: 'Two SRCA field officers in uniform' },
+};
+
+// Public contacts, one per Get involved path. Until SRCA supplies approved names, each card shows
+// its team (e.g. "Our university partnerships team"). To name a person, set name (and optionally email):
+// the card then shows the person with the role beneath. Never fill these with invented people.
+const contacts = {
+  donor: { name: null, team: 'Our donor relations team', role: 'Donor relations', email: null, helpsWith: 'Gifts, monthly giving and funding proposals' },
+  university: { name: null, team: 'Our university partnerships team', role: 'University partnerships', email: null, helpsWith: 'Student projects, faculty expertise and research' },
+  business: { name: null, team: 'Our business partnerships team', role: 'Business partnerships', email: null, helpsWith: 'Mentoring, expertise and in-kind support for SRCA businesses' },
+};
+
+// Get involved paths. Each one ends at the inquiry form with its type (and a likely kind of support) prefilled.
+const involvement = [
+  {
+    id: 'donors', type: 'donor', contact: 'donor', label: 'Donors & funders', heading: 'Help good work grow.',
+    intro: 'Give once or every month, or fund a focus area. Foundations and institutions can send a funding proposal.',
+    ways: [
+      { title: 'Give once or monthly', text: 'Gifts pay school fees, build WASH stations and keep local crews working.' },
+      { title: 'Fund a focus area', text: 'Choose education, clean water and shelter, or job creation.' },
+      { title: 'Institutional funding', text: 'Send a proposal and we’ll share program details, governance and reporting.' },
+    ],
+    cta: { label: 'Start a donor inquiry', href: '/contact?type=donor&support=funding' },
+    secondary: { label: 'Send a funding proposal', href: '/contact?type=funder&support=funding' },
+  },
+  {
+    id: 'universities', type: 'university', contact: 'university', label: 'Universities', heading: 'Put learning to work.',
+    intro: 'Student teams and faculty can take on real problems facing families and SRCA businesses in the Solomon Islands.',
+    ways: [
+      { title: 'Student team projects', text: 'Pick an open problem from our project board and apply as a team.' },
+      { title: 'Faculty expertise', text: 'Advise on education, water and sanitation, or small-business programs.' },
+      { title: 'Research partnerships', text: 'Help us measure what works, using approved, privacy-safe program data.' },
+    ],
+    cta: { label: 'Start a university inquiry', href: '/contact?type=university&support=student-projects' },
+    secondary: { label: 'See the project board', href: '/university-projects' },
+  },
+  {
+    id: 'businesses', type: 'business', contact: 'business', label: 'Businesses', heading: 'Build opportunity.',
+    intro: 'SRCA is starting businesses that create local jobs. Your experience can help them become self-sustaining.',
+    ways: [
+      { title: 'Mentoring', text: 'Coach the teams running our café and farming pilots.' },
+      { title: 'Practical expertise', text: 'Share know-how in operations, food service, agriculture or finance.' },
+      { title: 'In-kind support', text: 'Donate equipment, supplies or services our businesses need.' },
+    ],
+    cta: { label: 'Start a business inquiry', href: '/contact?type=business&support=mentoring' },
+    secondary: { label: 'See our businesses', href: '/businesses' },
+  },
+];
+
+// Friendly names for the inquiry types stored in the CRM (src/validation.js).
+const inquiryTypeLabels = { donor: 'Donor', funder: 'Institutional funder', university: 'University', business: 'Business', volunteer: 'Volunteer', other: 'Something else' };
+
+// Summarised from SRCA's "Our Founders" bio (shared by SRCA, December 2026).
+const founders = {
+  names: 'Corey and Janis Lindley',
+  summary: 'Corey and Janis Lindley founded SRCA, together with local Solomon Islanders, after serving an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands. They saw a complex set of needs up close, and they continue to fund the work today.',
+  detail: 'They have spent decades helping families around the world build lives of dignity and self-reliance. They love the people of the Solomon Islands and feel a deep stewardship to use what they have been given to help communities rise.',
 };
 
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
 
-module.exports = { organization, glance, pillars, pilots, country, photos, quote };
+module.exports = { organization, glance, pillars, pilots, country, photos, founders, quote, contacts, involvement, inquiryTypeLabels };

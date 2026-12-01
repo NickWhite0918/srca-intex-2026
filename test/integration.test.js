@@ -61,7 +61,9 @@ test('public page shells render, escape content, and stay under the first-load b
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
-  assert.doesNotMatch(home.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the public map');
+  assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
+  const impactEmpty = await request(app).get('/impact-map').expect(200);
+  assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the impact map');
   const field = await request(app).get('/field/offline.html').expect(200);
   let bytes = Buffer.byteLength(field.text);
   for (const asset of ['/assets/site.css','/assets/icon.svg','/assets/field/queue.js','/assets/field/app.js']) { const result = await request(app).get(asset).expect(200); bytes += Buffer.byteLength(result.text || result.body); }
@@ -81,6 +83,36 @@ test('inquiries persist, repeat email matches preserve pipeline, and no-consent 
   const { agent: staff } = await login();
   const result = await staff.get(`/admin/contacts/${contact.id}`).expect(200);
   assert.match(result.text, /&lt;script&gt;/); assert.doesNotMatch(result.text, /<script>alert/);
+});
+
+test('get involved paths prefill the inquiry type, invalid forms keep their values, and valid ones reach the CRM', async () => {
+  const paths = await request(app).get('/get-involved').expect(200);
+  for (const type of ['donor', 'university', 'business']) assert.match(paths.text, new RegExp(`href="/contact\\?type=${type}&amp;support=`));
+  const agent = request.agent(app);
+  const page = await agent.get('/contact?type=university&support=student-projects&pillar=education').expect(200);
+  assert.match(page.text, /<option value="university" selected>/);
+  assert.match(page.text, /value="student-projects" checked/);
+  assert.match(page.text, /value="education" checked/);
+  assert.match(page.text, /Our university partnerships team/, 'shows the contact for this path');
+  const body = { _csrf: csrf(page.text), type: 'university', name: '<b>Student Lead</b>', email: 'not-an-email', country: '', message: 'We have a capstone team.', pillars: ['education'], support_types: ['student-projects'], source_page: '/contact' };
+  const rejected = await agent.post('/inquiries').type('form').send(body).expect(400);
+  assert.match(rejected.text, /id="error-summary"/);
+  assert.match(rejected.text, /Enter a valid email address/);
+  assert.match(rejected.text, /Enter your university and program/);
+  assert.match(rejected.text, /Please agree so we can store your details/);
+  assert.match(rejected.text, /value="&lt;b&gt;Student Lead&lt;\/b&gt;"/, 'typed values come back escaped');
+  assert.equal((await db('contacts').count('* as count').first()).count, '0', 'nothing is saved until the form is valid');
+  const accepted = await agent.post('/inquiries').type('form').send({ ...body, name: 'Student Lead', email: 'Lead@Example.test', country: 'Utah', university_program: 'BYU, Information Systems', consent: 'yes' }).expect(303);
+  assert.equal(accepted.headers.location, '/contact/thank-you?type=university');
+  const contact = await db('contacts').first();
+  assert.equal(contact.email, 'lead@example.test');
+  assert.equal(contact.type, 'university');
+  assert.equal(contact.status, 'New');
+  const inquiry = await db('inquiries').where({ contact_id: contact.id }).first();
+  assert.equal(inquiry.university_program, 'BYU, Information Systems');
+  assert.deepEqual((await db('inquiry_support_types').where({ inquiry_id: inquiry.id })).map(row => row.support_type), ['student-projects']);
+  const receipt = await agent.get(accepted.headers.location).expect(200);
+  assert.match(receipt.text, /Our university partnerships team/);
 });
 
 test('field app canonical URL redirects once and serves the signed-in field workspace', async () => {
@@ -146,6 +178,12 @@ test('ten replayed queued entries with photos arrive once, approval gates result
   // A stale review cannot overwrite another review. Private note/GPS never enters public HTML.
   await agent.post(`/admin/entries/${firstBody.id}/review`).type('form').send({ _csrf: token, version: 1, status: 'rejected' }).expect(409);
   const home = await request(app).get('/').expect(200); assert.doesNotMatch(home.text, /Private testing note/);
+  const impact = await request(app).get('/impact-map').expect(200);
+  assert.match(impact.text, new RegExp(`class="map-marker pillar-dot-[a-z-]+[^"]*" href="/initiatives/${examples[0].slug}"`), 'approved projects appear on the impact map');
+  assert.doesNotMatch(impact.text, /Private testing note/);
+  assert.doesNotMatch(impact.text, new RegExp(firstBody.photos[0].id), 'withdrawn-consent photos leave the impact page');
+  assert.match(impact.text, /\/media\/[a-f0-9-]{36}/, 'consented photos still show');
+  assert.match(home.text, new RegExp('class="teaser-dot pillar-dot-'), 'the home preview shows approved sites');
   assert.ok(await db('audit_events').where({ actor_id: user.id, action: 'consent.withdrawn' }).first());
 });
 test('bad metrics, future dates, missing guardian consent details, and malformed uploads are rejected', async () => {

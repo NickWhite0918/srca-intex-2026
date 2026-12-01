@@ -1,1 +1,103 @@
-<%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow">APPROVED IMPACT</p><h1>Work with a place.</h1><p class="lead">Project locations appear here once staff have approved a field entry. Public locations use project-level coordinates, never a staff member's precise GPS reading.</p></section><div class="location-panel"><span aria-hidden="true" class="location-mark">↗</span><div><p class="eyebrow">SOLOMON ISLANDS</p><h2>Community by community.</h2><p>Choose an approved project below to open its location on OpenStreetMap.</p></div></div><div class="card-grid"><% if(!initiatives.length){ %><div class="empty">No approved field entries have been published yet.</div><% } %><% initiatives.forEach(i=>{ %><article class="card"><h2><a href="/initiatives/<%= i.slug %>"><%= i.name %></a></h2><p><%= i.locality %></p><% if(i.public_latitude && i.public_longitude){ %><a href="https://www.openstreetmap.org/?mlat=<%= Number(i.public_latitude).toFixed(2) %>&mlon=<%= Number(i.public_longitude).toFixed(2) %>#map=11/<%= Number(i.public_latitude).toFixed(2) %>/<%= Number(i.public_longitude).toFixed(2) %>" target="_blank" rel="noopener noreferrer">Open project location ↗</a><% } %></article><% }) %></div><%- include('partials/footer') %>
+<%- include('partials/header') %>
+<%
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  // Short label on each site card's colored band: businesses say Business, projects name their focus area.
+  const bandLabels = { education: 'Learning', 'basic-needs': 'Water', 'job-creation': 'Jobs' };
+  const shortNames = { education: 'Education', 'basic-needs': 'Water & shelter', 'job-creation': 'Job creation' };
+  // Simple line icons on each card's colored band, so people can tell the kinds of work apart at a glance.
+  const icon = paths => `<svg class="impact-site-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  const bandIcons = {
+    business: icon('<path d="M10 26 14 12h36l4 14"/><path d="M10 26c0 4 3 6 6.5 6S23 30 23 26c0 4 3 6 6.5 6s6.5-2 6.5-6c0 4 3 6 6.5 6S49 30 49 26c0 4 2 6 5 6"/><path d="M14 32v20h36V32"/><path d="M27 52V40h10v12"/>'),
+    education: icon('<path d="M32 18c-6-4-14-5-22-4v32c8-1 16 0 22 4 6-4 14-5 22-4V14c-8-1-16 0-22 4Z"/><path d="M32 18v32"/><path d="M17 24c3 0 6 .5 9 1.5M17 32c3 0 6 .5 9 1.5M38 25.5c3-1 6-1.5 9-1.5M38 33.5c3-1 6-1.5 9-1.5"/>'),
+    'basic-needs': icon('<path d="M32 8C24 20 18 28 18 36a14 14 0 0 0 28 0c0-8-6-16-14-28Z"/><path d="M26 38a6 6 0 0 0 6 6"/>'),
+    'job-creation': icon('<rect x="10" y="22" width="44" height="28" rx="4"/><path d="M24 22v-5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5"/><path d="M10 34h44"/>'),
+  };
+  const asOf = metrics.as_of ? new Date(`${metrics.as_of}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null;
+  const tally = value => `<span class="visually-hidden">${fmt(value)}</span><span aria-hidden="true" data-tally>${fmt(value)}</span>`;
+%>
+<div class="impact">
+  <section class="page-intro compact impact-intro">
+    <p class="eyebrow">OUR IMPACT</p>
+    <h1>Results you can see, island by island.</h1>
+    <p class="lead">Every number and point on this page comes from field work our staff have recorded and approved. Nothing is counted until it’s checked.</p>
+  </section>
+
+  <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
+  <section class="impact-stats" data-play data-duration="1500" aria-label="Approved results so far">
+    <div><span class="impact-stat-value"><%- tally(sites.length) %></span><span class="impact-stat-label"><%= sites.length === 1 ? 'project or business' : 'projects and businesses' %> with approved results</span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.people) %></span><span class="impact-stat-label">people served, counted per visit</span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.visits) %></span><span class="impact-stat-label">approved field visits</span></div>
+    <div><span class="impact-stat-value"><%- tally(metrics.entries) %></span><span class="impact-stat-label">approved field reports</span></div>
+    <p class="impact-asof"><%= asOf ? `Latest approved report: ${asOf}.` : 'Results appear here as soon as staff approve the first field report.' %></p>
+  </section>
+
+  <section class="impact-section" id="map" aria-labelledby="impact-map-heading">
+    <div class="section-heading"><div><p class="eyebrow">WHERE WE WORK</p><h2 id="impact-map-heading">The impact map.</h2></div><p>Choose a point to see what’s happening there. Filter by focus area, or by projects and businesses. Locations are shown at the project level, never a person’s exact position.</p></div>
+    <%- include('partials/island-map', { content, mapSites, mapHeadquarters, sitePhotos }) %>
+  </section>
+
+  <section class="impact-section" aria-labelledby="impact-pillars-heading">
+    <div class="section-heading"><div><p class="eyebrow">BY FOCUS AREA</p><h2 id="impact-pillars-heading">Where the results come from.</h2></div><p>Live approved results for each focus area, next to SRCA’s own program figures.</p></div>
+    <div class="impact-pillars">
+      <% pillarResults.forEach(({ id, metrics: m, sites: count }) => { const p = content.pillars[id]; if (!p) return; %>
+      <article class="impact-pillar impact-<%= id %>" data-appear>
+        <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
+        <h3><%= p.heading %></h3>
+        <dl class="impact-pillar-stats">
+          <div><dt>Sites</dt><dd><%= fmt(count) %></dd></div>
+          <div><dt>Visits</dt><dd><%= fmt(m.visits) %></dd></div>
+          <div><dt>People served</dt><dd><%= fmt(m.people) %></dd></div>
+        </dl>
+        <p class="impact-program"><strong><%= p.stat.value %></strong> <%= p.stat.label %> <span>(program figure, <%= p.source.split(';')[0].replace('SR&C program data, ', '') %>)</span></p>
+        <a class="quiet-link" href="/our-work/<%= id %>">Projects and results →</a>
+      </article>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="impact-section" aria-labelledby="impact-sites-heading">
+    <div class="section-heading"><div><p class="eyebrow">PROJECTS AND BUSINESSES</p><h2 id="impact-sites-heading">Every site with approved results.</h2></div></div>
+    <% if (!sites.length) { %><div class="empty">No approved field reports have been published yet. Sites appear here once staff approve their first report.</div><% } %>
+    <div class="impact-sites">
+      <% sites.forEach(site => { const p = content.pillars[site.pillar_id]; const photo = sitePhotos[site.slug]; %>
+      <article class="impact-site impact-<%= site.pillar_id %>" data-appear>
+        <% if (photo) { %><img src="/media/<%= photo.id %>" alt="<%= photo.alt_text %>" loading="lazy"><% } else { %><% const band = site.kind === 'business' ? 'business' : site.pillar_id; %><div class="impact-site-band" aria-hidden="true"><span><%= site.kind === 'business' ? 'Business' : (bandLabels[site.pillar_id] || 'Project') %></span><%- bandIcons[band] || '' %></div><% } %>
+        <div class="impact-site-body">
+          <p class="impact-site-tags"><span class="tag"><%= site.kind === 'business' ? 'Business' : 'Project' %></span><% if (p) { %><span class="tag"><%= shortNames[site.pillar_id] || p.name %></span><% } %><% if (site.is_demo) { %><span class="tag">Example</span><% } %></p>
+          <h3><a href="/initiatives/<%= site.slug %>"><%= site.name %></a></h3>
+          <p class="muted"><%= site.locality %><%= site.public_latitude === null ? ' · location not mapped' : '' %></p>
+          <p><%= site.summary %></p>
+          <dl class="impact-site-stats"><div><dt>Visits</dt><dd><%= fmt(site.visits) %></dd></div><div><dt>People served</dt><dd><%= fmt(site.people) %></dd></div><div><dt>Reports</dt><dd><%= fmt(site.entries) %></dd></div></dl>
+          <p class="muted impact-site-asof">As of <%= site.as_of %></p>
+        </div>
+      </article>
+      <% }) %>
+    </div>
+  </section>
+
+  <% if (photos.length) { %>
+  <section class="impact-section" aria-labelledby="impact-photos-heading">
+    <div class="section-heading"><div><p class="eyebrow">FROM THE FIELD</p><h2 id="impact-photos-heading">Recent photos.</h2></div><p>Shared only with recorded consent. Staff remove a photo as soon as consent is withdrawn.</p></div>
+    <div class="impact-photos"><% photos.forEach(photo => { %><figure><img src="/media/<%= photo.id %>" alt="<%= photo.alt_text %>" loading="lazy"><figcaption><%= photo.name %></figcaption></figure><% }) %></div>
+  </section>
+  <% } %>
+
+  <section class="impact-section" aria-labelledby="impact-count-heading">
+    <div class="section-heading"><div><p class="eyebrow">HOW WE COUNT</p><h2 id="impact-count-heading">Honest numbers.</h2></div></div>
+    <div class="impact-count">
+      <article data-appear><span class="impact-count-num">1</span><h3>Recorded in the field</h3><p>Field staff log visits, people served and business numbers in our offline field app, even without a signal.</p></article>
+      <article data-appear><span class="impact-count-num">2</span><h3>Checked by staff</h3><p>A staff reviewer approves or rejects every report. Only approved reports count on this page.</p></article>
+      <article data-appear><span class="impact-count-num">3</span><h3>Shared with care</h3><p>People served is counted per visit, not as unique people. Maps show project locations, and photos need consent.</p></article>
+    </div>
+    <p class="source-note">Program figures come from <%= content.glance.source %>. Read more on our <a href="/accountability">Accountability</a> page.</p>
+  </section>
+
+  <section class="ow-cta" data-appear aria-labelledby="impact-cta-heading">
+    <p class="eyebrow">BE PART OF THE NEXT RESULT</p>
+    <h2 id="impact-cta-heading">Help us add the next point to the map.</h2>
+    <div class="actions"><a class="button ow-cta-give" href="/contact?type=donor&amp;support=funding">Give to SRCA</a><a class="button secondary" href="/get-involved">Other ways to help</a></div>
+  </section>
+</div>
+<script src="/assets/motion.js"></script>
+<script src="/assets/island-map.js" defer></script>
+<%- include('partials/footer') %>

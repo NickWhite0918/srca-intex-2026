@@ -1,1 +1,23 @@
-<%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow">GET INVOLVED</p><h1>Your part in<br>a shared future.</h1><p class="lead">Bring resources, experience, or a willingness to learn. Start a conversation with our team.</p></section><div class="card-grid"><a class="card pillar" href="/contact?type=donor"><span class="card-number">INDIVIDUALS & FUNDERS</span><h2>Help good work grow.</h2><p>Explore giving and funding opportunities.</p><span class="arrow">↗</span></a><a class="card pillar" href="/contact?type=university"><span class="card-number">UNIVERSITIES</span><h2>Put learning to work.</h2><p>Connect student teams and expertise with community needs.</p><span class="arrow">↗</span></a><a class="card pillar" href="/contact?type=business"><span class="card-number">BUSINESSES</span><h2>Build opportunity.</h2><p>Share practical expertise, mentorship, and resources.</p><span class="arrow">↗</span></a></div><%- include('partials/footer') %>
+<%- include('partials/header') %>
+<div class="gi">
+  <section class="page-intro compact"><p class="eyebrow">GET INVOLVED</p><h1>Your part in a shared future.</h1><p class="lead">Choose the path that fits you. Each one ends with a short form that goes straight to our team.</p></section>
+  <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
+  <nav class="gi-picker" aria-label="Ways to get involved">
+    <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
+  </nav>
+  <% content.involvement.forEach((path, index) => { const person = content.contacts[path.contact]; %>
+  <section class="gi-path gi-<%= path.id %>" id="<%= path.id %>" aria-labelledby="gi-<%= path.id %>-heading" data-appear>
+    <div class="gi-path-main">
+      <span class="card-number"><%= String(index + 1).padStart(2, '0') %> / <%= path.label.toUpperCase() %></span>
+      <h2 id="gi-<%= path.id %>-heading"><%= path.heading %></h2>
+      <p class="lead"><%= path.intro %></p>
+      <ul class="gi-ways"><% path.ways.forEach(way => { %><li><strong><%= way.title %></strong><span><%= way.text %></span></li><% }) %></ul>
+      <div class="actions"><a class="button" href="<%= path.cta.href %>"><%= path.cta.label %> →</a><% if (path.secondary) { %><a class="quiet-link" href="<%= path.secondary.href %>"><%= path.secondary.label %> →</a><% } %></div>
+    </div>
+    <div class="gi-path-side"><p class="gi-side-label">Your contact</p><%- include('partials/contact-card', { person, current: true }) %></div>
+  </section>
+  <% }) %>
+  <section class="gi-other"><h2>Something else in mind?</h2><p>Volunteers, churches and other organizations are welcome too.</p><a class="button secondary" href="/contact?type=other">Send a general inquiry →</a></section>
+</div>
+<script src="/assets/motion.js"></script>
+<%- include('partials/footer') %>
