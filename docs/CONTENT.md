@@ -40,7 +40,7 @@ Only the newest version can be sent for review or published, so an older draft c
 
 ## Data dictionary
 
-Additive migration `202612010002_content_publishing.js` creates two tables.
+Additive migration `202612010003_content_publishing.js` creates two tables.
 
 `content_items`: one row per piece of content.
 

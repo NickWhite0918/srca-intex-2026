@@ -1,0 +1,62 @@
+const { requireRole, rateLimit } = require('../security');
+const staff = require('../staff');
+const admin = requireRole('admin');
+const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+function mountStaff(app, { db, config }) {
+  async function manage(res, values = {}, status = 200) {
+    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: staff.ROLES, error: '', notice: '', created: null, input: {}, ...values });
+  }
+  async function handle(res, action, values = {}) {
+    try { await action(); }
+    catch (error) { if (![400, 403, 409].includes(error.status)) throw error; await manage(res, { ...values, error: error.message }, error.status); }
+  }
+  app.get('/admin/staff', admin, (req, res) => manage(res, { notice: req.query.saved === 'yes' ? 'Staff access updated. Changed accounts must sign in again.' : '' }));
+  app.post('/admin/staff/invitations', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
+    const created = await staff.invite(db, req.user, req.body);
+    await manage(res, { created: { ...created, url: `${config.origin}/staff/accept#${created.token}` } });
+  }, { input: { display_name: req.body.display_name, email: req.body.email, role: req.body.role } }));
+  app.post('/admin/staff/invitations/:id/replace', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
+    const created = await staff.invite(db, req.user, req.body, req.params.id);
+    await manage(res, { created: { ...created, url: `${config.origin}/staff/accept#${created.token}` } });
+  }));
+  app.post('/admin/staff/invitations/:id/revoke', admin, (req, res) => handle(res, async () => {
+    await staff.revoke(db, req.user, req.params.id, req.body.version);
+    await manage(res, { notice: 'Invitation revoked. Its link can no longer be used.' });
+  }));
+  app.post('/admin/staff/:id/review', admin, (req, res) => handle(res, async () => {
+    const detail = await staff.accessTarget(db, req.params.id, req.body);
+    res.render('admin/staff-confirm', { title: 'Confirm staff access', ...detail });
+  }));
+  app.post('/admin/staff/:id/access', admin, (req, res) => handle(res, async () => {
+    if (req.body.confirm !== 'yes') throw Object.assign(new Error('Review and confirm the access change before saving.'), { status: 400 });
+    await staff.changeAccess(db, req.user, req.params.id, req.body);
+    res.redirect(303, '/admin/staff?saved=yes');
+  }));
+  const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
+  app.get('/staff/accept', invitationHeaders, (req, res) => {
+    if (req.user) return res.render('message', { title: 'Use a private window', message: 'Open this invitation in a private browser window, or sign out first. Each person needs their own account and authenticator.' });
+    res.render('staff-invitation', { title: 'Open your staff invitation' });
+  });
+  app.post('/staff/invitation', invitationHeaders, rateLimit(db, config, 'staff-accept', 30), async (req, res) => {
+    if (req.user) return res.redirect('/admin');
+    const invitation = await staff.lookupInvitation(db, req.body.token);
+    res.render('staff-setup', { title: 'Set up your staff account', invitation, token: req.body.token, error: '' });
+  });
+  app.post('/staff/accept', invitationHeaders, rateLimit(db, config, 'staff-accept', 30), async (req, res) => {
+    if (req.user) return res.redirect('/admin');
+    let id;
+    try { id = await staff.accept(db, req.body.token, req.body.password, req.body.confirm_password); }
+    catch (error) {
+      if (error.status !== 400) throw error;
+      const invitation = await staff.lookupInvitation(db, req.body.token);
+      return res.status(400).render('staff-setup', { title: 'Set up your staff account', invitation, token: req.body.token, error: error.message });
+    }
+    // Password setup establishes only a pending login. Existing TOTP enrollment must finish.
+    await regenerate(req);
+    req.session.pendingUserId = id;
+    req.session.pendingAuthVersion = 1;
+    req.session.pendingSince = Date.now();
+    res.redirect(303, '/login/mfa');
+  });
+}
+module.exports = { mountStaff };
