@@ -739,3 +739,13 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 .give-cancelled{color:#0b2a5b;font-weight:600}
 .donate-thanks strong{color:#1e7b34}
 .donation-amount{font-variant-numeric:tabular-nums;font-weight:650}
+
+/* Sync conflict comparison (/admin/conflicts/:id). */
+.conflict-compare th[scope=row]{width:22%;font-weight:650}
+.conflict-compare tr.is-different td,.conflict-compare tr.is-different th{background:#fff8e1}
+.conflict-decision{margin-top:22px;max-width:900px}
+.conflict-choices{border:0;padding:0;margin:0 0 16px;display:grid;gap:10px}
+.conflict-choice{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid #cfd8e5;border-radius:10px;font-weight:400;margin:0;cursor:pointer}
+.conflict-choice input{width:18px;height:18px;min-height:0;margin-top:3px;flex:none}
+.conflict-choice strong{display:block;margin-bottom:2px}
+.conflict-choice:has(input:checked){border-color:#0b2a5b;box-shadow:0 0 0 2px #0b2a5b inset}

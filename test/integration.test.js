@@ -362,6 +362,73 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
+test('field photos resume after interruptions without duplicates, and staff resolve sync conflicts with originals kept', async () => {
+  const { agent: editor, token } = await login('editor');
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  const photoId = crypto.randomUUID();
+  const body = entry({ photos: [{ id: photoId, altText: 'A water tank', hasPeople: false }] });
+  await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(body).expect(201);
+  // A noisy image is large enough to need several chunks.
+  const image = await sharp({ create: { width: 900, height: 900, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer();
+  assert.ok(image.length > 600 * 1024 && image.length < 5 * 1024 * 1024);
+  const url = `/api/field/entries/${body.id}/photos/${photoId}/upload`;
+  const send = (offset, bytes, agent = editor, csrfToken = token) => agent.patch(url).set('X-CSRF-Token', csrfToken).set('Content-Type', 'application/offset+octet-stream')
+    .set('Upload-Offset', String(offset)).set('Upload-Length', String(image.length)).send(bytes);
+  await viewer.get(url).expect(403);
+  assert.deepEqual((await editor.get(url).expect(200)).body, { uploaded: false, received: 0, total: null });
+  // First chunk arrives, then the connection drops. A retry from the wrong place is refused with the right offset.
+  const first = await send(0, image.subarray(0, 300 * 1024)).expect(200);
+  assert.equal(first.body.received, 300 * 1024);
+  const wrong = await send(100, image.subarray(100, 200)).expect(409);
+  assert.equal(wrong.body.received, 300 * 1024);
+  await send(300 * 1024, image.subarray(300 * 1024, 301 * 1024), viewer, viewerToken).expect(403);
+  // The device asks how much the server has, then resumes from there.
+  const status = (await editor.get(url).expect(200)).body;
+  assert.deepEqual([status.uploaded, status.received, status.total], [false, 300 * 1024, image.length]);
+  let offset = status.received, last;
+  while (offset < image.length) {
+    last = await send(offset, image.subarray(offset, Math.min(offset + 512 * 1024, image.length))).expect(200);
+    offset = last.body.received;
+  }
+  assert.equal(last.body.uploaded, true);
+  // Finished exactly once: repeats are harmless, partial bytes are gone, one stored photo and one audit event.
+  assert.equal((await send(0, image.subarray(0, 10))).body.duplicate, true);
+  assert.equal((await editor.get(url).expect(200)).body.uploaded, true);
+  const asset = await db('entry_assets').where({ id: photoId }).first();
+  assert.ok(asset.uploaded_at); assert.equal(asset.object_key, `${photoId}.webp`);
+  assert.equal((await sharp(await fs.readFile(path.join(directory, asset.object_key))).metadata()).format, 'webp');
+  assert.equal((await db('photo_uploads').count('* as n').first()).n, '0');
+  assert.equal((await db('audit_events').where({ action: 'field.photo-uploaded', entity_id: photoId })).length, 1);
+
+  // Conflicts: a different version is kept once, however often the phone retries.
+  const changed = { ...body, note: 'Updated note from the phone', peopleServed: 12 };
+  const conflict = await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(changed).expect(409);
+  assert.equal((await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(changed).expect(409)).body.conflictId, conflict.body.conflictId);
+  assert.equal((await db('sync_conflicts').where({ entry_id: body.id })).length, 1);
+  assert.match((await viewer.get('/admin/conflicts').expect(200)).text, /Needs a decision/);
+  const compare = (await viewer.get(`/admin/conflicts/${conflict.body.conflictId}`).expect(200)).text;
+  assert.match(compare, /Updated note from the phone/); assert.match(compare, /Different/);
+  assert.doesNotMatch(compare, /Save decision/);
+  await viewer.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: viewerToken, choice: 'incoming', version: '1' }).expect(403);
+  await editor.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'incoming', version: '7' }).expect(409);
+  await editor.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'incoming', version: '1', note: 'Phone had the corrected count' }).expect(303);
+  const updated = await db('field_entries').where({ id: body.id }).first();
+  assert.deepEqual([updated.note, updated.people_served, updated.version, updated.status], ['Updated note from the phone', 12, 2, 'pending']);
+  const resolved = await db('sync_conflicts').where({ id: conflict.body.conflictId }).first();
+  assert.equal(resolved.resolution, 'used_incoming'); assert.equal(resolved.previous.note, body.note); assert.equal(resolved.previous.people_served, body.peopleServed);
+  assert.ok(await db('audit_events').where({ action: 'field.conflict-resolved', entity_id: body.id }).first());
+  await editor.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'current', version: '2' }).expect(409);
+  // The phone's version is now the entry, so its next sync is a plain duplicate.
+  assert.equal((await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(changed).expect(200)).body.duplicate, true);
+  // Keeping the current version: the phone is told, so it can stop resending.
+  const third = { ...changed, note: 'An older edit' };
+  const second = await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(third).expect(409);
+  await editor.post(`/admin/conflicts/${second.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'current', version: '2' }).expect(303);
+  const told = await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(third).expect(409);
+  assert.equal(told.body.resolution, 'kept_current'); assert.match(told.body.error, /Staff kept the other version/);
+  assert.equal((await db('field_entries').where({ id: body.id }).first()).note, 'Updated note from the phone');
+});
+
 test('business pitches validate, save privately with a reference, and only editors can review them', async () => {
   const page = await request(app).get('/businesses').expect(200);
   assert.match(page.text, /href="\/businesses\/pitch"/);

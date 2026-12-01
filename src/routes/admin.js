@@ -5,6 +5,7 @@ const { reviewEntry, publicMapSites } = require('../services');
 const { usdFor } = require('../external');
 const v = require('../validation');
 const pitches = require('../pitches');
+const conflicts = require('../conflicts');
 const content = require('../content');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
@@ -44,9 +45,16 @@ function mountAdmin(app, { db, external }) {
     res.redirect(303, `/admin/entries/${consent.entry_id}`);
   });
   app.get('/admin/audit', requireRole('admin'), async (req, res) => res.render('admin/audit', { title: 'Audit history', events: await db('audit_events as a').leftJoin('staff_users as u', 'u.id', 'a.actor_id').select('a.*', 'u.display_name as actor').orderBy('a.created_at', 'desc').limit(200) }));
-  app.get('/admin/conflicts', allStaff, async (req, res) => {
-    const conflicts = await db('sync_conflicts as c').join('field_entries as e', 'e.id', 'c.entry_id').select('c.*', 'e.note as current_note', 'e.version as current_version', 'e.occurred_on as current_date', 'e.people_served as current_people').orderBy('c.received_at', 'desc').limit(100);
-    res.render('admin/conflicts', { title: 'Sync conflicts', conflicts });
+  // Sync conflicts (src/conflicts.js): compare the server's and the field's versions and choose one.
+  app.get('/admin/conflicts', allStaff, async (req, res) => res.render('admin/conflicts', { title: 'Sync conflicts', conflicts: await conflicts.listConflicts(db) }));
+  app.get('/admin/conflicts/:id', allStaff, async (req, res) => {
+    const record = await conflicts.getConflict(db, req.params.id);
+    if (!record) return res.status(404).render('message', { title: 'Conflict not found', message: 'Choose a conflict from Sync conflicts.' });
+    res.render('admin/conflict', { title: 'Compare versions', ...record });
+  });
+  app.post('/admin/conflicts/:id/resolve', editors, async (req, res) => {
+    await conflicts.resolveConflict(db, req.user, req.params.id, req.body);
+    res.redirect(303, `/admin/conflicts/${req.params.id}`);
   });
   app.get('/admin/pitches', allStaff, async (req, res) => {
     const status = pitches.STATUSES.includes(req.query.status) ? req.query.status : null;

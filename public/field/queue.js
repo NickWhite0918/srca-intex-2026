@@ -28,23 +28,50 @@
     await set('bootstrap', { user: data.user, initiatives: data.initiatives });
     return data;
   }
+  // Resumable photo upload: ask the server how many bytes it already has, then send the rest in small chunks.
+  // A dropped connection loses at most one chunk; the next sync continues from the server's count.
+  const CHUNK = 256 * 1024;
+  async function uploadPhoto(row, file, csrf) {
+    const url = `/api/field/entries/${row.id}/photos/${file.id}/upload`;
+    const check = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    const status = await check.json().catch(() => ({}));
+    if (!check.ok) throw new Error(status.error || 'Photo upload could not start. It will try again.');
+    if (status.uploaded) return;
+    const total = file.blob.size;
+    let offset = status.total === total ? status.received : 0;
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const response = await fetch(url, { method: 'PATCH', credentials: 'same-origin', body: file.blob.slice(offset, offset + CHUNK),
+        headers: { 'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': String(offset), 'Upload-Length': String(total), 'X-CSRF-Token': csrf } });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 409 && Number.isInteger(result.received)) { offset = result.received; continue; }
+      if (!response.ok) throw new Error(result.error || 'Photo upload paused. It will continue from where it stopped.');
+      if (result.uploaded) return;
+      offset = result.received;
+      row.uploadProgress = { ...(row.uploadProgress || {}), [file.id]: Math.round(offset / total * 100) };
+      await put(row);
+    }
+    throw new Error('Photo upload did not finish. It will continue next time.');
+  }
   async function doSync() {
     const data = await bootstrap();
     const rows = await all();
     let synced = 0, failed = 0;
     for (const row of rows) {
-      if (row.userId !== data.user.id || row.status === 'conflict') continue;
+      if (row.userId !== data.user.id) continue;
       try {
         const response = await fetch('/api/field/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': data.csrf }, body: JSON.stringify(row.body) });
         const receipt = await response.json();
         if (!response.ok) {
+          // Staff kept the server's version: this device's version is saved on the server for the record,
+          // so it no longer needs to be resent.
+          if (response.status === 409 && receipt.resolution === 'kept_current') { await remove(row.id); synced++; continue; }
           if (response.status === 409 && receipt.conflictId) row.status = 'conflict';
           throw new Error(receipt.error || 'Entry could not sync.');
         }
+        if (row.status === 'conflict') { delete row.status; await put(row); }
         for (const file of row.files) {
           if ((row.uploadedPhotos || []).includes(file.id)) continue;
-          const upload = await fetch(`/api/field/entries/${row.id}/photos/${file.id}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': file.blob.type, 'X-CSRF-Token': data.csrf }, body: file.blob });
-          if (!upload.ok) { const result = await upload.json(); throw new Error(result.error || 'Photo upload interrupted.'); }
+          await uploadPhoto(row, file, data.csrf);
           row.uploadedPhotos = [...new Set([...(row.uploadedPhotos || []), file.id])];
           await put(row);
         }

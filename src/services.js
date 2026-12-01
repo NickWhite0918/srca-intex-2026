@@ -109,8 +109,12 @@ async function submitEntry(db, actor, body) {
     if (existing) {
       if (existing.recorded_by !== actor.id) throw fail('This entry belongs to another staff account.', 403);
       if (existing.submission_hash === hash) return { id: existing.id, duplicate: true, version: existing.version };
+      // A device retrying the same different version gets the same conflict back (and staff's decision, once
+      // made) instead of adding another conflict record.
+      const prior = await tx('sync_conflicts').where({ entry_id: entry.id, candidate_hash: hash }).orderBy('received_at', 'desc').first();
+      if (prior) return { conflict: true, conflictId: prior.id, resolution: prior.resolution || null, version: existing.version };
       const conflictId = randomUUID();
-      await tx('sync_conflicts').insert({ id: conflictId, entry_id: entry.id, submitted_by: actor.id, candidate: JSON.stringify(entry) });
+      await tx('sync_conflicts').insert({ id: conflictId, entry_id: entry.id, submitted_by: actor.id, candidate: JSON.stringify(entry), candidate_hash: hash });
       await audit(tx, actor.id, 'field.conflict', 'entry', entry.id, { conflictId });
       return { conflict: true, conflictId, version: existing.version };
     }

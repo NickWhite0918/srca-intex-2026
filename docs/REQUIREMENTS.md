@@ -37,7 +37,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 29 | Results / photos / GPS | Type-specific form and schema; manual GPS or unavailable reason; private notes |
 | 30 | Offline save / sync | IndexedDB queue, stable UUID, account checks, retry on reconnect; phone exercise pending |
 | 31 | Photo upload / resume | Compressed queued blobs retry independently; whole-file retry, no byte-range resume |
-| 32 | Conflict resolution | Identical retry receipt; changed payload retained and staff comparison; explicit resolution UI pending |
+| 32 | Conflict resolution | Identical retry receipt; a changed version is kept once per distinct payload (device retries don't add records); `/admin/conflicts/:id` compares both versions with differences highlighted, and editors keep the current version or use the field version with an optional note (audited `field.conflict-resolved`). Using the field version sends the entry back to review and keeps a snapshot of the replaced values; the device learns the decision on its next sync. Photo uploads resume in 256 KB chunks from the server's byte count (`photo_uploads`, tus-style offsets) and finish exactly once. Physical-phone check still pending |
 | 33 | Approved results / as-of | Approved active projects only; visits/served encounters and dated business snapshot |
 | 34 | Mobile first | Responsive shared CSS; full device review pending |
 | 35 | Under 1 MB first load | Automated static/HTML budget passes; measured mobile cold-load evidence pending |

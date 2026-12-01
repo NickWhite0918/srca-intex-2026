@@ -29,3 +29,12 @@ RDS configuration has one-day automated backup retention (the account's free-pla
 ## Handoff and cost cleanup
 
 Give client-approved operators repository access, setup instructions, schema/ERD/workbook, final environment inventory, retention/privacy decisions, provider ownership, billing expectations and known gaps. Share credentials only through an approved secret channel. Review AWS spend daily during the project. Stopping a database or app alone does not remove ALB, EBS, IPv4, S3, snapshots or secrets charges. Before deleting resources, preserve required data and obtain explicit approval for the exact new project resources; never delete the existing course lab. Template retention/deletion protection deliberately prevents a silent full teardown.
+
+## Interrupted uploads and sync conflicts
+
+- **Interrupted photo uploads:** these continue on their own. The field app sends photos in 256 KB pieces and asks the server how much it already has before continuing (`GET/PATCH /api/field/entries/:entry/photos/:photo/upload` with `Upload-Offset`/`Upload-Length`). Saved entries show "N% uploaded, will continue" until done. Partial bytes live in `photo_uploads` and are deleted when the photo is stored, or when its entry is removed.
+- **Sync conflicts:** open **Sync conflicts** in the staff menu. Each conflict compares the server's version with the phone's, with differing rows highlighted. Choose:
+  - **Keep the current version:** the entry stays as it is.
+  - **Use the field version:** the entry takes the phone's values and any new photos and consents, and goes back to **review**, so it leaves public results until it's approved again.
+
+  Either way, the other version is kept in the conflict record and the decision is audited. The phone learns the decision on its next sync: it stops resending, or uploads its photos if its version won.
