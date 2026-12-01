@@ -263,6 +263,20 @@ Thank you for your gift and for supporting our community work. We appreciate you
 Kind regards,
 {owner_name}
 {signature}','Hello {name}, Thank you for your gift and for supporting our community work. We appreciate your generosity. Please let us know if you have any questions. — {owner_name}, SRCA');
+    ALTER TABLE inquiries ADD COLUMN privacy_notice_version text NOT NULL DEFAULT 'pre-2026-12-01', ADD COLUMN newsletter_opted_in_at timestamptz;
+    ALTER TABLE business_pitches ADD COLUMN privacy_notice_version text NOT NULL DEFAULT 'pre-2026-12-01';
+    ALTER TABLE consents ADD COLUMN subject_is_child boolean NOT NULL DEFAULT false, ADD COLUMN publication_consent_version text NOT NULL DEFAULT 'pre-2026-12-01';
+    ALTER TABLE consents ADD CONSTRAINT photo_consent_guardian_required CHECK (NOT subject_is_child OR guardian_consent);
+    CREATE TABLE story_consents (
+      id uuid PRIMARY KEY, content_item_id uuid NOT NULL REFERENCES content_items(id) ON DELETE CASCADE,
+      person_name text NOT NULL, consented_by text NOT NULL,
+      subject_is_child boolean NOT NULL DEFAULT false, guardian_consent boolean NOT NULL DEFAULT false,
+      consented_at timestamptz NOT NULL, publication_consent_version text NOT NULL,
+      recorded_by uuid NOT NULL REFERENCES staff_users(id), withdrawn_at timestamptz, withdrawn_by uuid REFERENCES staff_users(id),
+      CHECK (NOT subject_is_child OR guardian_consent), CHECK (subject_is_child OR NOT guardian_consent)
+    );
+    CREATE INDEX story_consents_item_idx ON story_consents(content_item_id);
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

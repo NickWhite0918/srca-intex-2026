@@ -18,6 +18,7 @@ function mountContent(app, { db }) {
       notice: status === 200 ? (req.query.saved ? 'Draft saved.' : req.query.restored ? 'Restored as a new draft. Check it, then send it for review.' : null) : null,
       section: kind === 'page' ? publishing.PAGE_SECTIONS[key] : null,
       photos: kind === 'story' ? await publicPhotos(db) : [],
+      storyConsents: record?.item.kind === 'story' ? await db('story_consents').where({ content_item_id: record.item.id }).orderBy('consented_at', 'desc') : [],
       pillars: content.pillars, labels: publishing.KIND_LABELS, states: publishing.STATE_LABELS,
       publicPath: record ? publishing.publicPathFor(record.item) : kind === 'page' ? publishing.PAGE_SECTIONS[key]?.path : null,
     });
@@ -76,6 +77,16 @@ function mountContent(app, { db }) {
     const item = await db('content_items').where({ id: v.uuid(req.params.id) }).first();
     if (!item) return res.status(404).render('message', { title: 'Content not found', message: 'Choose an item from Site content.' });
     return save(req, res, { itemId: item.id }, { item, kind: item.kind, key: item.key, label: item.label });
+  });
+  app.post('/admin/content/:id/story-consents', editors, async (req, res) => {
+    await publishing.addStoryConsent(db, req.user, req.params.id, req.body);
+    res.redirect(303, `/admin/content/${req.params.id}`);
+  });
+  app.post('/admin/story-consents/:id/withdraw', editors, async (req, res) => {
+    const consent = await db('story_consents').where({ id: v.uuid(req.params.id) }).first();
+    if (!consent) return res.sendStatus(404);
+    await publishing.withdrawStoryConsent(db, req.user, consent.id);
+    res.redirect(303, `/admin/content/${consent.content_item_id}`);
   });
   app.get('/admin/content/:id/versions/:number', allStaff, async (req, res) => {
     const record = await publishing.getContent(db, v.uuid(req.params.id));

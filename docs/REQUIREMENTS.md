@@ -29,8 +29,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
 | 23 | Site drafts / publishing / history | `/admin/content`: page-section headings and introductions on seven public pages, business profiles and stories saved as numbered drafts; draft → in review → published, where an editor can't publish their own version (another editor or an admin must); signed-in staff preview; full version history with changed-field highlighting and restore-as-new-draft; take offline; viewers read-only; CSRF, optimistic versions and audit events. Stories need recorded consent, and their photos must pass the public photo consent checks. See docs/CONTENT.md. Not yet: rich text, scheduled publishing, editing program figures in src/content.js, live deployment |
-| 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
-| 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |
+| 24 | Story / photo consent | Photo records capture subject, consenting adult/guardian, child status, date, linkage and consent version. Stories use the existing draft/review/publish history and separate structured consent records; publishing requires active consent and guardian consent for children. Dedicated `_test` coverage passes; staff/browser acceptance review remains pending. |
+| 25 | Withdrawal | Editors/admins can withdraw linked photo or story consent. Public photo/media and story list/detail queries immediately exclude withdrawn material; audit events and dedicated `_test` integration coverage pass. Retention/purge policy and live deployment verification remain pending. |
 | 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |
 | 27 | University scoring / funding | Pending |
 | 28 | Offline PWA | Manifest, icons, scoped offline shell; physical Android install test pending |
@@ -50,7 +50,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
 | 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
 | 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
-| 45 | Privacy / form consent | Required inquiry consent and optional newsletter; draft privacy copy needs client policy |
+| 45 | Privacy / form consent | `/privacy` publishes a clearly labeled, versioned draft. Inquiries and pitches require consent and retain the accepted notice version; newsletter remains optional and records its opt-in time. The [approval worksheet](PRIVACY-APPROVAL.md) lists the contact, retention and final-approval decisions SRCA still needs to make. |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
 | 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
 | 48 | Build vs buy | Initial comparison in DECISIONS.md; refine vendor costs and operational fit |

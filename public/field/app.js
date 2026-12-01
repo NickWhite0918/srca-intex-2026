@@ -13,7 +13,7 @@
   }
   function addPerson() {
     const row = document.createElement('div'); row.className = 'consent-person';
-    row.innerHTML = '<label>Person shown<input class="person-name" maxlength="120"></label><label>Who gave consent (leave blank if the adult shown gave their own consent)<input class="consented-by" maxlength="120"></label><label class="check"><input type="checkbox" class="guardian">A parent or guardian gave consent for a child.</label><button class="text-button remove-person" type="button">Remove this person</button>';
+    row.innerHTML = '<label>Person shown<input class="person-name" maxlength="120"></label><label>Who gave consent (leave blank if the adult shown gave their own consent)<input class="consented-by" maxlength="120"></label><label class="check"><input type="checkbox" class="child">The person shown is a child.</label><label class="check"><input type="checkbox" class="guardian">A parent or guardian gave consent for this photo.</label><button class="text-button remove-person" type="button">Remove this person</button>';
     for (const input of row.querySelectorAll('input')) input.id = `consent-${++personNumber}`;
     row.querySelector('.remove-person').addEventListener('click', () => { row.remove(); renderReadiness(); });
     $('#consent-people').append(row);
@@ -69,8 +69,9 @@
       if (!people.length) add('#add-person', 'Add a consent record for every person shown.');
       if (people.length > 20) add('#add-person', 'Use no more than twenty consent records per entry.');
       for (const person of people) {
-        const name = person.querySelector('.person-name'), guardian = person.querySelector('.guardian'), consent = person.querySelector('.consented-by');
+        const name = person.querySelector('.person-name'), child = person.querySelector('.child'), guardian = person.querySelector('.guardian'), consent = person.querySelector('.consented-by');
         if (!name.value.trim()) errors.push({ control: name, message: 'Enter the name of each person shown.' });
+        if (child.checked && !guardian.checked) errors.push({ control: guardian, message: 'A parent or guardian must consent before a child’s photo can be shared.' });
         if (guardian.checked && !consent.value.trim()) errors.push({ control: consent, message: 'Enter the parent or guardian who gave consent.' });
       }
     }
@@ -173,10 +174,10 @@
       if (selected.length && !$('#photo-alt').value.trim()) throw new Error('Describe the photos before saving.');
       const hasPeople = selected.length > 0 && $('#photos-have-people').checked;
       const consents = hasPeople ? [...document.querySelectorAll('.consent-person')].map(row => {
-        const personName = row.querySelector('.person-name').value.trim(), guardianConsent = row.querySelector('.guardian').checked;
+        const personName = row.querySelector('.person-name').value.trim(), subjectIsChild = row.querySelector('.child').checked, guardianConsent = row.querySelector('.guardian').checked;
         const consentedBy = row.querySelector('.consented-by').value.trim();
-        if (!personName || (guardianConsent && !consentedBy)) throw new Error('Record each person and the guardian who gave consent for a child.');
-        return { id: crypto.randomUUID(), personName, consentedBy: consentedBy || personName, guardianConsent, consentedAt: new Date().toISOString() };
+        if (!personName || (subjectIsChild && (!guardianConsent || !consentedBy))) throw new Error('Record each person and the guardian who gave consent for a child.');
+        return { id: crypto.randomUUID(), personName, consentedBy: consentedBy || personName, subjectIsChild, guardianConsent, consentedAt: new Date().toISOString() };
       }) : [];
       if (selected.length && hasPeople && !consents.length) throw new Error('Add a consent record for every person shown.');
       const files = [];
