@@ -24,7 +24,7 @@ flowchart LR
 
 | Area | Entry points | Rule |
 |---|---|---|
-| Public | `/`, `/our-work/:pillar`, `/businesses`, `/impact-map`, `/contact` | EJS escapes content; public totals query only approved records. |
+| Public | `/`, `/our-work/:pillar`, `/businesses`, `/impact-map`, `/stories`, `/contact`, `/privacy` | EJS escapes content; public totals and stories query only approved records. Stories also require active consent. |
 | CRM | `POST /inquiries`, `/admin/contacts` | Normalize email; keep repeat inquiries separately; preserve existing owner/status. |
 | Auth | `/login`, `/login/mfa`, `POST /logout` | Password + verified authenticator code; PostgreSQL session; server roles. |
 | Field bootstrap | `GET /api/field/bootstrap` | Staff identity, active initiative list and current CSRF token; no-store. |
@@ -32,12 +32,15 @@ flowchart LR
 | Photo sync | `PUT /api/field/entries/:entryId/photos/:photoId` | Existing owned entry/placeholder, bounded image body, server validation/compression; idempotent receipt. |
 | Review | `POST /admin/entries/:id/review` | Admin/editor; expected version; pending photos block approval; audit every decision. |
 | Withdrawal | `POST /admin/consents/:id/withdraw` | Hide every linked public photo immediately; keep private review/audit evidence. |
+| Story consent | `/admin/stories`, `POST /admin/stories/:id/approve`, `POST /admin/story-consents/:id/withdraw` | Editors/admins record and review stories linked to an approved field entry; public display requires active consent, and child stories require guardian consent. |
 
 The field POST accepts `id`, `initiativeId`, `type`, `date`, typed metrics, GPS or an unavailable-location reason, a private note, `photos[]` metadata and `consents[]`. See `validateEntry` for exact validation. Photo metadata uses `{id, altText, hasPeople}`; consent records use `{id, personName, consentedBy, guardianConsent, consentedAt}`. All IDs are UUIDs generated once on the device. The server supplies staff identity, review state and timestamps; clients cannot approve their own payload by setting a JSON field.
 
 ## Database
 
 The migration creates staff users/sessions; pillar/initiative reference tables; CRM contacts, inquiries, pillar/support joins and staff notes; field entries, photo placeholders, consent records and consent joins; conflicts, rate-limit counters and audit events. Relationships use foreign keys and surrogate keys. Multi-selects are join tables. Scalar metrics are explicit typed columns. Money uses fixed precision and the field business form labels revenue as SBD.
+
+Migration `202612010003_stories` adds explicit child status to photo consent and a staff-reviewed story workflow. Story consent names and dates remain staff-only. Public story queries require an approved field entry, active initiative, approved story and no withdrawn linked consent. Both story and photo withdrawals are audited and remove public display immediately.
 
 The executable schema is the migration history. `npm run db:sql` exports the current foundation create-and-populate SQL for a **new empty** database; it does not replace incremental migrations on an existing database. The final 1NF→2NF→3NF workbook, surrogate-key tab, and detailed ERD remain separate IS 402 deliverables; this starter schema does not claim that process is complete.
 

@@ -4,6 +4,7 @@ const { rateLimit } = require('../security');
 const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
+const stories = require('../stories');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -51,10 +52,7 @@ function mountPublic(app, { db, config, storage }) {
     const { mapHeadquarters, mapSites } = await mapData(db);
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
   });
-  const pages = {
-    privacy: ['Privacy', 'Care for people includes care for their data', 'Inquiry details are used to respond to your request and manage our relationship with you. Newsletter subscription is optional. Field photos require recorded consent; staff can withdraw them from public view. Contact SRCA to request access, correction, or removal. Final organizational contact details and retention periods must be confirmed before launch.'],
-  };
-  for (const [slug, [title, heading, description]] of Object.entries(pages)) app.get(`/${slug}`, (req, res) => res.render('page', { title, heading, description }));
+  app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy' }));
   app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image('about-founders.webp'), team: image('about-team.webp'), fieldOfficers: image('about-field-officers.webp') } }));
   app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db) }));
   app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`work-${id}.webp`) || image(`pillar-${id}.webp`)])), repairImages: { before: image('repair-before.webp'), after: image('repair-after.webp') } }));
@@ -104,6 +102,7 @@ function mountPublic(app, { db, config, storage }) {
     const pillarResults = await Promise.all(Object.keys(content.pillars).map(async id => ({ id, metrics: await publicMetrics(db, id), sites: sites.filter(site => site.pillar_id === id).length })));
     res.render('map', { title: 'Impact', content, banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
   });
+  app.get('/stories', async (req, res) => res.render('stories', { title: 'Stories from our work', stories: await stories.publicStories(db) }));
   app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image('involved-banner.webp') }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
   app.get('/contact', (req, res) => {

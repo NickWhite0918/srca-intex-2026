@@ -86,7 +86,10 @@ function validateEntry(body) {
     const at = new Date(c.consentedAt);
     if (Number.isNaN(at.valueOf()) || at > new Date(Date.now() + 86400000)) throw fail('Check the consent date.');
     const personName = v.text(c.personName, 'person shown', 120);
-    return { id: v.uuid(c.id), personName, consentedBy: v.text(c.consentedBy || (c.guardianConsent ? '' : personName), 'person who gave consent', 120), guardianConsent: c.guardianConsent === true, consentedAt: at.toISOString() };
+    const guardianConsent = c.guardianConsent === true;
+    const subjectIsChild = c.subjectIsChild === true || guardianConsent;
+    if (subjectIsChild && !guardianConsent) throw fail('A parent or guardian must consent before a child’s photo can be shared.');
+    return { id: v.uuid(c.id), personName, consentedBy: v.text(c.consentedBy || (subjectIsChild ? '' : personName), 'person who gave consent', 120), subjectIsChild, guardianConsent, consentedAt: at.toISOString() };
   });
   if (new Set(normalizedPhotos.map(x => x.id)).size !== photos.length || new Set(normalizedConsents.map(x => x.id)).size !== consents.length) throw fail('Photo and consent identifiers must be unique.');
   if (photos.some(x => x.hasPeople) && !consents.length) throw fail('Record consent for every person shown before saving photos of people.');
@@ -121,7 +124,7 @@ async function submitEntry(db, actor, body) {
       occurred_on: entry.date, entry_type: entry.type, people_served: entry.peopleServed, employees: entry.employees,
       hours: entry.hours, monthly_revenue: entry.monthlyRevenue, latitude: entry.latitude, longitude: entry.longitude,
       location_unavailable_reason: entry.locationUnavailableReason, note: entry.note, submission_hash: hash });
-    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, recorded_by: actor.id })));
+    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, subject_is_child: c.subjectIsChild, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, recorded_by: actor.id })));
     if (entry.photos.length) await tx('entry_assets').insert(entry.photos.map(p => ({ id: p.id, entry_id: entry.id, alt_text: p.altText, has_people: p.hasPeople })));
     const links = entry.photos.filter(p => p.hasPeople).flatMap(p => entry.consents.map(c => ({ asset_id: p.id, consent_id: c.id })));
     if (links.length) await tx('asset_consents').insert(links);

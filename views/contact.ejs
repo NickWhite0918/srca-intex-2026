@@ -39,7 +39,7 @@
       <fieldset id="field-support_types" data-at-least-one <%- errors.support_types ? 'aria-describedby="support_types-error"' : '' %>><legend>How you’d like to help <span class="optional">(at least one)</span></legend><div class="check-row"><% supportTypes.forEach(s => { %><label><input type="checkbox" name="support_types" value="<%= s %>" <%= picked('support_types', s) ? 'checked' : '' %>><%= s.replaceAll('-', ' ') %></label><% }) %></div><%- problem('support_types') %></fieldset>
       <label id="field-message">Your message<textarea name="message" rows="5" maxlength="4000" required <%- invalid('message') %>><%= val('message') %></textarea><%- problem('message') %></label>
       <label class="check"><input type="checkbox" name="newsletter_opt_in" value="yes" <%= val('newsletter_opt_in') === 'yes' ? 'checked' : '' %>>I’d like occasional SRCA updates (optional).</label>
-      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store these details and contact me about this inquiry. <a href="/privacy">Privacy notice</a></span></label><%- problem('consent') %>
+      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store the details I submitted and contact me about this inquiry. This does not sign me up for optional updates. <a href="/privacy">Read how SRCA uses and retains information</a></span></label><%- problem('consent') %>
       <button class="button">Send inquiry →</button>
     </form>
   </div>

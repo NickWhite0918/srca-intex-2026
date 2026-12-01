@@ -4,14 +4,14 @@ One shared JavaScript application for Solomon Rise & Care Association: public we
 
 **Live team environment:** https://srca.3-06.is404.net · [Staff sign-in](https://srca.3-06.is404.net/login) · [Deployment record](docs/DEPLOYMENT.md). It is a working foundation with labeled sample projects; the remaining feature and course checks are listed below.
 
-**Start here:** [Team onboarding](docs/TEAM.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements/status](docs/REQUIREMENTS.md) · [AWS deployment](docs/AWS.md) · [Runbook](docs/RUNBOOK.md) · [AI instructions](AGENTS.md).
+**Start here:** [Team onboarding](docs/TEAM.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements/status](docs/REQUIREMENTS.md) · [Privacy policy approval worksheet](docs/PRIVACY-APPROVAL.md) · [AWS deployment](docs/AWS.md) · [Runbook](docs/RUNBOOK.md) · [AI instructions](AGENTS.md).
 
 ## What is connected
 
 - Public inquiry → PostgreSQL contact/inquiry → staff CRM, notes, owner and status pipeline.
-- Field entry and compressed photos → durable device queue → authenticated sync → staff review → public metrics/project locations.
+- Field entry and compressed photos → durable device queue → authenticated sync → staff review → public metrics/project locations. Editors can also record a separate consented story from an approved entry, review it, and withdraw it from public display.
 - Admin invitation → private password setup → authenticator MFA → shared PostgreSQL sessions and server-enforced admin/editor/viewer roles. [Manage staff](docs/STAFF.md) handles invitations, roles and disabled accounts.
-- Photo consent/guardian details → publication checks → immediate public-media removal when consent is withdrawn.
+- Photo/story consent and guardian details → publication checks → immediate public removal when consent is withdrawn. The `/privacy` page is a transparent placeholder until SRCA approves its contact owner and retention schedule.
 - Database migrations, sample initiatives, audit events, tests, and Beanstalk deployment packaging.
 
 This is the first working foundation, not the complete 50-feature project. Sample initiatives are labeled. Public counters start at zero; private staff notes and precise field GPS are not published. The impact page has an interactive island map of approved project and business results, with a preview on the home page.

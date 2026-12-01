@@ -29,8 +29,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
 | 23 | Site drafts / publishing / history | Pending content-management module |
-| 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
-| 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |
+| 24 | Story / photo consent | Photo subject, who consented, adult/child status, guardian when required, date and photo linkage; `/admin/stories` records stories and separate consent, then requires editor/admin approval before public display; browser/device and staff acceptance review pending |
+| 25 | Withdrawal | Editors/admins can withdraw linked photo or story consent; public photo/media and `/stories` queries immediately exclude withdrawn content; audit events and integration coverage added; live deployment verification and retention/purge policy pending |
 | 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |
 | 27 | University scoring / funding | Pending |
 | 28 | Offline PWA | Manifest, icons, scoped offline shell; physical Android install test pending |
@@ -50,7 +50,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
 | 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
 | 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
-| 45 | Privacy / form consent | Required inquiry consent and optional newsletter; draft privacy copy needs client policy |
+| 45 | Privacy / form consent | `/privacy` publishes a clearly marked placeholder covering current collection/use, sharing, consent and request path; inquiries and private pitches require consent, newsletter remains optional, and field photos/stories record subject consent; [approval worksheet](PRIVACY-APPROVAL.md) lists decisions still needed for fixed retention periods and an approved privacy contact |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
 | 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
 | 48 | Build vs buy | Initial comparison in DECISIONS.md; refine vendor costs and operational fit |

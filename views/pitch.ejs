@@ -49,7 +49,7 @@
         <label id="field-experience">Have you worked a job or run a business before? <span class="optional">(optional)</span><textarea name="experience" rows="3" maxlength="1000" <%- invalid('experience') %>><%= val('experience') %></textarea><%- problem('experience') %></label>
       </fieldset>
 
-      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them. <a href="/privacy">Privacy notice</a></span></label><%- problem('consent') %>
+      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store the contact and idea details I submitted to review the pitch and contact me about it. Pitches stay private and are not published. <a href="/privacy">Read how SRCA uses and retains information</a></span></label><%- problem('consent') %>
       <button class="button">Send my idea →</button>
     </form>
   </div>

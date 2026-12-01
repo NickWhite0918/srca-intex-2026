@@ -57,13 +57,15 @@ beforeEach(async () => {
 after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.rm(directory, { recursive: true, force: true }); });
 
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
-  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
+  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/stories', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
+  const privacy = await request(app).get('/privacy').expect(200);
+  assert.match(privacy.text, /does not yet have an approved retention schedule/);
   assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
   assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the impact map');
@@ -71,6 +73,35 @@ test('public page shells render, escape content, and stay under the first-load b
   let bytes = Buffer.byteLength(field.text);
   for (const asset of ['/assets/site.css','/assets/icon.svg','/assets/field/queue.js','/assets/field/app.js']) { const result = await request(app).get(asset).expect(200); bytes += Buffer.byteLength(result.text || result.body); }
   assert.ok(bytes < 1000000, `Field shell total ${bytes} bytes`);
+});
+
+test('story publication requires active consent and withdrawal removes the story from public display', async () => {
+  const { agent, token, user } = await login('editor');
+  const viewer = await login('viewer');
+  const fieldEntry = entry();
+  await agent.post('/api/field/entries').set('X-CSRF-Token', token).send(fieldEntry).expect(201);
+  await agent.post(`/admin/entries/${fieldEntry.id}/review`).type('form').send({ _csrf: token, version: 1, status: 'approved' }).expect(303);
+  const storyForm = { _csrf: token, entry_id: fieldEntry.id, title: 'A synthetic story of shared work', body: 'This synthetic account describes a community project result and avoids identifying details.', person_name: 'Synthetic participant', consented_by: 'Synthetic participant', consented_at: '2026-11-29', consent_confirmed: 'yes' };
+  await viewer.agent.post('/admin/stories').type('form').send({ ...storyForm, guardian_consent: 'yes' }).expect(403);
+  await agent.post('/admin/stories').type('form').send({ ...storyForm, subject_is_child: 'yes' }).expect(400);
+  await agent.post('/admin/stories').type('form').send({ ...storyForm, subject_is_child: 'yes', guardian_consent: 'yes', consented_by: '' }).expect(400);
+  await agent.post('/admin/stories').type('form').send({ ...storyForm, subject_is_child: 'yes', guardian_consent: 'yes', consented_by: 'Synthetic guardian' }).expect(303);
+  const story = await db('stories').first();
+  const childConsent = await db('story_consents').where({ story_id: story.id }).first();
+  await agent.post(`/admin/stories/${story.id}/consents`).type('form').send({ _csrf: token, person_name: 'Synthetic adult', consent_confirmed: 'yes', consented_at: '2026-11-29' }).expect(303);
+  const consent = childConsent;
+  assert.equal((await db('story_consents').where({ story_id: story.id })).length, 2);
+  assert.equal(consent.subject_is_child, true);
+  assert.equal(consent.guardian_consent, true);
+  await agent.post(`/admin/stories/${story.id}/approve`).type('form').send({ _csrf: token }).expect(303);
+  let publicPage = await request(app).get('/stories').expect(200);
+  assert.match(publicPage.text, /A synthetic story of shared work/);
+  await agent.post(`/admin/story-consents/${consent.id}/withdraw`).type('form').send({ _csrf: token }).expect(303);
+  publicPage = await request(app).get('/stories').expect(200);
+  assert.doesNotMatch(publicPage.text, /A synthetic story of shared work/);
+  assert.ok(await db('audit_events').where({ actor_id: user.id, action: 'story.consent-withdrawn' }).first());
+  await agent.post(`/admin/story-consents/${consent.id}/withdraw`).type('form').send({ _csrf: token }).expect(303);
+  assert.equal((await db('story_consents').where({ id: consent.id }).first()).withdrawn_by, user.id);
 });
 test('inquiries persist, repeat email matches preserve pipeline, and no-consent forms fail', async () => {
   const agent = request.agent(app), page = await agent.get('/contact');
@@ -227,6 +258,7 @@ test('bad metrics, future dates, missing guardian consent details, and malformed
   await assert.rejects(submitEntry(db, users.editor, entry({ peopleServed: -1 })), /people served/);
   await assert.rejects(submitEntry(db, users.editor, entry({ date: '2099-01-01' })), /date/);
   await assert.rejects(submitEntry(db, users.editor, entry({ consents: [{ id: crypto.randomUUID(), personName: 'Example child', guardianConsent: true, consentedAt: new Date().toISOString() }] })), /gave consent/);
+  await assert.rejects(submitEntry(db, users.editor, entry({ consents: [{ id: crypto.randomUUID(), personName: 'Example child', subjectIsChild: true, guardianConsent: false, consentedBy: 'Example child', consentedAt: new Date().toISOString() }] })), /parent or guardian/);
   const { agent, token } = await login('editor');
   const assetId = crypto.randomUUID(), body = entry({ photos: [{ id: assetId, altText: 'An empty classroom', hasPeople: false }] });
   await agent.post('/api/field/entries').set('X-CSRF-Token', token).send(body).expect(201);

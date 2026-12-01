@@ -4,6 +4,7 @@ const { reviewEntry } = require('../services');
 const v = require('../validation');
 const pitches = require('../pitches');
 const content = require('../content');
+const stories = require('../stories');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
 function mountAdmin(app, { db }) {
@@ -27,13 +28,54 @@ function mountAdmin(app, { db }) {
     if (!entry) return res.sendStatus(404);
     res.render('admin/entry', { title: 'Review field entry', entry, assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
   });
+  app.get('/admin/stories', allStaff, async (req, res) => {
+    const [entries, rows] = await Promise.all([
+      db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').where({ 'e.status': 'approved', 'i.active': true }).select('e.id', 'i.name as initiative_name', 'e.occurred_on').orderBy('e.occurred_on', 'desc').limit(200),
+      db('stories as s').join('field_entries as e', 'e.id', 's.entry_id').join('initiatives as i', 'i.id', 'e.initiative_id').select('s.id', 's.title', 's.status', 's.created_at', 'i.name as initiative_name').orderBy('s.created_at', 'desc').limit(200),
+    ]);
+    res.render('admin/stories', { title: 'Stories', entries, stories: rows });
+  });
+  app.post('/admin/stories', editors, async (req, res) => {
+    await stories.createStory(db, req.user, req.body);
+    res.redirect(303, '/admin/stories');
+  });
+  app.post('/admin/stories/:id/consents', editors, async (req, res) => {
+    await stories.addStoryConsent(db, req.user, req.params.id, req.body);
+    res.redirect(303, `/admin/stories/${req.params.id}`);
+  });
+  app.get('/admin/stories/:id', allStaff, async (req, res) => {
+    const id = v.uuid(req.params.id);
+    const story = await db('stories as s').join('field_entries as e', 'e.id', 's.entry_id').join('initiatives as i', 'i.id', 'e.initiative_id').where('s.id', id).select('s.*', 'i.name as initiative_name').first();
+    if (!story) return res.sendStatus(404);
+    const consents = await db('story_consents').where({ story_id: id }).orderBy('consented_at');
+    res.render('admin/story', { title: story.title, story, consents });
+  });
+  app.post('/admin/stories/:id/approve', editors, async (req, res) => {
+    await stories.approveStory(db, req.user, req.params.id);
+    res.redirect(303, `/admin/stories/${req.params.id}`);
+  });
+  app.post('/admin/stories/:id/reject', editors, async (req, res) => {
+    await stories.rejectStory(db, req.user, req.params.id);
+    res.redirect(303, `/admin/stories/${req.params.id}`);
+  });
+  app.post('/admin/story-consents/:id/withdraw', editors, async (req, res) => {
+    const storyId = await stories.withdrawStoryConsent(db, req.user, req.params.id);
+    res.redirect(303, `/admin/stories/${storyId}`);
+  });
   app.post('/admin/entries/:id/review', editors, async (req, res) => { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); res.redirect(303, `/admin/entries/${req.params.id}`); });
   app.post('/admin/consents/:id/withdraw', editors, async (req, res) => {
     const id = v.uuid(req.params.id);
-    const consent = await db('consents').where({ id }).first();
-    if (!consent) return res.sendStatus(404);
-    await db.transaction(async tx => { await tx('consents').where({ id }).update({ withdrawn_at: new Date(), withdrawn_by: req.user.id }); await audit(tx, req.user.id, 'consent.withdrawn', 'consent', id); });
-    res.redirect(303, `/admin/entries/${consent.entry_id}`);
+    const entryId = await db.transaction(async tx => {
+      const consent = await tx('consents').where({ id }).forUpdate().first();
+      if (!consent) return null;
+      if (!consent.withdrawn_at) {
+        await tx('consents').where({ id }).update({ withdrawn_at: tx.fn.now(), withdrawn_by: req.user.id });
+        await audit(tx, req.user.id, 'consent.withdrawn', 'consent', id);
+      }
+      return consent.entry_id;
+    });
+    if (!entryId) return res.sendStatus(404);
+    res.redirect(303, `/admin/entries/${entryId}`);
   });
   app.get('/admin/audit', requireRole('admin'), async (req, res) => res.render('admin/audit', { title: 'Audit history', events: await db('audit_events as a').leftJoin('staff_users as u', 'u.id', 'a.actor_id').select('a.*', 'u.display_name as actor').orderBy('a.created_at', 'desc').limit(200) }));
   app.get('/admin/conflicts', allStaff, async (req, res) => {
