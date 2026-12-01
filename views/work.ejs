@@ -1,1 +1,14 @@
-<%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow">OUR WORK</p><h1>Three pillars.<br>One community.</h1><p class="lead">Explore how SRCA connects learning, essential needs, and opportunity.</p></section><div class="card-grid"><% pillars.forEach((p,index)=>{ %><a class="card pillar" href="/our-work/<%= p.id %>"><span class="card-number">0<%= index+1 %> / OUR PILLARS</span><h2><%= p.name %></h2><span class="arrow">↗</span></a><% }) %></div><%- include('partials/footer') %>
+<%- include('partials/header') %>
+<section class="page-intro compact"><p class="eyebrow">OUR WORK</p><h1>Three focus areas.<br>One community.</h1><p class="lead">Education, clean water and shelter, and job creation reinforce one another. Here’s what each one includes.</p></section>
+<% pillars.forEach(row => { const p = content.pillars[row.id]; if (!p) return; %>
+<section class="pillar-detail" aria-labelledby="pillar-<%= row.id %>">
+  <div class="pillar-detail-head">
+    <div><span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span><h2 id="pillar-<%= row.id %>"><%= p.heading %></h2><p><%= p.intro %></p><a class="quiet-link" href="/our-work/<%= row.id %>">Projects and results →</a></div>
+    <div class="pillar-big-stat"><span class="stat-value"><%= p.stat.value %></span><span class="stat-label"><%= p.stat.label %></span></div>
+  </div>
+  <div class="item-grid"><% p.items.forEach(i => { %><article><h3><%= i.title %></h3><p><%= i.text %></p></article><% }) %></div>
+  <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
+  <p class="source-note">Source: <%= p.source %>.</p>
+</section>
+<% }) %>
+<%- include('partials/footer') %>

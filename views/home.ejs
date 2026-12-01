@@ -1,6 +1,109 @@
 <%- include('partials/header') %>
-<section class="hero"><div><p class="eyebrow">SOLOMON ISLANDS · COMMUNITY FIRST</p><h1>Opportunity starts<br>with people.</h1><p class="lead">Helping communities learn, meet everyday needs, and build pathways to meaningful work.</p><div class="actions"><a class="button" href="/get-involved">Build something with us <span aria-hidden="true">↗</span></a><a class="quiet-link" href="/our-work">Explore our work →</a></div><p class="hero-footnote">Three pillars. A shared commitment to lasting change.</p></div><div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div><div class="waterline"></div><span>LEARN<br>EARN<br>GROW.</span><div class="art-caption">Rooted in community.<br>Looking toward tomorrow.</div></div></section>
-<section class="section"><div class="section-heading"><div><p class="eyebrow">OUR APPROACH</p><h2>Stronger communities,<br>from the ground up.</h2></div><p>Education, essentials, and opportunity reinforce one another. Our work brings them together.</p></div><div class="card-grid"><a class="card pillar" href="/our-work/education"><span class="card-number">01 / EDUCATION</span><h3>Room to learn.</h3><p>Supporting access to learning and the confidence to take the next step.</p><span class="arrow">↗</span></a><a class="card pillar" href="/our-work/basic-needs"><span class="card-number">02 / BASIC HUMAN NEEDS</span><h3>A stronger foundation.</h3><p>Helping meet essential needs, including clean water and shelter.</p><span class="arrow">↗</span></a><a class="card pillar" href="/our-work/job-creation"><span class="card-number">03 / JOB CREATION</span><h3>Work that opens doors.</h3><p>Building businesses where people can gain experience, earn, and grow.</p><span class="arrow">↗</span></a></div></section>
-<section class="results-panel"><p class="eyebrow">RESULTS WITH A SOURCE</p><h2>Progress, recorded where<br>the work happens.</h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/impact-map">See approved project locations →</a></section>
-<section class="section"><div class="section-heading"><div><p class="eyebrow">FROM THE FIELD</p><h2>Projects connected to people.</h2></div><a href="/our-work">View our work →</a></div><div class="card-grid"><% initiatives.forEach(i=>{ %><article class="card"><span class="tag">Example project</span><h3><a href="/initiatives/<%= i.slug %>"><%= i.name %></a></h3><p><%= i.summary %></p><small><%= i.locality %></small></article><% }) %></div></section>
+<%
+  // Small inline illustrations used when a pillar has no approved photo yet (no extra downloads).
+  const art = {
+    education: '<svg viewBox="0 0 200 160" aria-hidden="true"><circle cx="150" cy="42" r="26" fill="currentColor" opacity=".35"/><path d="M30 120 L100 98 L170 120 L170 132 L100 112 L30 132 Z" fill="currentColor"/><path d="M38 116 V60 Q70 48 100 62 Q130 48 162 60 V116 Q130 104 100 116 Q70 104 38 116 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M100 62 V116" stroke="currentColor" stroke-width="6"/></svg>',
+    'basic-needs': '<svg viewBox="0 0 200 160" aria-hidden="true"><path d="M40 82 L100 40 L160 82" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><rect x="56" y="82" width="88" height="56" rx="6" fill="none" stroke="currentColor" stroke-width="7"/><path d="M100 92 C88 108 86 114 86 120 a14 14 0 0 0 28 0 C114 114 112 108 100 92 Z" fill="currentColor"/></svg>',
+    'job-creation': '<svg viewBox="0 0 200 160" aria-hidden="true"><path d="M36 66 H164 L152 40 H48 Z" fill="currentColor" opacity=".45"/><rect x="44" y="66" width="112" height="72" rx="6" fill="none" stroke="currentColor" stroke-width="7"/><rect x="88" y="98" width="24" height="40" fill="currentColor"/><path d="M60 92 h16 M124 92 h16" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>',
+  };
+%>
+<section class="home-hero<%= heroImage ? ' has-photo' : '' %>" aria-labelledby="hero-heading">
+  <% const credit = p => `Photo: <a href="${p.source}">${p.credit}</a>, <a href="${p.licenseUrl}">${p.license}</a>`; %>
+  <% if (heroImage) { const hp = content.photos.hero; %><img class="home-hero-photo" src="<%= heroImage %>" srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px" alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><small class="photo-credit hero-credit"><%- credit(hp) %></small><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
+  <div class="home-hero-inner">
+    <div class="home-hero-copy">
+      <p class="eyebrow">SOLOMON ISLANDS · COMMUNITY FIRST</p>
+      <h1 id="hero-heading">Opportunity starts with people.</h1>
+      <p class="lead"><%= content.organization.mission %></p>
+      <a class="quiet-link" href="#our-work">See how we help ↓</a>
+    </div>
+    <form class="give-card" id="give" method="get" action="/contact" aria-labelledby="give-heading">
+      <input type="hidden" name="type" value="donor">
+      <h2 id="give-heading">Give to SRCA</h2>
+      <div class="segmented" role="radiogroup" aria-label="How often">
+        <label><input type="radio" name="frequency" value="once" checked><span>One time</span></label>
+        <label><input type="radio" name="frequency" value="monthly"><span>Monthly</span></label>
+      </div>
+      <div class="amounts" role="radiogroup" aria-label="Amount in US dollars">
+        <% giftAmounts.forEach(a => { %><label><input type="radio" name="amount" value="<%= a %>" <%= a === 50 ? 'checked' : '' %>><span>$<%= a %></span></label><% }) %>
+        <label class="other-amount"><input type="radio" name="amount" value="other"><span>Other amount</span></label>
+      </div>
+      <label class="other-input">Other amount (USD)<input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
+      <button class="button give-button" type="submit"><span data-give-label>Give $50</span> <span aria-hidden="true">→</span></button>
+      <p class="give-note">Online payment is coming soon. For now, our team will contact you personally to complete your gift.</p>
+    </form>
+  </div>
+</section>
+
+<%- include('partials/glance', { content }) %>
+
+<section class="pillar-stack" id="our-work" aria-labelledby="work-heading">
+  <div class="section-heading reveal"><div><p class="eyebrow">OUR WORK</p><h2 id="work-heading">Three focus areas,<br>one goal: self-reliance.</h2></div><p>Education, clean water and shelter, and steady work reinforce one another.</p></div>
+  <% Object.entries(content.pillars).forEach(([id, p], index) => { %>
+  <article class="pillar-panel pillar-<%= id %>" style="--stack:<%= index %>">
+    <div class="pillar-panel-copy">
+      <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
+      <h3><%= p.heading %></h3>
+      <p><%= p.intro %></p>
+      <ul><% p.items.slice(0, 3).forEach(i => { %><li><%= i.title %></li><% }) %></ul>
+      <a class="pillar-link" href="/our-work/<%= id %>">Explore <%= p.name.toLowerCase() %> <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="pillar-panel-media">
+      <% if (pillarImages[id]) { const pp = content.photos[id]; %><img src="<%= pillarImages[id] %>" alt="<%= pp.alt %>" loading="lazy" width="820" height="547"><small class="photo-credit"><%- credit(pp) %></small><% } else { %><div class="pillar-art"><%- art[id] %></div><% } %>
+      <div class="pillar-panel-stat"><span class="stat-value" data-count><%= p.stat.value %></span><span><%= p.stat.label %></span></div>
+    </div>
+  </article>
+  <% }) %>
+</section>
+
+<section class="impact-map reveal" id="where-we-work" aria-labelledby="map-heading">
+  <div class="section-heading"><div><p class="eyebrow">WHERE WE WORK</p><h2 id="map-heading">See the work,<br>island by island.</h2></div><p>Every point comes from field visits our staff have recorded and approved. Choose a point to see what’s happening there.</p></div>
+  <div class="map-layout">
+    <div class="map-frame">
+      <div class="map-filters" role="group" aria-label="Show work by focus area">
+        <button type="button" class="map-filter is-active" data-filter="all" aria-pressed="true">All</button>
+        <% Object.entries(content.pillars).forEach(([id, p]) => { %><button type="button" class="map-filter" data-filter="<%= id %>" aria-pressed="false"><span class="dot dot-<%= id %>" aria-hidden="true"></span><%= p.name %></button><% }) %>
+      </div>
+      <div class="map-canvas">
+        <img src="/assets/images/solomon-islands.svg" alt="Map of the Solomon Islands showing where SRCA works" width="1000" height="734" loading="lazy">
+        <a class="map-marker hq" href="/about" style="left:<%= mapHeadquarters.position.left %>%;top:<%= mapHeadquarters.position.top %>%" data-name="<%= mapHeadquarters.name %>" data-pillar="hq" data-locality="<%= mapHeadquarters.locality %>" data-summary="SRCA’s local team works from Honiara, the capital, on Guadalcanal." data-link="/about" data-link-label="About SRCA"><span class="visually-hidden"><%= mapHeadquarters.name %>, <%= mapHeadquarters.locality %></span></a>
+        <% mapSites.forEach(site => { const p = content.pillars[site.pillar_id]; %>
+        <a class="map-marker pillar-dot-<%= site.pillar_id %>" href="/initiatives/<%= site.slug %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%" data-name="<%= site.name %>" data-pillar="<%= site.pillar_id %>" data-pillar-name="<%= p ? p.name : '' %>" data-locality="<%= site.locality %>" data-summary="<%= site.summary %>" data-visits="<%= site.visits %>" data-people="<%= site.people %>" data-as-of="<%= site.as_of %>" data-demo="<%= site.is_demo ? 'yes' : 'no' %>" data-link="/initiatives/<%= site.slug %>" data-link-label="View project"><span class="visually-hidden"><%= site.name %>, <%= site.locality %></span></a>
+        <% }) %>
+      </div>
+      <p class="map-legend"><span><span class="dot dot-hq" aria-hidden="true"></span>SRCA team base</span><% Object.entries(content.pillars).forEach(([id, p]) => { %><span><span class="dot dot-<%= id %>" aria-hidden="true"></span><%= p.name %></span><% }) %></p>
+    </div>
+    <aside class="map-panel" aria-live="polite">
+      <div class="map-panel-default">
+        <p class="eyebrow">ACROSS THE ISLANDS</p>
+        <p class="map-big"><span class="stat-value"><%= mapSites.length %></span> <span>project <%= mapSites.length === 1 ? 'site' : 'sites' %> with approved results</span></p>
+        <% if (!mapSites.length) { %><p>Project sites appear here as soon as staff approve their first field entry. Our team is based in Honiara.</p><% } else { %><p>Select a point on the map, or browse the list.</p><% } %>
+        <ul class="map-site-list"><% mapSites.forEach(site => { %><li><a href="/initiatives/<%= site.slug %>" data-site="<%= site.slug %>"><span class="dot dot-<%= site.pillar_id %>" aria-hidden="true"></span><%= site.name %><small><%= site.locality %></small></a></li><% }) %></ul>
+      </div>
+      <div class="map-panel-detail" hidden>
+        <button type="button" class="map-close text-button">← All sites</button>
+        <span class="tag map-detail-pillar"></span>
+        <h3 class="map-detail-name"></h3>
+        <p class="map-detail-locality muted"></p>
+        <p class="map-detail-summary"></p>
+        <dl class="map-detail-stats"></dl>
+        <a class="button small map-detail-link" href="#">View project →</a>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<figure class="quote big-quote reveal"><blockquote>“<%= content.quote.text %>”</blockquote><figcaption>— <%= content.quote.author %></figcaption></figure>
+
+<section class="results-panel reveal"><p class="eyebrow">RESULTS WITH A SOURCE</p><h2>Progress, recorded where<br>the work happens.</h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/accountability">How we check our results →</a></section>
+
+<section class="section paths" aria-labelledby="paths-heading">
+  <div class="section-heading reveal"><div><p class="eyebrow">GET INVOLVED</p><h2 id="paths-heading">Find your way to help.</h2></div></div>
+  <div class="card-grid">
+    <a class="card path-card reveal" href="#give"><span class="card-number">DONORS</span><h3>Give once or monthly.</h3><p>Help keep children in school, build clean water and create local jobs.</p><span class="arrow">↗</span></a>
+    <a class="card path-card reveal" href="/contact?type=university"><span class="card-number">UNIVERSITIES</span><h3>Bring a student team.</h3><p>Work on real problems with SRCA staff in the Solomon Islands.</p><span class="arrow">↗</span></a>
+    <a class="card path-card reveal" href="/contact?type=business"><span class="card-number">BUSINESSES</span><h3>Partner with us.</h3><p>Share expertise, mentoring or in-kind support with new local businesses.</p><span class="arrow">↗</span></a>
+  </div>
+</section>
+<script src="/assets/home.js" defer></script>
 <%- include('partials/footer') %>

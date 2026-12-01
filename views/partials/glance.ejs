@@ -1,0 +1,11 @@
+<section class="glance reveal" aria-labelledby="glance-heading">
+  <div class="glance-heading">
+    <p class="eyebrow">AT A GLANCE</p>
+    <h2 id="glance-heading">Solomon Rise &amp; Care so far.</h2>
+    <div class="glance-sky" aria-hidden="true"><div class="glance-glow"></div><div class="glance-sun"><span class="glance-rays"></span></div><div class="glance-horizon"></div></div>
+  </div>
+  <div class="stat-band">
+    <% content.glance.stats.forEach(s => { %><article class="stat"><span class="stat-value" data-count><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %>
+  </div>
+  <p class="source-note">Source: <%= content.glance.source %>.</p>
+</section>

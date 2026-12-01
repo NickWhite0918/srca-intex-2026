@@ -1,0 +1,14 @@
+<%- include('partials/header') %>
+<section class="page-intro compact about-intro"><img class="about-logo" src="/assets/images/logo-full.webp" width="760" height="219" alt="Solomon Rise &amp; Care Association (SRCA)"><p class="eyebrow">ABOUT SRCA</p><h1>Bridging the gap between<br>need and opportunity.</h1><p class="lead"><%= content.organization.mission %></p></section>
+<div class="card-grid"><% content.organization.facts.forEach(f => { %><article class="card"><h2 class="card-title"><%= f.title %></h2><p><%= f.text %></p></article><% }) %></div>
+<%- include('partials/glance', { content }) %>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">THE SOLOMON ISLANDS</p><h2>Why this work matters.</h2></div><p><%= content.country.issues %></p></div>
+<div class="stat-band country"><% content.country.stats.forEach(s => { %><article class="stat"><span class="stat-value"><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %></div>
+<h3 class="timeline-heading">A brief history</h3>
+<ol class="timeline"><% content.country.history.forEach(h => { %><li><span class="timeline-year"><%= h.year %></span><span><%= h.event %></span></li><% }) %></ol>
+<p class="source-note">Sources: <%= content.country.source %>.</p></section>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">WHAT’S NEXT</p><h2>Businesses SRCA owns.</h2></div><p><%= content.pilots.intro %></p></div>
+<div class="card-grid"><% content.pilots.items.forEach(p => { %><article class="card"><span class="tag"><%= p.label %></span><h3><%= p.title %></h3><p><%= p.text %></p></article><% }) %></div><p class="source-note">Source: <%= content.pilots.source %>.</p></section>
+<figure class="quote"><blockquote>“<%= content.quote.text %>”</blockquote><figcaption>— <%= content.quote.author %></figcaption></figure>
+<section class="section"><a class="button" href="/contact">Talk with our team →</a></section>
+<%- include('partials/footer') %>
