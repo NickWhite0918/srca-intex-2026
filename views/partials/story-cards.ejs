@@ -1,0 +1,12 @@
+<div class="story-grid">
+  <% stories.forEach(story => { %>
+  <article class="story-card" data-appear>
+    <% if (story.photo) { %><img src="/media/<%= story.photo.id %>" alt="<%= story.photo.alt %>" loading="lazy" width="600" height="400"><% } %>
+    <div>
+      <% if (story.pillar_id && content.pillars[story.pillar_id]) { %><p class="eyebrow"><%= content.pillars[story.pillar_id].name %></p><% } %>
+      <h3><a href="/stories/<%= story.key %>"><%= story.title %></a></h3>
+      <p><%= story.summary %></p>
+    </div>
+  </article>
+  <% }) %>
+</div>

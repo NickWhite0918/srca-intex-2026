@@ -1,5 +1,6 @@
 const { requireRole, audit } = require('../security');
 const { mountCRM, csvCell } = require('./crm');
+const { mountContent } = require('./content');
 const { reviewEntry } = require('../services');
 const v = require('../validation');
 const pitches = require('../pitches');
@@ -8,6 +9,7 @@ const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
 function mountAdmin(app, { db }) {
   mountCRM(app, { db });
+  mountContent(app, { db });
   app.get('/admin', allStaff, async (req, res) => {
     const [pending, contacts, approved, newPitches] = await Promise.all([
       db('field_entries').where('status', 'pending').count('* as count').first(),

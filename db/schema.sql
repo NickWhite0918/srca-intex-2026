@@ -128,6 +128,40 @@ BEGIN;
     );
     CREATE INDEX business_pitches_status_idx ON business_pitches (status, created_at DESC);
 
+    CREATE TABLE content_items (
+      id uuid PRIMARY KEY,
+      kind text NOT NULL CHECK (kind IN ('page','business','story')),
+      key text NOT NULL UNIQUE CHECK (key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+      label text NOT NULL,
+      initiative_id uuid REFERENCES initiatives(id),
+      published_revision_id uuid,
+      version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+      created_by uuid REFERENCES staff_users(id),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK ((kind = 'business') = (initiative_id IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX content_items_business_idx ON content_items(initiative_id) WHERE initiative_id IS NOT NULL;
+    CREATE TABLE content_revisions (
+      id uuid PRIMARY KEY,
+      item_id uuid NOT NULL REFERENCES content_items(id) ON DELETE CASCADE,
+      number integer NOT NULL CHECK (number > 0),
+      fields jsonb NOT NULL,
+      state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','in_review','published','retired')),
+      change_note text NOT NULL DEFAULT '',
+      restored_from integer,
+      created_by uuid NOT NULL REFERENCES staff_users(id),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      submitted_by uuid REFERENCES staff_users(id),
+      submitted_at timestamptz,
+      published_by uuid REFERENCES staff_users(id),
+      published_at timestamptz,
+      UNIQUE (item_id, number)
+    );
+    CREATE INDEX content_revisions_item_idx ON content_revisions(item_id, number DESC);
+    ALTER TABLE content_items ADD CONSTRAINT content_items_published_fk
+      FOREIGN KEY (published_revision_id) REFERENCES content_revisions(id) DEFERRABLE INITIALLY DEFERRED;
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

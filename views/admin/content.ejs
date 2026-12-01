@@ -1,0 +1,52 @@
+<%- include('../partials/header') %>
+<%
+  // One status line per item: what the public sees now, and whether newer work is waiting.
+  const status = item => {
+    if (!item) return { tag: 'Default text', cls: '', note: 'Never edited' };
+    const latest = item.latest;
+    const waiting = latest && latest.number !== item.published_number && ['draft', 'in_review'].includes(latest.state);
+    const live = item.published_number ? `Version ${item.published_number} is live` : 'Not published';
+    return waiting ? { tag: states[latest.state], cls: latest.state === 'in_review' ? 'pending' : '', note: `${live} · version ${latest.number} is ${latest.state === 'in_review' ? 'waiting for review' : 'a draft'}` }
+      : { tag: item.published_number ? 'Published' : 'Not published', cls: item.published_number ? 'approved' : '', note: live };
+  };
+%>
+<section class="page-intro compact"><p class="eyebrow">SITE CONTENT</p><h1>Content</h1><p class="lead">Edit page text, business profiles and stories as drafts. A draft goes live only after another editor or an admin reviews and publishes it. Every version is kept.</p></section>
+
+<section class="content-group" aria-labelledby="pages-heading">
+  <div class="content-group-head"><h2 id="pages-heading">Page sections</h2><p class="muted">The heading and introduction at the top of each public page.</p></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Section</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      <% pages.forEach(page => { const s = status(page.item); %>
+      <tr><td><a href="<%= page.item ? `/admin/content/${page.item.id}` : `/admin/content/page/${page.key}/edit` %>"><%= page.label %></a></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><a class="quiet-link" href="<%= page.path %>">View page ↗</a></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="content-group" aria-labelledby="businesses-heading">
+  <div class="content-group-head"><h2 id="businesses-heading">Business profiles</h2><p class="muted">The summary and description on the Businesses page and each business’s own page.</p></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Business</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      <% if (!businesses.length) { %><tr><td colspan="4">No businesses yet.</td></tr><% } %>
+      <% businesses.forEach(business => { const s = status(business.item); %>
+      <tr><td><a href="<%= business.item ? `/admin/content/${business.item.id}` : `/admin/content/business/${business.slug}/edit` %>"><%= business.name %></a><% if (!business.active) { %> <span class="tag">Inactive</span><% } %></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><a class="quiet-link" href="/initiatives/<%= business.slug %>">View page ↗</a></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="content-group" aria-labelledby="stories-heading">
+  <div class="content-group-head"><div><h2 id="stories-heading">Stories</h2><p class="muted">Short stories from the field, shown on the Stories page and the Impact page. Each one needs recorded consent before it can be published.</p></div><% if (user.role !== 'viewer') { %><a class="button small" href="/admin/content/stories/new">New story</a><% } %></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Story</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col">Last changed</th></tr></thead>
+    <tbody>
+      <% if (!stories.length) { %><tr><td colspan="4">No stories yet.</td></tr><% } %>
+      <% stories.forEach(story => { const s = status(story); %>
+      <tr><td><a href="/admin/content/<%= story.id %>"><%= story.label %></a></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><%= formatDate(story.updated_at) %></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/footer') %>

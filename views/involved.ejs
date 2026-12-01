@@ -1,6 +1,6 @@
 <%- include('partials/header') %>
 <div class="gi">
-  <section class="page-intro compact"><p class="eyebrow">GET INVOLVED</p><h1>Your part in a shared future.</h1><p class="lead">Choose the path that fits you. Each one ends with a short form that goes straight to our team.</p></section>
+  <section class="page-intro compact"><p class="eyebrow">GET INVOLVED</p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
   <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
   <nav class="gi-picker" aria-label="Ways to get involved">
     <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>

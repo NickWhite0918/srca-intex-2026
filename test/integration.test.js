@@ -124,6 +124,86 @@ test('get involved paths prefill the inquiry type, invalid forms keep their valu
   assert.match(receipt.text, /Our university partnerships team/);
 });
 
+test('staff content drafts stay private, need review to publish, keep every version and can be restored', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { agent: editor, token: editorToken } = await login('editor');
+  const { agent: admin, token: adminToken } = await login('admin');
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  assert.match((await request(app).get('/').expect(200)).text, /Opportunity starts with people\./);
+  await editor.get('/admin/content').expect(200);
+  await editor.get('/admin/content/page/home-hero/edit').expect(200);
+
+  // Invalid drafts are refused with field errors and nothing is saved.
+  const invalid = await editor.post('/admin/content/page/home-hero').type('form').send({ _csrf: editorToken, version: '1', heading: '', lead: 'x' }).expect(400);
+  assert.match(invalid.text, /Enter a heading/);
+  assert.equal((await db('content_revisions').count('* as count').first()).count, '0');
+
+  // A saved draft is private: the public page, and a signed-out preview link, still show the live text.
+  const saved = await editor.post('/admin/content/page/home-hero').type('form').send({ _csrf: editorToken, version: '1', heading: '<b>Kaleido</b> together.', lead: 'A new introduction.' }).expect(303);
+  const itemId = saved.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
+  const draft = await db('content_revisions').where({ item_id: itemId, number: 1 }).first();
+  assert.equal(draft.state, 'draft');
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /Kaleido/);
+  assert.doesNotMatch((await request(app).get(`/?preview=${draft.id}`).expect(200)).text, /Kaleido/);
+  const preview = await editor.get(`/?preview=${draft.id}`).expect(200);
+  assert.match(preview.text, /&lt;b&gt;Kaleido&lt;\/b&gt; together\./); assert.match(preview.text, /isn’t public yet/);
+
+  // Viewers can read but not change content; stale versions are refused.
+  await viewer.get(`/admin/content/${itemId}`).expect(200);
+  await viewer.post(`/admin/content/${itemId}`).type('form').send({ _csrf: viewerToken, version: '2', heading: 'x', lead: 'y' }).expect(403);
+  await editor.post(`/admin/content/${itemId}/submit`).type('form').send({ _csrf: editorToken, version: '1', number: '1' }).expect(409);
+  await editor.post(`/admin/content/${itemId}/publish`).type('form').send({ _csrf: editorToken, version: '2', number: '1' }).expect(409);
+
+  // Review: the author can't publish their own draft; an admin can, after it is sent for review.
+  await editor.post(`/admin/content/${itemId}/submit`).type('form').send({ _csrf: editorToken, version: '2', number: '1' }).expect(303);
+  await editor.post(`/admin/content/${itemId}/publish`).type('form').send({ _csrf: editorToken, version: '3', number: '1' }).expect(403);
+  await admin.post(`/admin/content/${itemId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(303);
+  const live = (await request(app).get('/').expect(200)).text;
+  assert.match(live, /&lt;b&gt;Kaleido&lt;\/b&gt; together\./); assert.doesNotMatch(live, /<b>Kaleido/);
+
+  // A second version, then restoring version 1 as a new draft keeps all three versions.
+  await editor.post(`/admin/content/${itemId}`).type('form').send({ _csrf: editorToken, version: '4', heading: 'Second heading.', lead: 'Second introduction.' }).expect(303);
+  await editor.get(`/admin/content/${itemId}/versions/2`).expect(200);
+  await editor.post(`/admin/content/${itemId}/restore`).type('form').send({ _csrf: editorToken, version: '5', number: '1' }).expect(303);
+  const versions = await db('content_revisions').where({ item_id: itemId }).orderBy('number');
+  assert.deepEqual(versions.map(r => [r.number, r.state]), [[1, 'published'], [2, 'draft'], [3, 'draft']]);
+  assert.equal(versions[2].restored_from, 1); assert.equal(versions[2].fields.heading, '<b>Kaleido</b> together.');
+  // Going back to the default text keeps the history.
+  await admin.post(`/admin/content/${itemId}/unpublish`).type('form').send({ _csrf: adminToken, version: '6' }).expect(303);
+  assert.match((await request(app).get('/').expect(200)).text, /Opportunity starts with people\./);
+  const actions = (await db('audit_events').where({ entity_id: itemId }).select('action')).map(e => e.action);
+  for (const action of ['content.draft_saved', 'content.submitted', 'content.published', 'content.restored', 'content.unpublished']) assert.ok(actions.includes(action), action);
+
+  // Business profiles: a published summary replaces the stored one on the Businesses page.
+  const business = await db('initiatives').where({ kind: 'business' }).first();
+  const profile = await editor.post(`/admin/content/business/${business.slug}`).type('form').send({ _csrf: editorToken, version: '1', summary: 'A published business summary.', description: 'Longer description.' }).expect(303);
+  const profileId = profile.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
+  assert.doesNotMatch((await request(app).get('/businesses').expect(200)).text, /A published business summary/);
+  await editor.post(`/admin/content/${profileId}/submit`).type('form').send({ _csrf: editorToken, version: '2', number: '1' }).expect(303);
+  await admin.post(`/admin/content/${profileId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(303);
+  assert.match((await request(app).get('/businesses').expect(200)).text, /A published business summary/);
+  assert.match((await request(app).get(`/initiatives/${business.slug}`).expect(200)).text, /Longer description\./);
+
+  // Stories need recorded consent to publish, and the private consent note never appears publicly.
+  const story = await editor.post('/admin/content/stories').type('form').send({ _csrf: editorToken, title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_note: 'Private consent detail' }).expect(303);
+  const storyId = story.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
+  await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '2', number: '1' }).expect(303);
+  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(409).expect(/agreed to share it/);
+  await request(app).get('/stories/a-new-water-tank').expect(404);
+  await editor.post(`/admin/content/${storyId}`).type('form').send({ _csrf: editorToken, version: '3', title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_confirmed: 'yes', consent_note: 'Private consent detail', photo_id: crypto.randomUUID() }).expect(303);
+  await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '4', number: '2' }).expect(303);
+  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '5', number: '2' }).expect(409).expect(/not approved for public use/);
+  await editor.post(`/admin/content/${storyId}/send-back`).type('form').send({ _csrf: editorToken, version: '5', number: '2' }).expect(303);
+  await editor.post(`/admin/content/${storyId}`).type('form').send({ _csrf: editorToken, version: '6', title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_confirmed: 'yes', consent_note: 'Private consent detail' }).expect(303);
+  await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '7', number: '3' }).expect(303);
+  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '8', number: '3' }).expect(303);
+  const storyPage = (await request(app).get('/stories/a-new-water-tank').expect(200)).text;
+  assert.match(storyPage, /The story body\./); assert.doesNotMatch(storyPage, /Private consent detail/);
+  assert.match((await request(app).get('/stories').expect(200)).text, /A new water tank/);
+  assert.match((await request(app).get('/impact-map').expect(200)).text, /A new water tank/);
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
+
 test('business pitches validate, save privately with a reference, and only editors can review them', async () => {
   const page = await request(app).get('/businesses').expect(200);
   assert.match(page.text, /href="\/businesses\/pitch"/);

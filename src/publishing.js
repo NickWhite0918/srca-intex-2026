@@ -1,0 +1,261 @@
+// Staff content publishing: drafts, review, publishing and version history for public page sections,
+// business profiles and stories. Every save is a new numbered revision (content_revisions); nothing is
+// overwritten, so any earlier version can be inspected and restored as a new draft.
+//
+// Workflow: draft -> in_review -> published (the previous published revision becomes retired).
+// - Viewers can read drafts and history but never change them.
+// - Editors and admins save drafts, submit them for review, send them back, publish and restore.
+// - An editor cannot publish a revision they wrote: another editor or an admin must review it.
+//   Admins may publish their own work (recorded in the audit log like every other step).
+// - Stories need recorded consent to publish, and their photo must pass the same approval and consent
+//   checks as every other public photo (publicPhotos), both when publishing and every time it is shown.
+const { randomUUID } = require('node:crypto');
+const v = require('./validation');
+const { audit } = require('./security');
+const { publicPhotos, fail } = require('./services');
+const content = require('./content');
+
+// Editable sections of public pages. Defaults are the text the pages showed before they were editable,
+// so a page looks the same until staff publish a change.
+const PAGE_SECTIONS = Object.freeze({
+  'home-hero': { label: 'Home · Opening', path: '/', heading: 'Opportunity starts with people.', lead: content.organization.mission },
+  'about-intro': { label: 'About · Introduction', path: '/about', heading: 'Bridging the gap between need and opportunity.', lead: content.organization.mission },
+  'work-intro': { label: 'Our work · Introduction', path: '/our-work', lead: 'Education, clean water and shelter, and job creation reinforce one another. Keep scrolling to see what each one includes.' },
+  'impact-intro': { label: 'Impact · Introduction', path: '/impact-map', heading: 'Results you can see, island by island.', lead: 'Every number and point on this page comes from field work our staff have recorded and approved. Nothing is counted until it’s checked.' },
+  'businesses-intro': { label: 'Businesses · Introduction', path: '/businesses', heading: 'Work that opens doors.', lead: 'About 9,000 young Solomon Islanders look for work each year, but only about 2,100 formal jobs are created. We’re building jobs, skills and businesses, and we want to hear your ideas.' },
+  'involved-intro': { label: 'Get involved · Introduction', path: '/get-involved', heading: 'Your part in a shared future.', lead: 'Choose the path that fits you. Each one ends with a short form that goes straight to our team.' },
+  'accountability-intro': { label: 'Accountability · Introduction', path: '/accountability', lead: 'How SRCA is funded, how we decide who to help, and how every result on this site is checked before it’s published.' },
+});
+const KIND_LABELS = Object.freeze({ page: 'Page section', business: 'Business profile', story: 'Story' });
+const STATE_LABELS = Object.freeze({ draft: 'Draft', in_review: 'In review', published: 'Published', retired: 'Earlier version' });
+
+const slugify = text => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'story';
+
+// Reads the editable fields for one kind of content. Returns { errors, fields } like the public forms.
+function readFields(kind, key, body) {
+  const errors = {};
+  const fields = {};
+  const field = (name, rule, message) => { try { fields[name] = rule(); } catch { errors[name] = message; } };
+  if (kind === 'page') {
+    const section = PAGE_SECTIONS[key];
+    if ('heading' in section) field('heading', () => v.text(body.heading, 'heading', 120), 'Enter a heading of up to 120 characters.');
+    field('lead', () => v.text(body.lead, 'introduction', 600), 'Enter an introduction of up to 600 characters.');
+  } else if (kind === 'business') {
+    field('summary', () => v.text(body.summary, 'summary', 400), 'Enter a short summary of up to 400 characters.');
+    field('description', () => v.text(body.description || '', 'description', 3000, false), 'Use up to 3,000 characters for the description.');
+  } else {
+    field('title', () => v.text(body.title, 'title', 120), 'Give the story a title of up to 120 characters.');
+    field('summary', () => v.text(body.summary, 'summary', 300), 'Enter a one- or two-sentence summary (up to 300 characters).');
+    field('body', () => v.text(body.body, 'story', 6000), 'Write the story (up to 6,000 characters).');
+    field('pillar_id', () => (body.pillar_id ? v.choice(body.pillar_id, v.pillars, 'focus area') : ''), 'Choose a focus area from the list.');
+    field('photo_id', () => (body.photo_id ? v.uuid(body.photo_id) : ''), 'Choose a photo from the list, or no photo.');
+    fields.consent_confirmed = body.consent_confirmed === 'yes';
+    field('consent_note', () => v.text(body.consent_note || '', 'consent note', 500, false), 'Use up to 500 characters for the consent note.');
+  }
+  return { errors, fields };
+}
+
+// Story fields that are private to staff and never sent to public pages.
+const publicStoryFields = fields => ({ title: fields.title, summary: fields.summary, body: fields.body, pillar_id: fields.pillar_id, photo_id: fields.photo_id });
+
+async function lockItem(tx, id, version) {
+  v.uuid(id);
+  const item = await tx('content_items').where({ id }).forUpdate().first();
+  if (!item) throw fail('Content not found.', 404);
+  if (item.version !== Number.parseInt(version, 10)) throw fail('Someone else changed this content. Refresh the page and review the latest version.', 409);
+  return item;
+}
+const touch = (tx, item) => tx('content_items').where({ id: item.id }).update({ version: item.version + 1, updated_at: tx.fn.now() });
+const latestRevision = (tx, itemId) => tx('content_revisions').where({ item_id: itemId }).orderBy('number', 'desc').first();
+
+// Finds the content item for a page section or business, creating it on first edit.
+async function itemFor(tx, user, kind, key) {
+  const existing = await tx('content_items').where({ kind, key }).first();
+  if (existing) return existing;
+  let label, initiativeId = null;
+  if (kind === 'page') {
+    if (!PAGE_SECTIONS[key]) throw fail('Choose a page section from the list.', 404);
+    label = PAGE_SECTIONS[key].label;
+  } else if (kind === 'business') {
+    const business = await tx('initiatives').where({ slug: key, kind: 'business' }).first();
+    if (!business) throw fail('Choose a business from the list.', 404);
+    label = business.name; initiativeId = business.id;
+  } else throw fail('Content not found.', 404);
+  const item = { id: randomUUID(), kind, key, label, initiative_id: initiativeId, created_by: user.id };
+  await tx('content_items').insert(item).onConflict('key').ignore();
+  return tx('content_items').where({ kind, key }).first();
+}
+
+// Saves a new draft revision. `version` is the item version the editor started from (0 for a new item).
+async function saveDraft(db, user, { itemId, kind, key }, body) {
+  return db.transaction(async tx => {
+    let item;
+    if (itemId) item = await lockItem(tx, itemId, body.version);
+    else {
+      if (kind === 'story') {
+        const { errors } = readFields('story', null, body);
+        if (errors.title) throw fail(errors.title);
+        key = slugify(body.title);
+        if (await tx('content_items').where({ key }).first()) key = `${key}-${randomUUID().slice(0, 6)}`;
+        item = { id: randomUUID(), kind, key, label: body.title.trim().slice(0, 120), created_by: user.id };
+        await tx('content_items').insert(item);
+        item = await tx('content_items').where({ id: item.id }).forUpdate().first();
+      } else {
+        // A section or business that was never edited starts at version 1, which is what its editor form sends.
+        item = await itemFor(tx, user, kind, key);
+        item = await lockItem(tx, item.id, body.version);
+      }
+    }
+    const { errors, fields } = readFields(item.kind, item.key, body);
+    const first = Object.values(errors)[0];
+    if (first) throw Object.assign(fail(first), { fieldErrors: errors });
+    const latest = await latestRevision(tx, item.id);
+    const revision = { id: randomUUID(), item_id: item.id, number: (latest?.number || 0) + 1, fields: JSON.stringify(fields), change_note: v.text(body.change_note || '', 'change note', 300, false), created_by: user.id };
+    await tx('content_revisions').insert(revision);
+    if (item.kind === 'story' && fields.title !== item.label) await tx('content_items').where({ id: item.id }).update({ label: fields.title });
+    await touch(tx, item);
+    await audit(tx, user.id, 'content.draft_saved', 'content_item', item.id, { number: revision.number });
+    return { itemId: item.id, number: revision.number };
+  });
+}
+
+// Moves the newest revision between review states. Only the newest revision can be reviewed, so an older
+// draft can never be published over newer work.
+async function changeState(db, user, itemId, body, action) {
+  return db.transaction(async tx => {
+    const item = await lockItem(tx, itemId, body.version);
+    const revision = await latestRevision(tx, item.id);
+    const number = Number.parseInt(body.number, 10);
+    if (!revision || revision.number !== number) throw fail('A newer version exists. Review the latest version first.', 409);
+    if (action === 'submit') {
+      if (revision.state !== 'draft') throw fail('Only a draft can be sent for review.', 409);
+      await tx('content_revisions').where({ id: revision.id }).update({ state: 'in_review', submitted_by: user.id, submitted_at: tx.fn.now() });
+    } else if (action === 'send_back') {
+      if (revision.state !== 'in_review') throw fail('Only a version in review can be sent back.', 409);
+      await tx('content_revisions').where({ id: revision.id }).update({ state: 'draft', submitted_by: null, submitted_at: null });
+    } else if (action === 'publish') {
+      if (revision.state !== 'in_review') throw fail('Send this draft for review before publishing it.', 409);
+      if (user.role === 'editor' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
+      if (item.kind === 'story') {
+        if (!revision.fields.consent_confirmed) throw fail('Record that the people in this story agreed to share it before publishing.', 409);
+        if (revision.fields.photo_id && !(await publicPhotos(tx, revision.fields.photo_id)).length) throw fail('This photo is not approved for public use, or its consent was withdrawn. Choose another photo or no photo.', 409);
+      }
+      if (item.published_revision_id) await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
+      await tx('content_revisions').where({ id: revision.id }).update({ state: 'published', published_by: user.id, published_at: tx.fn.now() });
+      await tx('content_items').where({ id: item.id }).update({ published_revision_id: revision.id });
+    } else throw fail('Choose a valid action.');
+    await touch(tx, item);
+    await audit(tx, user.id, `content.${action === 'send_back' ? 'sent_back' : action === 'submit' ? 'submitted' : 'published'}`, 'content_item', item.id, { number });
+  });
+}
+
+// Takes published content offline. Page sections fall back to their default text; stories and business
+// profile changes stop showing. The revision stays in the history.
+async function unpublish(db, user, itemId, body) {
+  return db.transaction(async tx => {
+    const item = await lockItem(tx, itemId, body.version);
+    if (!item.published_revision_id) throw fail('This content is not published.', 409);
+    await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
+    await tx('content_items').where({ id: item.id }).update({ published_revision_id: null });
+    await touch(tx, item);
+    await audit(tx, user.id, 'content.unpublished', 'content_item', item.id);
+  });
+}
+
+// Restores an earlier version by copying it into a new draft. History is never rewritten.
+async function restore(db, user, itemId, body) {
+  return db.transaction(async tx => {
+    const item = await lockItem(tx, itemId, body.version);
+    const number = Number.parseInt(body.number, 10);
+    const source = await tx('content_revisions').where({ item_id: item.id, number }).first();
+    if (!source) throw fail('Version not found.', 404);
+    const latest = await latestRevision(tx, item.id);
+    const revision = { id: randomUUID(), item_id: item.id, number: latest.number + 1, fields: JSON.stringify(source.fields), change_note: `Restored from version ${number}`, restored_from: number, created_by: user.id };
+    await tx('content_revisions').insert(revision);
+    await touch(tx, item);
+    await audit(tx, user.id, 'content.restored', 'content_item', item.id, { from: number, number: revision.number });
+    return revision.number;
+  });
+}
+
+// Staff list: every page section and business (edited or not) plus every story.
+async function listContent(db) {
+  const items = await db('content_items as c').leftJoin('content_revisions as p', 'p.id', 'c.published_revision_id')
+    .select('c.*', 'p.number as published_number', 'p.published_at',
+      db.raw('(SELECT row_to_json(r) FROM (SELECT number, state, created_at FROM content_revisions WHERE item_id = c.id ORDER BY number DESC LIMIT 1) r) as latest'));
+  const byKey = Object.fromEntries(items.map(item => [`${item.kind}:${item.key}`, item]));
+  const businesses = await db('initiatives').where({ kind: 'business' }).orderBy('name').select('slug', 'name', 'active');
+  return {
+    pages: Object.entries(PAGE_SECTIONS).map(([key, section]) => ({ key, ...section, item: byKey[`page:${key}`] || null })),
+    businesses: businesses.map(business => ({ ...business, item: byKey[`business:${business.slug}`] || null })),
+    stories: items.filter(item => item.kind === 'story').sort((a, b) => b.updated_at - a.updated_at),
+  };
+}
+
+async function getContent(db, id) {
+  v.uuid(id);
+  const item = await db('content_items').where({ id }).first();
+  if (!item) return null;
+  const revisions = await db('content_revisions as r').join('staff_users as u', 'u.id', 'r.created_by')
+    .leftJoin('staff_users as s', 's.id', 'r.submitted_by').leftJoin('staff_users as p', 'p.id', 'r.published_by')
+    .where('r.item_id', id).orderBy('r.number', 'desc')
+    .select('r.*', 'u.display_name as author', 's.display_name as submitter', 'p.display_name as publisher');
+  return { item, revisions, latest: revisions[0] || null, published: revisions.find(r => r.id === item.published_revision_id) || null };
+}
+
+// Defaults shown in the editor before the first draft: the text the public page shows today.
+async function defaultsFor(db, kind, key) {
+  if (kind === 'page') { const { label, path, ...fields } = PAGE_SECTIONS[key]; return fields; }
+  if (kind === 'business') { const business = await db('initiatives').where({ slug: key, kind: 'business' }).first(); return business ? { summary: business.summary, description: '' } : null; }
+  return { title: '', summary: '', body: '', pillar_id: '', photo_id: '', consent_confirmed: false, consent_note: '' };
+}
+
+// ---- Public reads: only published revisions, plus an optional staff preview of one unpublished revision.
+
+// Published page-section text, keyed by section, with defaults for sections never edited.
+async function pageCopy(db, preview) {
+  const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'page').select('c.key', 'r.fields');
+  const copy = Object.fromEntries(Object.entries(PAGE_SECTIONS).map(([key, { label, path, ...fields }]) => [key, fields]));
+  rows.forEach(row => { if (copy[row.key]) Object.assign(copy[row.key], row.fields); });
+  if (preview?.kind === 'page' && copy[preview.key]) Object.assign(copy[preview.key], preview.fields);
+  return copy;
+}
+
+// Published business profile text, keyed by initiative id.
+async function businessProfiles(db, preview) {
+  const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'business').select('c.initiative_id', 'r.fields');
+  const profiles = Object.fromEntries(rows.map(row => [row.initiative_id, row.fields]));
+  if (preview?.kind === 'business') profiles[preview.initiative_id] = preview.fields;
+  return profiles;
+}
+
+// A story's photo is shown only while it still passes the public photo checks.
+async function withPhoto(db, story) {
+  const photo = story.photo_id ? (await publicPhotos(db, story.photo_id))[0] : null;
+  return { ...story, photo: photo ? { id: photo.id, alt: photo.alt_text } : null };
+}
+async function publishedStories(db) {
+  const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'story').orderBy('r.published_at', 'desc')
+    .select('c.key', 'r.fields', 'r.published_at');
+  return Promise.all(rows.map(row => withPhoto(db, { key: row.key, published_at: row.published_at, ...publicStoryFields(row.fields) })));
+}
+async function publishedStory(db, key, preview) {
+  if (preview?.kind === 'story' && preview.key === key) return withPhoto(db, { key, published_at: null, ...publicStoryFields(preview.fields) });
+  const row = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where({ 'c.kind': 'story', 'c.key': key }).select('c.key', 'r.fields', 'r.published_at').first();
+  return row ? withPhoto(db, { key: row.key, published_at: row.published_at, ...publicStoryFields(row.fields) }) : null;
+}
+
+// Loads a revision for a signed-in staff preview (?preview=<revision id>). Never used for signed-out visitors.
+async function previewRevision(db, user, id) {
+  if (!user || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
+  return db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where('r.id', id)
+    .select('r.id', 'r.number', 'r.fields', 'r.state', 'c.id as item_id', 'c.kind', 'c.key', 'c.label', 'c.initiative_id').first();
+}
+
+// Where a piece of content appears on the public site (for preview and "view on site" links).
+const publicPathFor = item => item.kind === 'page' ? PAGE_SECTIONS[item.key]?.path : item.kind === 'story' ? `/stories/${item.key}` : '/businesses';
+
+module.exports = {
+  PAGE_SECTIONS, KIND_LABELS, STATE_LABELS, readFields, saveDraft, changeState, unpublish, restore, listContent, getContent, defaultsFor,
+  pageCopy, businessProfiles, publishedStories, publishedStory, previewRevision, publicPathFor,
+};
