@@ -78,6 +78,7 @@ test('public page shells render, escape content, and stay under the first-load b
 test('story publication requires active consent and withdrawal removes the story from public display', async () => {
   const { agent, token, user } = await login('editor');
   const viewer = await login('viewer');
+  await viewer.agent.get('/admin/stories').expect(200);
   const fieldEntry = entry();
   await agent.post('/api/field/entries').set('X-CSRF-Token', token).send(fieldEntry).expect(201);
   await agent.post(`/admin/entries/${fieldEntry.id}/review`).type('form').send({ _csrf: token, version: 1, status: 'approved' }).expect(303);
@@ -96,6 +97,8 @@ test('story publication requires active consent and withdrawal removes the story
   await agent.post(`/admin/stories/${story.id}/approve`).type('form').send({ _csrf: token }).expect(303);
   let publicPage = await request(app).get('/stories').expect(200);
   assert.match(publicPage.text, /A synthetic story of shared work/);
+  assert.equal((publicPage.text.match(/A synthetic story of shared work/g) || []).length, 1, 'multiple active consent records do not duplicate the public story');
+  await viewer.agent.get(`/admin/stories/${story.id}`).expect(200);
   await agent.post(`/admin/story-consents/${consent.id}/withdraw`).type('form').send({ _csrf: token }).expect(303);
   publicPage = await request(app).get('/stories').expect(200);
   assert.doesNotMatch(publicPage.text, /A synthetic story of shared work/);

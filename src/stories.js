@@ -96,10 +96,9 @@ async function publicStories(db) {
   return db('stories as s')
     .join('field_entries as e', 'e.id', 's.entry_id')
     .join('initiatives as i', 'i.id', 'e.initiative_id')
-    .join('story_consents as c', 'c.story_id', 's.id')
     .where({ 's.status': 'approved', 'e.status': 'approved', 'i.active': true })
+    .whereExists(db('story_consents as active').whereRaw('active.story_id = s.id').whereNull('active.withdrawn_at'))
     .whereNotExists(db('story_consents as revoked').whereRaw('revoked.story_id = s.id').whereNotNull('revoked.withdrawn_at'))
-    .where(function () { this.where('c.subject_is_child', false).orWhere('c.guardian_consent', true); })
     .select('s.id', 's.title', 's.body', 's.created_at', 'i.name as initiative_name', 'i.slug')
     .orderBy('s.created_at', 'desc').limit(50);
 }
