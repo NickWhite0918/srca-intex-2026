@@ -12,8 +12,10 @@ const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
+const { createExternal } = require('./external');
+const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db }) {
+function createApp({ config, db, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -24,7 +26,7 @@ function createApp({ config, db }) {
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
   app.get('/readyz', async (req, res) => {
     try { await db.raw('SELECT 1'); res.json({ status: 'ready' }); }
@@ -34,6 +36,19 @@ function createApp({ config, db }) {
   app.use('/assets', express.static(path.join(__dirname, '../public'), { maxAge: config.production ? '1h' : 0, index: false }));
   // Browsers and bookmark tools also ask for /favicon.ico directly; answer with the current logo icon.
   app.get('/favicon.ico', (req, res) => res.type('png').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, '../public/favicon.png')));
+  // Stripe webhook: registered before the body parsers and session/CSRF checks, because Stripe signs the raw
+  // body and does not send a session. The signature (src/donations.js) is the authentication.
+  app.post('/stripe/webhook', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+    const event = stripe.verifyWebhook(req.body, req.get('stripe-signature'));
+    if (!event) return res.status(400).json({ error: 'Invalid signature.' });
+    try {
+      if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') await recordDonation(db, event.data?.object);
+      res.json({ received: true });
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'stripe.webhook_failed', code: error.code || error.name }));
+      res.status(500).json({ error: 'Could not record the event.' });
+    }
+  });
   const sessionPool = new Pool({ ...config.connection, max: 5 });
   const sessionStore = new PgStore({ pool: sessionPool, tableName: 'sessions', createTableIfMissing: false });
   sessionStore.on('error', () => console.error('Session store unavailable'));
@@ -61,8 +76,8 @@ function createApp({ config, db }) {
   const storage = createStorage(config);
   mountAuth(app, { db, config });
   mountStaff(app, { db, config });
-  mountPublic(app, { db, config, storage });
-  mountAdmin(app, { db, config });
+  mountPublic(app, { db, config, storage, external, stripe });
+  mountAdmin(app, { db, config, external });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   app.use((error, req, res, next) => {

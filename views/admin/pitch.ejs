@@ -8,7 +8,7 @@
       <dl class="details-list">
         <div><dt>How far along</dt><dd><%= stages[pitch.stage] %></dd></div>
         <div><dt>Focus area</dt><dd><%= pitch.pillar_id ? (content.pillars[pitch.pillar_id]?.name || pitch.pillar_id) : 'Not given' %></dd></div>
-        <div><dt>Start-up cost</dt><dd><%= pitch.startup_cost_sbd !== null ? `SBD ${Number(pitch.startup_cost_sbd).toLocaleString('en-US')}` : 'Not given' %></dd></div>
+        <div><dt>Start-up cost</dt><dd><%= pitch.startup_cost_sbd !== null ? `SBD ${Number(pitch.startup_cost_sbd).toLocaleString('en-US')}` : 'Not given' %><% if (costUsd) { %><small class="usd-estimate"><%= costUsd %> at today’s rate</small><% } %></dd></div>
         <div><dt>Jobs it could create</dt><dd><%= pitch.jobs_estimate !== null ? pitch.jobs_estimate : 'Not given' %></dd></div>
       </dl>
       <h3>What it would do</h3><p class="preserve-lines"><%= pitch.idea %></p>

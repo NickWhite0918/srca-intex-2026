@@ -712,3 +712,30 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 @media(max-width:700px){
   .content-group-head,.content-restore{flex-direction:column;align-items:flex-start}
 }
+
+/* External API results (src/external.js): USD estimates and the staff dashboard's live conditions. */
+.usd-estimate{display:block;font-size:12px;font-weight:500;color:#4e5a6e;margin-top:2px}
+.conditions{margin:10px 0 40px;padding:32px;border:1px solid #dde3ec;border-radius:14px;background:#fff}
+.conditions-head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:20px}
+.conditions-head h2{margin:0}
+.conditions-rate{display:flex;flex-direction:column;gap:2px;padding:14px 18px;border-radius:10px;background:#eef3fa;min-width:240px}
+.conditions-label{font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#4e5a6e}
+.conditions-rate strong{font-size:1.35rem}
+.conditions-rate .muted{font-size:12px}
+.conditions-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.conditions-place{border:1px solid #e1e7f0;border-radius:10px;padding:16px 18px}
+.conditions-place h3{font-size:1rem;margin-bottom:10px}
+.conditions-place ol{list-style:none;margin:0;padding:0}
+.conditions-place li{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid #eef1f6;font-size:13px}
+.conditions-place li span:nth-child(n+3){grid-column:2}
+.conditions-day{font-weight:700;grid-row:span 3}
+.conditions-place li.is-caution{background:#fff4d6;margin:0 -10px;padding:8px 10px;border-radius:6px}
+.conditions-flag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:20px;background:#f6bd16;color:#0b2a5b;font-size:11px}
+@media(max-width:700px){.conditions{padding:22px 18px}}
+
+/* Online gifts (Stripe Checkout). */
+.give-lock{font-size:12px}
+.give-test{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fff4d6;color:#5a4410;font-size:12px;line-height:1.45}
+.give-cancelled{color:#0b2a5b;font-weight:600}
+.donate-thanks strong{color:#1e7b34}
+.donation-amount{font-variant-numeric:tabular-nums;font-weight:650}

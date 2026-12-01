@@ -30,6 +30,8 @@ function loadConfig(env = process.env) {
     uploadDirectory: path.resolve(env.UPLOAD_DIRECTORY || '.local/uploads'),
     awsRegion: env.AWS_REGION || 'us-east-2', s3Bucket: env.S3_BUCKET,
     trustProxy: production ? Number(env.TRUST_PROXY_HOPS || 2) : false,
+    // Optional online donations (src/donations.js). Without a secret key, the Give box uses the donor inquiry form.
+    stripeSecretKey: env.STRIPE_SECRET_KEY || '', stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
   };
 }
 module.exports = { loadConfig };

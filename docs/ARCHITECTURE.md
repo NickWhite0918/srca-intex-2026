@@ -62,6 +62,8 @@ Use a new `10.20.0.0/16` VPC in Ohio. Existing school lab resources use differen
 
 ## Private business pitches
 
+Online gifts go through Stripe Checkout (`src/donations.js`): the server creates the session with a secret key from the environment, confirms payment with Stripe, and records each gift once (`donations`), from the thank-you page or the signed `/stripe/webhook`. The server also calls two keyless public APIs, for exchange rates and field weather (`src/external.js`). See [donations](DONATIONS.md) and [external APIs](EXTERNAL-APIS.md).
+
 Staff edit public page text, business profiles and stories at `/admin/content` through `src/publishing.js`. Every save is a numbered revision in `content_revisions`; a revision is published only after review by a different editor or an admin, and public pages read only published revisions (signed-in staff can preview a draft with `?preview=`). See [content publishing](CONTENT.md).
 
 Public `/businesses/pitch` submissions use `src/pitches.js` and a separate private `business_pitches` table. Staff review at `/admin/pitches` uses role guards, CSRF, optimistic versions and audit events. Pitches do not become public business listings or CRM contacts. See [workflow and data dictionary](BUSINESS-PITCHES.md); migration history and the generated SQL export include the additive table.
