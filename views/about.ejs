@@ -1,5 +1,5 @@
 <%- include('partials/header') %>
-<section class="page-intro compact about-intro"><img class="about-logo" src="/assets/images/logo-full.webp" width="760" height="219" alt="Solomon Rise &amp; Care Association (SRCA)"><p class="eyebrow">ABOUT SRCA</p><h1>Bridging the gap between<br>need and opportunity.</h1><p class="lead"><%= content.organization.mission %></p></section>
+<section class="page-intro compact about-intro"><img class="about-logo" src="/assets/images/logo-full.webp" width="760" height="219" alt="Solomon Rise &amp; Care Association (SRCA)"><p class="eyebrow">ABOUT SRCA</p><h1><%= copy['about-intro'].heading %></h1><p class="lead"><%= copy['about-intro'].lead %></p></section>
 <% if (aboutImages.founders) { %>
 <section class="about-founders" aria-labelledby="founders-heading">
   <img src="<%= aboutImages.founders %>" alt="<%= content.photos.founders.alt %>" width="1200" height="800" loading="lazy">

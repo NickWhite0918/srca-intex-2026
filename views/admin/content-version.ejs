@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<%
+  const item = record.item;
+  const names = { heading: 'Heading', lead: 'Introduction', summary: 'Summary', description: 'Description', title: 'Title', body: 'Story', pillar_id: 'Focus area', photo_id: 'Photo', consent_confirmed: 'Consent recorded', consent_note: 'Consent note (private)' };
+  const show = (name, value) => name === 'pillar_id' ? (pillars[value]?.name || 'None') : name === 'consent_confirmed' ? (value ? 'Yes' : 'No') : name === 'photo_id' ? (value ? 'A field photo is attached' : 'No photo') : (value || '—');
+  // Highlight what differs from the live version, so reviewers see exactly what would change.
+  const live = record.published && record.published.id !== revision.id ? record.published.fields : null;
+%>
+<p class="eyebrow"><a href="/admin/content/<%= item.id %>">← <%= item.label %></a></p>
+<div class="section-heading content-title"><div><p class="eyebrow">VERSION <%= revision.number %></p><h1><%= item.label %></h1>
+  <p class="muted"><%= revision.author %> · <%= formatDate(revision.created_at) %><%= revision.restored_from ? ` · restored from version ${revision.restored_from}` : '' %><%= revision.change_note && !revision.restored_from ? ` · ${revision.change_note}` : '' %></p></div>
+  <span class="tag <%= revision.id === item.published_revision_id ? 'approved' : '' %>"><%= revision.id === item.published_revision_id ? 'Published' : states[revision.state] %></span></div>
+<% if (live) { %><p class="muted">Fields marked <span class="content-changed-key">Changed</span> differ from the live version <%= record.published.number %>.</p><% } %>
+<article class="card">
+  <dl class="content-fields">
+    <% Object.entries(revision.fields).forEach(([name, value]) => { const changed = live && JSON.stringify(live[name] ?? '') !== JSON.stringify(value ?? ''); %>
+    <div class="<%= changed ? 'is-changed' : '' %>"><dt><%= names[name] || name %><% if (changed) { %> <span class="content-changed-key">Changed</span><% } %></dt><dd class="preserve-lines"><%= show(name, value) %></dd></div>
+    <% }) %>
+  </dl>
+</article>
+<% if (user.role !== 'viewer' && revision.id !== record.latest.id) { %>
+<form method="post" action="/admin/content/<%= item.id %>/restore" class="card content-restore">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= revision.number %>">
+  <div><h2>Restore this version</h2><p class="muted">Copies version <%= revision.number %> into a new draft. Nothing in the history is deleted, and the live page doesn’t change until the draft is reviewed and published.</p></div>
+  <button class="button small secondary">Restore as new draft</button>
+</form>
+<% } %>
+<%- include('../partials/footer') %>

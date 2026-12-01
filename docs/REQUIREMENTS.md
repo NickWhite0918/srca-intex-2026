@@ -28,7 +28,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 20 | Repeat submitter | Normalized primary email matches; active repeat preserves owner/status; archived repeat restores New and retains owner/history |
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
-| 23 | Site drafts / publishing / history | Pending content-management module |
+| 23 | Site drafts / publishing / history | `/admin/content`: page-section headings and introductions on seven public pages, business profiles and stories saved as numbered drafts; draft → in review → published, where an editor can't publish their own version (another editor or an admin must); signed-in staff preview; full version history with changed-field highlighting and restore-as-new-draft; take offline; viewers read-only; CSRF, optimistic versions and audit events. Stories need recorded consent, and their photos must pass the public photo consent checks. See docs/CONTENT.md. Not yet: rich text, scheduled publishing, editing program figures in src/content.js, live deployment |
 | 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
 | 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |
 | 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |

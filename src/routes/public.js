@@ -4,6 +4,7 @@ const { rateLimit } = require('../security');
 const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
+const publishing = require('../publishing');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -47,6 +48,16 @@ async function mapData(db) {
   return { mapHeadquarters, mapSites: sites.map((site, index) => ({ ...site, position: positions[index] })) };
 }
 function mountPublic(app, { db, config, storage }) {
+  // Public pages read published page text (src/publishing.js). Signed-in staff can add ?preview=<revision id>
+  // to see an unpublished version in place; signed-out visitors never see drafts.
+  app.use(async (req, res, next) => {
+    if (req.method !== 'GET' || /^\/(admin|api|field|media|login|logout|healthz|readyz)(\/|$)/.test(req.path)) return next();
+    try {
+      res.locals.preview = await publishing.previewRevision(db, req.user, typeof req.query.preview === 'string' ? req.query.preview : null);
+      res.locals.copy = await publishing.pageCopy(db, res.locals.preview);
+      next();
+    } catch (error) { next(error); }
+  });
   app.get('/', async (req, res) => {
     const { mapHeadquarters, mapSites } = await mapData(db);
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
@@ -65,8 +76,10 @@ function mountPublic(app, { db, config, storage }) {
   });
   app.get('/businesses', async (req, res) => {
     const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');
+    const profiles = await publishing.businessProfiles(db, res.locals.preview);
     // Each business shows its single latest approved report (a snapshot, never a sum of reports).
     for (const business of businesses) {
+      if (profiles[business.id]) business.summary = profiles[business.id].summary;
       business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', entry_type: 'business_metrics' }).orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     }
     res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp') });
@@ -92,7 +105,9 @@ function mountPublic(app, { db, config, storage }) {
     const initiative = await db('initiatives').where({ slug: req.params.slug, active: true }).first();
     if (!initiative) return res.status(404).render('message', { title: 'Project not found', message: 'Choose a project from Our work.' });
     const latest = await db('field_entries').where({ initiative_id: initiative.id, status: 'approved', entry_type: 'business_metrics' }).orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
-    res.render('initiative', { title: initiative.name, initiative, latest });
+    const profile = (await publishing.businessProfiles(db, res.locals.preview))[initiative.id];
+    if (profile) initiative.summary = profile.summary;
+    res.render('initiative', { title: initiative.name, initiative, latest, description: profile?.description || '' });
   });
   app.get('/impact-map', async (req, res) => {
     const { mapHeadquarters, mapSites } = await mapData(db);
@@ -102,7 +117,13 @@ function mountPublic(app, { db, config, storage }) {
     const sitePhotos = {};
     photos.forEach(photo => { sitePhotos[photo.slug] ||= photo; });
     const pillarResults = await Promise.all(Object.keys(content.pillars).map(async id => ({ id, metrics: await publicMetrics(db, id), sites: sites.filter(site => site.pillar_id === id).length })));
-    res.render('map', { title: 'Impact', content, banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
+    res.render('map', { title: 'Impact', content, stories: (await publishing.publishedStories(db)).slice(0, 3), banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
+  });
+  app.get('/stories', async (req, res) => res.render('stories', { title: 'Stories', content, stories: await publishing.publishedStories(db) }));
+  app.get('/stories/:key', async (req, res) => {
+    const story = /^[a-z0-9-]{1,80}$/.test(req.params.key) ? await publishing.publishedStory(db, req.params.key, res.locals.preview) : null;
+    if (!story) return res.status(404).render('message', { title: 'Story not found', message: 'Choose a story from the Stories page.' });
+    res.render('story', { title: story.title, content, story });
   });
   app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image('involved-banner.webp') }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));

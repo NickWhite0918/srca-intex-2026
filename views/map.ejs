@@ -18,8 +18,8 @@
 <div class="impact">
   <section class="page-intro compact impact-intro">
     <p class="eyebrow">OUR IMPACT</p>
-    <h1>Results you can see, island by island.</h1>
-    <p class="lead">Every number and point on this page comes from field work our staff have recorded and approved. Nothing is counted until it’s checked.</p>
+    <h1><%= copy['impact-intro'].heading %></h1>
+    <p class="lead"><%= copy['impact-intro'].lead %></p>
   </section>
 
   <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
@@ -91,6 +91,13 @@
     </div>
     <p class="source-note">Program figures come from <%= content.glance.source %>. Read more on our <a href="/accountability">Accountability</a> page.</p>
   </section>
+
+  <% if (stories.length) { %>
+  <section class="impact-section" aria-labelledby="impact-stories-heading">
+    <div class="section-heading"><div><p class="eyebrow">STORIES FROM THE FIELD</p><h2 id="impact-stories-heading">Behind the numbers.</h2></div><a class="quiet-link" href="/stories">All stories →</a></div>
+    <%- include('partials/story-cards', { stories }) %>
+  </section>
+  <% } %>
 
   <section class="ow-cta" data-appear aria-labelledby="impact-cta-heading">
     <p class="eyebrow">BE PART OF THE NEXT RESULT</p>
