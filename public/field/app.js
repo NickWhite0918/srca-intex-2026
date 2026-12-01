@@ -1,7 +1,7 @@
 (() => {
   const q = self.SrcaQueue;
   const $ = selector => document.querySelector(selector);
-  let bootstrap, location = null;
+  let bootstrap, location = null, personNumber = 0;
   const notice = message => { $('#notice').textContent = message; };
   function today() { const date = new Date(); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function connection() { $('#connection').textContent = navigator.onLine ? 'Connected · automatic sync enabled' : 'Offline · entries save on this device'; }
@@ -14,25 +14,121 @@
   function addPerson() {
     const row = document.createElement('div'); row.className = 'consent-person';
     row.innerHTML = '<label>Person shown<input class="person-name" maxlength="120"></label><label>Who gave consent (leave blank if the adult shown gave their own consent)<input class="consented-by" maxlength="120"></label><label class="check"><input type="checkbox" class="guardian">A parent or guardian gave consent for a child.</label><button class="text-button remove-person" type="button">Remove this person</button>';
+    for (const input of row.querySelectorAll('input')) input.id = `consent-${++personNumber}`;
     row.querySelector('.remove-person').addEventListener('click', () => row.remove());
     $('#consent-people').append(row);
   }
+  function clearErrors() {
+    $('#entry-errors').hidden = true; $('#entry-error-list').replaceChildren();
+    for (const element of document.querySelectorAll('[data-field-error]')) {
+      const control = document.getElementById(element.dataset.fieldError);
+      if (control) {
+        control.removeAttribute('aria-invalid');
+        const remaining = (control.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== element.id);
+        if (remaining.length) control.setAttribute('aria-describedby', remaining.join(' ')); else control.removeAttribute('aria-describedby');
+      }
+      element.remove();
+    }
+  }
+  function showErrors(errors) {
+    clearErrors();
+    for (const { control, message } of errors) {
+      const li = document.createElement('li');
+      if (control) {
+        control.setAttribute('aria-invalid', 'true');
+        const inline = document.createElement('span'); inline.className = 'field-error';
+        inline.id = `${control.id}-error`; inline.dataset.fieldError = control.id; inline.textContent = message;
+        control.insertAdjacentElement('afterend', inline);
+        control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), inline.id].filter(Boolean).join(' '));
+        const link = document.createElement('a'); link.href = `#${control.id}`; link.textContent = message;
+        link.addEventListener('click', event => { event.preventDefault(); control.focus(); }); li.append(link);
+      } else li.textContent = message;
+      $('#entry-error-list').append(li);
+    }
+    $('#entry-errors').hidden = false; $('#entry-errors').focus();
+  }
+  function entryErrors() {
+    const errors = [], add = (selector, message) => errors.push({ control: $(selector), message });
+    for (const control of $('#entry-form').querySelectorAll('input,select,textarea')) {
+      if (control.disabled || control.closest('[hidden]')) continue;
+      if (!control.validity.valid) errors.push({ control, message: `${control.closest('label')?.childNodes[0]?.textContent.trim() || 'Field'}: ${control.validationMessage}` });
+    }
+    const initiative = bootstrap?.initiatives.find(i => i.id === $('#initiative').value);
+    if (!initiative && !errors.some(e => e.control === $('#initiative'))) add('#initiative', 'Choose a project or business.');
+    if ($('#entry-type').value === 'business_metrics' && initiative && initiative.kind !== 'business') add('#initiative', 'Choose a business for a business metrics report.');
+    if (!location && !$('#location-reason').value.trim()) add('#location-reason', 'Capture GPS or explain where the work happened.');
+    const files = [...$('#photos').files];
+    if (files.length > 5) add('#photos', 'Choose no more than five photos.');
+    if (files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 20 * 1024 * 1024)) add('#photos', 'Choose JPEG, PNG or WebP photos under 20 MB. For an iPhone HEIC photo, use a JPEG version or PNG screenshot.');
+    if (files.length && !$('#photo-alt').value.trim()) add('#photo-alt', 'Add a description of the photos.');
+    if (files.length && $('#photos-have-people').checked) {
+      const people = [...document.querySelectorAll('.consent-person')];
+      if (!people.length) add('#add-person', 'Add a consent record for every person shown.');
+      if (people.length > 20) add('#add-person', 'Use no more than twenty consent records per entry.');
+      for (const person of people) {
+        const name = person.querySelector('.person-name'), guardian = person.querySelector('.guardian'), consent = person.querySelector('.consented-by');
+        if (!name.value.trim()) errors.push({ control: name, message: 'Enter the name of each person shown.' });
+        if (guardian.checked && !consent.value.trim()) errors.push({ control: consent, message: 'Enter the parent or guardian who gave consent.' });
+      }
+    }
+    return errors;
+  }
+  function savedDetails(row) {
+    const details = document.createElement('details'), summary = document.createElement('summary');
+    summary.textContent = 'View saved entry and photos'; details.append(summary);
+    const dl = document.createElement('dl'); dl.className = 'saved-entry-details';
+    const body = row.body;
+    const fields = [['Project / business', row.projectName], ['Entry type', body.type.replaceAll('_', ' ')], ['Date', body.date],
+      ['People served', body.peopleServed], ['Employees', body.employees], ['Hours worked', body.hours], ['Monthly revenue (SBD)', body.monthlyRevenue],
+      ['Latitude', body.latitude], ['Longitude', body.longitude], ['Location note', body.locationUnavailableReason], ['Staff note', body.note], ['Entry reference', row.id]];
+    for (const [label, value] of fields) {
+      if (value === null || value === undefined || value === '') continue;
+      if ((label === 'People served' && body.type !== 'people_served') || (['Employees', 'Hours worked', 'Monthly revenue (SBD)'].includes(label) && body.type !== 'business_metrics')) continue;
+      const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = label; dd.textContent = String(value); dl.append(dt, dd);
+    }
+    details.append(dl);
+    for (const consent of body.consents || []) {
+      const p = document.createElement('p'); p.textContent = `Consent: ${consent.personName}; given by ${consent.consentedBy}${consent.guardianConsent ? ' (parent / guardian)' : ''}; ${consent.consentedAt}`; details.append(p);
+    }
+    let imagesLoaded = false;
+    details.addEventListener('toggle', () => {
+      if (!details.open || imagesLoaded) return;
+      imagesLoaded = true;
+      for (const file of row.files) {
+        const photo = (body.photos || []).find(p => p.id === file.id);
+        const figure = document.createElement('figure'), img = document.createElement('img'), caption = document.createElement('figcaption');
+        img.alt = photo?.altText || 'Saved field photo';
+        const reader = new FileReader();
+        reader.onload = () => { if (img.isConnected) img.src = reader.result; };
+        reader.onerror = () => { caption.textContent = 'Photo preview unavailable. The saved photo remains queued for upload.'; };
+        caption.textContent = (photo?.altText || 'Saved field photo') + ((row.uploadedPhotos || []).includes(file.id) ? ' · Uploaded' : ' · Waiting to upload');
+        figure.append(img, caption); details.append(figure);
+        reader.readAsDataURL(file.blob);
+      }
+    });
+    return details;
+  }
   async function renderQueue() {
     const rows = (await q.all()).filter(row => row.userId === bootstrap?.user.id).sort((a, b) => a.savedAt - b.savedAt);
+    const expanded = new Set([...$('#queue-list').querySelectorAll('article')].filter(card => card.querySelector('details[open]')).map(card => card.dataset.entryId));
     $('#queue-count').textContent = String(rows.length); $('#queue-list').replaceChildren();
     if (!rows.length) { const p = document.createElement('p'); p.textContent = 'No entries waiting to sync for this account.'; $('#queue-list').append(p); }
     for (const row of rows) {
-      const card = document.createElement('article'); card.className = 'queue-item';
+      const card = document.createElement('article'); card.className = 'queue-item'; card.dataset.entryId = row.id;
       const heading = document.createElement('h3'); heading.textContent = row.projectName;
       const info = document.createElement('p'); info.textContent = `${row.body.date} · ${row.body.type.replaceAll('_', ' ')} · ${row.files.length} photo(s)`;
       const state = document.createElement('p'); state.textContent = row.status === 'conflict' ? 'Conflict: both versions are preserved. Ask staff to review Sync conflicts.' : row.lastError || 'Saved safely on this device. Waiting for sync.';
-      card.append(heading, info, state); $('#queue-list').append(card);
+      const details = savedDetails(row); card.append(heading, info, state, details); $('#queue-list').append(card); details.open = expanded.has(row.id);
     }
   }
   async function sync() {
     if (!navigator.onLine) return notice('You are offline. Saved entries will sync when a connection returns.');
     $('#sync').disabled = true;
-    try { const result = await q.sync(); notice(result.synced ? `${result.synced} entry or entries synced. Staff can review them now.` : result.failed ? 'Some entries need attention. They remain saved below.' : 'Everything is synced for the signed-in account.'); }
+    try {
+      const result = await q.sync();
+      const pending = (await q.all()).filter(row => row.userId === bootstrap?.user.id).length;
+      notice(result.failed || pending ? `${result.synced} synced; ${pending} still saved on this device. Open the saved entries below for details.` : result.synced ? `${result.synced} entry or entries synced, including all photos. Staff can review them now.` : 'Everything is synced for the signed-in account.');
+    }
     catch (error) { notice(error.message); }
     finally { $('#sync').disabled = false; await renderQueue(); }
   }
@@ -48,6 +144,9 @@
   }
   async function save(event) {
     event.preventDefault();
+    $('#save-feedback').textContent = ''; clearErrors();
+    const errors = entryErrors();
+    if (errors.length) { showErrors(errors); return; }
     const button = $('#save-entry'); button.disabled = true;
     try {
       if (!bootstrap?.user || bootstrap.user.role === 'viewer') throw new Error('An editor or admin account is needed to record entries.');
@@ -57,7 +156,7 @@
       const selected = [...$('#photos').files];
       if (selected.length > 5) throw new Error('Use up to five photos per entry.');
       if (selected.length && !$('#photo-alt').value.trim()) throw new Error('Describe the photos before saving.');
-      const hasPeople = $('#photos-have-people').checked;
+      const hasPeople = selected.length > 0 && $('#photos-have-people').checked;
       const consents = hasPeople ? [...document.querySelectorAll('.consent-person')].map(row => {
         const personName = row.querySelector('.person-name').value.trim(), guardianConsent = row.querySelector('.guardian').checked;
         const consentedBy = row.querySelector('.consented-by').value.trim();
@@ -75,17 +174,23 @@
       if (body.type === 'business_metrics' && initiative.kind !== 'business') throw new Error('Choose a business for a business metrics report.');
       await q.put({ id, userId: bootstrap.user.id, projectName: initiative.name, body, files, savedAt: Date.now(), uploadedPhotos: [] });
       event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; typeFields();
-      notice('Saved safely on this device.'); await renderQueue();
+      $('#save-feedback').textContent = 'Entry saved successfully on this device, including its photos. See Saved entries below. You can record another entry now.';
+      $('#save-feedback').focus(); notice('Saved safely on this device.'); await renderQueue();
       if ('serviceWorker' in navigator) {
         try { const registration = await navigator.serviceWorker.getRegistration('/field/'); if (registration && 'sync' in registration) await registration.sync.register('srca-field-outbox'); }
         catch { /* Foreground/manual sync remains available if background registration is unsupported. */ }
       }
       if (navigator.onLine) await sync();
-    } catch (error) { notice(error.name === 'QuotaExceededError' ? 'Device storage is full. Nothing was marked as saved. Free space or sync existing entries, then try again.' : error.message); }
+    } catch (error) {
+      const message = error.name === 'QuotaExceededError' ? 'Device storage is full. Nothing was marked as saved. Free space or sync existing entries, then try again.' : error.message;
+      showErrors([{ message }]); notice(message);
+    }
     finally { button.disabled = false; }
   }
   async function start() {
-    connection(); $('#entry-date').value = today(); typeFields();
+    connection(); $('#entry-date').value = today();
+    $('#entry-date').max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Guadalcanal', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    typeFields();
     try {
       bootstrap = await q.get('bootstrap');
       try { bootstrap = await q.bootstrap(); } catch (error) { notice(bootstrap ? error.message : 'Sign in online once to load your project list, then return here.'); }
@@ -93,6 +198,7 @@
         $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
         $('#entry-fields').disabled = bootstrap.user.role === 'viewer';
+        if (bootstrap.user.role === 'viewer') notice('Your account is read-only. Ask an administrator for editor access to record entries.');
       }
       await renderQueue();
       if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' }); navigator.serviceWorker.addEventListener('message', () => renderQueue()); }
