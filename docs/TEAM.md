@@ -31,3 +31,7 @@ Suggested starting areas (a proposal, not assignments): public content/brand; CR
 Local databases are separate; source code and migrations are shared in GitHub. A single AWS environment will be the integration/demo environment once provisioned. Store runtime credentials in AWS Secrets Manager. Do not place AWS access keys in GitHub or in teammates' source files. Configure AWS CLI through the school's supported sign-in method when needed.
 
 The official brief lists the final project deadline as Thursday December 3, 2026 at 11:59 p.m., with presentations Friday December 4. A previously imported Canvas snapshot listed a different Friday time; verify current Canvas submission instructions, and plan to the earlier written project deadline. Take required before-sprint screenshots at the actual time; never reconstruct them after the fact.
+
+## Shared AWS operator access
+
+Current scope: Tanner only, using his existing AWS account through a cross-account role. The mistakenly created direct IAM users are blocked; do not enable their console passwords. Jackson's and Tye's database logins are disabled. Tanner's personal database login, shared migration ownership and MFA-protected cross-account role are configured. His own source account must also permit the role switch; end-to-end teammate acceptance is pending. See [OPERATORS.md](OPERATORS.md). Never share Nick's login or the RDS administrator credential.

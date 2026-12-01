@@ -86,3 +86,27 @@ After each deployment check health, HTTPS, a real core flow and CPU-credit mode.
 ## Failed initial attempt
 
 `srca-intex-foundation` is the rolled-back first attempt, rejected for seven-day RDS retention. It did not create a live database. CloudFormation retained an **empty private bucket**, `srca-intex-foundation-photos-g5rtlmfhfwzu`, because the template intentionally retains S3 data. The failed stack and empty bucket are outside the live app and contain no client data; preserve this history until the owner approves exact cleanup. Existing `cougarcalc` lab resources were not changed.
+
+
+## Initial direct-user provisioning — November 30, 2026 (superseded)
+
+Nick approved scoped deployment and database structure access for Jackson, Tye and Tanner. IAM users srca-jackson, srca-tye and srca-tanner belong only to srca-team-operators with the approved SrcaDeploymentAndMigrations inline policy. MFA is required for project actions; no long-term AWS keys were created. Initial console password setup remains private administrator work.
+
+The 19 public tables and owned sequences were transferred transactionally to NOLOGIN role srca_migrators. Personal database logins srca_jackson, srca_tye and srca_tanner can explicitly SET ROLE to that group; they are not members of the RDS administrator role srca_owner. Use PGOPTIONS='-c role=srca_migrators' for all team migration connections. Default runtime grants are configured for future objects created by the migration group. Knex metadata remains inaccessible to the runtime role.
+
+Snapshot srca-pre-team-access-20261130 was available before grants. Existing application row counts and runtime read access were preserved. Each actual personal RDS login and migration-role selection was verified through TLS-validated SSM; the temporary tunnel was closed. The applied IAM policies passed principal simulations for project deployment, denied unrelated changes, own-secret scope and MFA enforcement. HTTPS homepage and /readyz remained 200 after the change. Actual teammate console/MFA and deployment acceptance are pending. See [operator instructions](OPERATORS.md) for the exact workflow and handoff/revocation process.
+
+## Access correction — Tanner only
+
+Nick clarified that Tanner alone should use his existing AWS account. The agent had incorrectly created direct users in this account. All three direct IAM users now have BlockUnusedDirectAccess deny-all policies and were removed from the project group; any active access keys or direct-user SSM sessions were disabled/ended. Password creation is cancelled. IAM users/secrets were retained, not permanently deleted.
+
+Database roles srca_jackson and srca_tye are NOLOGIN and no longer migration-role members. Tanner's srca_tanner login remains prepared for cross-account use; all 19 public tables stay owned by srca_migrators and runtime grants remain valid. The correction was verified from role metadata and runtime queries; live /readyz returned 200. The private operator tunnel was closed. At this correction stage, Tanner's external Account/Arn were still pending and no cross-account role existed. That state is superseded by the Tanner role grant below. See OPERATORS.md for current scope; the preceding initial-provisioning section is historical evidence.
+
+
+## Tanner cross-account role granted — November 30, 2026
+
+After Nick's action-time approval, role `srca-tanner-operator` was created in account `024505387065` with role ID `AROAQLNFCRA4W7RKQUJZW` and maximum session duration 3,600 seconds. Trust binds only Tanner's confirmed `arn:aws:iam::859142233241:user/student-admin`, the supplied immutable user ID and MFA. The `SrcaTannerOperator` inline policy grants the approved SRCA deployment, private database tunnel, own database-secret and backup scope. No managed policies are attached.
+
+The saved trust and permissions were read back and matched the approved files. AWS Access Analyzer validation returned no findings for all three prepared policy documents; eight allow/deny simulations passed before application. No application version, capacity, database rows, table definitions, user passwords or MFA devices were changed by this final role grant. Direct IAM users remain blocked.
+
+Tanner's successful source-account role switch, database connection and deployment remain pending his acceptance. His source user also needs AssumeRole permission, and must sign in with MFA. See [OPERATORS.md](OPERATORS.md) for the ready-to-send sign-in link, source-account permission template, private connection and deployment workflow.

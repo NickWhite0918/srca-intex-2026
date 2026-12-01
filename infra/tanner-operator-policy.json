@@ -1,0 +1,189 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProjectConsoleDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "elasticbeanstalk:DescribeApplications",
+        "elasticbeanstalk:DescribeApplicationVersions",
+        "elasticbeanstalk:DescribeEnvironments",
+        "elasticbeanstalk:DescribeEnvironmentResources",
+        "elasticbeanstalk:DescribeEnvironmentHealth",
+        "elasticbeanstalk:DescribeInstancesHealth",
+        "elasticbeanstalk:DescribeEvents",
+        "elasticbeanstalk:DescribeConfigurationSettings",
+        "elasticbeanstalk:ListAvailableSolutionStacks",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ssm:DescribeInstanceInformation",
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSnapshots"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "CreateSrcaRelease",
+      "Effect": "Allow",
+      "Action": [
+        "elasticbeanstalk:CreateApplicationVersion"
+      ],
+      "Resource": "arn:aws:elasticbeanstalk:us-east-2:024505387065:applicationversion/srca-intex/*",
+      "Condition": {
+        "StringEquals": {
+          "elasticbeanstalk:InApplication": "arn:aws:elasticbeanstalk:us-east-2:024505387065:application/srca-intex"
+        }
+      }
+    },
+    {
+      "Sid": "DeployOnlySrcaRelease",
+      "Effect": "Allow",
+      "Action": [
+        "elasticbeanstalk:UpdateEnvironment"
+      ],
+      "Resource": "arn:aws:elasticbeanstalk:us-east-2:024505387065:environment/srca-intex/srca-intex-web",
+      "Condition": {
+        "ArnLike": {
+          "elasticbeanstalk:FromApplicationVersion": "arn:aws:elasticbeanstalk:us-east-2:024505387065:applicationversion/srca-intex/*"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaDeploymentDiagnostics",
+      "Effect": "Allow",
+      "Action": [
+        "elasticbeanstalk:RequestEnvironmentInfo",
+        "elasticbeanstalk:RetrieveEnvironmentInfo"
+      ],
+      "Resource": [
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:application/srca-intex",
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:environment/srca-intex/srca-intex-web"
+      ]
+    },
+    {
+      "Sid": "SourceBucketLocation",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065"
+    },
+    {
+      "Sid": "ListProjectSourcePrefix",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "srca",
+            "srca/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "UploadProjectSource",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/srca/*"
+    },
+    {
+      "Sid": "ReadProjectInfrastructure",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackResources"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:us-east-2:024505387065:stack/srca-intex-core/*",
+        "arn:aws:cloudformation:us-east-2:024505387065:stack/awseb-e-wmut2e9bjw-stack/*"
+      ]
+    },
+    {
+      "Sid": "CloudShellInOhio",
+      "Effect": "Allow",
+      "Action": [
+        "cloudshell:CreateEnvironment",
+        "cloudshell:CreateSession",
+        "cloudshell:GetEnvironmentStatus",
+        "cloudshell:StartEnvironment",
+        "cloudshell:StopEnvironment",
+        "cloudshell:PutCredentials",
+        "cloudshell:GetFileDownloadUrls",
+        "cloudshell:GetFileUploadUrls",
+        "cloudshell:DescribeEnvironments"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "PrivateDatabaseTunnel",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:StartSession"
+      ],
+      "Resource": [
+        "arn:aws:ec2:us-east-2:024505387065:instance/i-021c819f8e6e51003",
+        "arn:aws:ssm:us-east-2::document/AWS-StartPortForwardingSessionToRemoteHost"
+      ]
+    },
+    {
+      "Sid": "OwnTunnelSessions",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:ResumeSession",
+        "ssm:TerminateSession",
+        "ssmmessages:OpenDataChannel"
+      ],
+      "Resource": "arn:aws:ssm:us-east-2:024505387065:session/*",
+      "Condition": {
+        "StringEquals": {
+          "ssm:resourceTag/aws:ssmmessages:session-id": "${aws:userid}"
+        }
+      }
+    },
+    {
+      "Sid": "OwnDatabaseCredential",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:DescribeSecret",
+        "secretsmanager:GetSecretValue"
+      ],
+      "Resource": "arn:aws:secretsmanager:us-east-2:024505387065:secret:srca-intex/operators/srca-tanner-RvV6nz"
+    },
+    {
+      "Sid": "BackupProjectDatabase",
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBSnapshot"
+      ],
+      "Resource": [
+        "arn:aws:rds:us-east-2:024505387065:db:srca-intex-core-database-pabofhkbdvvi",
+        "arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-*"
+      ]
+    },
+    {
+      "Sid": "TagProjectBackup",
+      "Effect": "Allow",
+      "Action": [
+        "rds:AddTagsToResource"
+      ],
+      "Resource": "arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-*"
+    }
+  ]
+}
