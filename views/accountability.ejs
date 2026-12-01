@@ -1,23 +1,162 @@
 <%- include('partials/header') %>
-<section class="page-intro compact"><p class="eyebrow">ACCOUNTABILITY</p><h1>Trust grows<br>through openness.</h1><p class="lead">Here’s how SRCA is funded, how we decide who to help, and how every result on this site is checked before it’s published.</p></section>
-<div class="card-grid">
-  <article class="card"><h2 class="card-title">How we’re funded</h2><p>SRCA is funded mainly by Orchard Charities to date. We plan to grow our donor base over time and generate our own revenue through SRCA-owned businesses.</p></article>
-  <article class="card"><h2 class="card-title">How we decide who to help</h2><p>Local Church leaders, Relief Society sisters and ministering visits identify the families most in need. A local team based in Honiara runs the work.</p></article>
-  <article class="card"><h2 class="card-title">How results are checked</h2><p>Field staff record visits, people served and business numbers in our field app. Staff review every entry, and only approved entries count toward the results on this site.</p></article>
+<%
+  const a = content.accountability;
+  // Odometer: each digit is a column of 0–9 that rolls to its value as the block plays.
+  // The real number sits in a visually hidden span, so screen readers hear it once.
+  const odometer = value => {
+    const text = Number(value || 0).toLocaleString('en-US');
+    const columns = [...text].map((ch, i) => /\d/.test(ch)
+      ? `<span class="ac-odo-col" style="--d:${ch};--i:${i}"><span><i>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i></span></span>`
+      : `<span class="ac-odo-sep">${ch}</span>`).join('');
+    return `<span class="visually-hidden">${text}</span><span class="ac-odo" aria-hidden="true">${columns}</span>`;
+  };
+  const icons = {
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  };
+%>
+<div class="ac">
+  <section class="ac-hero ac-bleed" data-pin aria-labelledby="ac-title">
+    <div class="ac-stage ac-hero-stage">
+      <div class="ac-hero-copy">
+        <p class="eyebrow">ACCOUNTABILITY</p>
+        <h1 id="ac-title">Trust grows <span class="ac-open-word">through openness.</span></h1>
+        <p class="lead">How SRCA is funded, how we decide who to help, and how every result on this site is checked before it’s published.</p>
+      </div>
+      <figure class="ac-blinds<%= banner ? '' : ' no-photo' %>">
+        <% if (banner) { %><img src="<%= banner %>" alt="<%= content.photos.accountabilityBanner.alt %>" width="1000" height="1250"><% } %>
+        <span class="ac-slats" aria-hidden="true"><% for (let i = 0; i < 8; i += 1) { %><i style="--i:<%= i %>"></i><% } %></span>
+      </figure>
+      <span class="ac-cue" aria-hidden="true">Scroll <i>↓</i></span>
+    </div>
+  </section>
+
+  <section class="ac-path ac-bleed" data-pin aria-labelledby="path-heading">
+    <div class="ac-stage ac-path-stage">
+      <div class="ac-path-head">
+        <p class="eyebrow">HOW A NUMBER REACHES THIS PAGE</p>
+        <h2 id="path-heading">Every result is checked first.</h2>
+      </div>
+      <div class="ac-track">
+        <span class="ac-rail" aria-hidden="true"><i></i></span>
+        <span class="ac-report" aria-hidden="true"><b>Field report</b><span></span><span></span><span></span><em>Approved</em></span>
+        <ol class="ac-stops">
+          <% a.path.forEach((step, i) => { %>
+          <li style="--i:<%= i %>"><span class="ac-stop-dot" aria-hidden="true"><%= i + 1 %></span><h3><%= step.title %></h3><p><%= step.text %></p></li>
+          <% }) %>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="ac-section ac-oversight" aria-labelledby="oversight-heading">
+    <div class="ac-seal-wrap" data-play data-duration="1100">
+      <div class="ac-seal">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs><path id="ac-seal-ring" d="M100 100m-74 0a74 74 0 1 1 148 0a74 74 0 1 1-148 0"/></defs>
+          <circle cx="100" cy="100" r="94" class="ac-seal-edge"/><circle cx="100" cy="100" r="58" class="ac-seal-inner"/>
+          <text class="ac-seal-text"><textPath href="#ac-seal-ring" startOffset="0">REGISTERED CHARITABLE TRUST · <%= a.registration.country.toUpperCase() %> ·</textPath></text>
+        </svg>
+        <p><small>Reg. no.</small><strong><%= a.registration.number %></strong><small><%= a.registration.act %></small></p>
+      </div>
+    </div>
+    <div class="ac-oversight-copy">
+      <p class="eyebrow">FUNDING AND OVERSIGHT</p>
+      <h2 id="oversight-heading">Where support comes from, and how it’s used.</h2>
+      <p class="ac-intro">SRCA is registered in the Solomon Islands as a charitable trust (<%= a.registration.number %>, <%= a.registration.act %>).</p>
+      <ul class="ac-ledger" data-play data-duration="1800">
+        <% a.oversight.forEach((row, i) => { %><li style="--i:<%= i %>"><%- icons.check %><div><h3><%= row.title %></h3><p><%= row.text %></p></div></li><% }) %>
+      </ul>
+      <p class="source-note">Source: <%= a.source %>.</p>
+    </div>
+  </section>
+
+  <section class="ac-section ac-who" aria-labelledby="who-heading">
+    <div class="ac-who-copy">
+      <p class="eyebrow">HOW WE DECIDE WHO TO HELP</p>
+      <h2 id="who-heading">Needs are found close to home.</h2>
+      <p>Families are identified by the people who know them best: local Church leaders, Relief Society sisters and ministering visits. A committee then decides, and a local team based in Honiara does the work.</p>
+      <p>We serve members of The Church of Jesus Christ of Latter-day Saints first, and help others in the wider community when Church leaders ask us to. We give priority to:</p>
+      <ul class="ac-tags"><% a.priorities.forEach(p => { %><li><%= p %></li><% }) %></ul>
+    </div>
+    <%
+      // Village map. Footstep dots are placed along quadratic curves here, and each dot appears at its own
+      // point in the block's progress (--a), so paths seem to be walked. Coordinates use the SVG's 440×400 box.
+      const steps = (from, via, to, count, start, finish) => Array.from({ length: count }, (_, k) => {
+        const t = (k + 1) / (count + 1), u = 1 - t;
+        return { x: (u * u * from[0] + 2 * u * t * via[0] + t * t * to[0]).toFixed(1), y: (u * u * from[1] + 2 * u * t * via[1] + t * t * to[1]).toFixed(1), a: (start + (finish - start) * t).toFixed(3) };
+      });
+      const church = [150, 196], office = [362, 92], family = [312, 292];
+      const homes = [[86, 112], [232, 84], [96, 290], [196, 318], family];
+      const visits = [steps(church, [100, 160], homes[0], 6, .02, .16), steps(church, [190, 120], homes[1], 6, .08, .22), steps(church, [100, 250], homes[2], 6, .14, .28), steps(church, [170, 270], homes[3], 5, .2, .32), steps(church, [250, 220], family, 8, .24, .4)];
+      const toLeaders = steps(church, [250, 110], office, 9, .52, .7);
+      const toFamily = steps(office, [390, 200], family, 8, .74, .92);
+      const house = ([x, y], cls) => `<g class="ac-house ${cls || ''}" transform="translate(${x - 16} ${y - 18})"><path d="M2 15 16 3l14 12v17H2Z"/><rect x="12" y="21" width="8" height="11" rx="1"/></g>`;
+    %>
+    <figure class="ac-village" data-play data-duration="4200">
+      <svg viewBox="0 0 440 400" role="img" aria-labelledby="village-title">
+        <title id="village-title">Map of a village: neighbours from the church visit nearby homes, notice a family in need, tell SRCA’s committee, and SRCA’s team walks to that family’s home.</title>
+        <rect class="ac-sea" width="440" height="400" rx="22"/>
+        <path class="ac-island" d="M58 70C110 26 214 34 268 48c58 14 120 6 148 52 26 44 4 102 10 150 6 52-20 104-82 122-66 18-140 2-200 4-58 2-108-12-118-64-10-50 18-92 8-138-6-30 4-48-16-84Z"/>
+        <g class="ac-palms" aria-hidden="true"><circle cx="40" cy="214" r="9"/><circle cx="404" cy="300" r="8"/><circle cx="262" cy="372" r="7"/><circle cx="410" cy="150" r="6"/></g>
+        <g aria-hidden="true">
+          <% visits.forEach(path => path.forEach(d => { %><circle class="ac-step" cx="<%= d.x %>" cy="<%= d.y %>" r="2.6" style="--a:<%= d.a %>"/><% })) %>
+          <% toLeaders.forEach(d => { %><circle class="ac-step lead" cx="<%= d.x %>" cy="<%= d.y %>" r="3" style="--a:<%= d.a %>"/><% }) %>
+          <% toFamily.forEach(d => { %><circle class="ac-step team" cx="<%= d.x %>" cy="<%= d.y %>" r="3.6" style="--a:<%= d.a %>"/><% }) %>
+          <circle class="ac-need-glow" cx="<%= family[0] %>" cy="<%= family[1] - 4 %>" r="30"/>
+          <% homes.slice(0, 4).forEach(h => { %><%- house(h) %><% }) %>
+          <%- house(family, 'is-family') %>
+          <g class="ac-church" transform="translate(<%= church[0] - 20 %> <%= church[1] - 40 %>)"><path d="M4 22 20 10l16 12v24H4Z"/><path d="M20 10V-2M15 2h10" class="ac-cross"/><rect x="16" y="34" width="8" height="12" rx="1"/></g>
+          <g class="ac-office" transform="translate(<%= office[0] - 22 %> <%= office[1] - 22 %>)"><rect x="0" y="4" width="44" height="30" rx="3"/><path d="M8 14h8M8 22h8M28 14h8M28 22h8"/></g>
+          <text class="ac-map-label" x="<%= church[0] %>" y="<%= church[1] + 24 %>">Church</text>
+          <text class="ac-map-label" x="<%= office[0] %>" y="<%= office[1] + 30 %>">SRCA</text>
+          <g class="ac-map-flag" transform="translate(<%= family[0] %> <%= family[1] + 30 %>)"><rect x="-50" y="-11" width="100" height="22" rx="11"/><text class="need" y="4">Need noticed</text><text class="helped" y="4">Family helped</text></g>
+        </g>
+      </svg>
+      <figcaption>
+        <ol class="ac-village-steps">
+          <% a.village.forEach((step, i) => { %><li style="--at:<%= [0, .36, .5, .72][i] %>"><span aria-hidden="true"><%= i + 1 %></span><%= step %></li><% }) %>
+        </ol>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="ac-results" data-play data-duration="1700" aria-labelledby="results-heading">
+    <div class="ac-results-head">
+      <p class="eyebrow">LIVE, APPROVED RESULTS</p>
+      <h2 id="results-heading">Counted only after staff approval.</h2>
+    </div>
+    <dl class="ac-counters">
+      <div><dt>People-served reports</dt><dd><%- odometer(metrics.people) %></dd></div>
+      <div><dt>Project visits</dt><dd><%- odometer(metrics.visits) %></dd></div>
+      <div><dt>Approved field entries</dt><dd><%- odometer(metrics.entries) %></dd></div>
+    </dl>
+    <p class="ac-results-note">As of <%= formatDate(metrics.as_of) %>. People-served totals count reported service visits, not unique individuals. <a href="/impact-map">See approved project locations →</a></p>
+  </section>
+
+  <%- include('partials/glance', { content }) %>
+
+  <section class="ac-section" aria-labelledby="figures-heading">
+    <div class="section-heading"><div><p class="eyebrow">WHERE OUR NUMBERS COME FROM</p><h2 id="figures-heading">Two kinds of figures.</h2></div></div>
+    <div class="ac-labels">
+      <article class="ac-label" data-appear style="--k:0"><span class="ac-label-tag">Program figure</span><h3>From SRCA’s records</h3><p>Totals such as children in school and W.A.S.H. stations built come from SRCA’s own program records (<%= content.glance.source %>). Each one is labeled with its source and date.</p></article>
+      <article class="ac-label" data-appear style="--k:1"><span class="ac-label-tag live">Approved field result</span><h3>From the field, after review</h3><p>Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.</p></article>
+    </div>
+  </section>
+
+  <section class="ac-section" aria-labelledby="docs-heading">
+    <div class="section-heading"><div><p class="eyebrow">REPORTS AND GOVERNANCE</p><h2 id="docs-heading">Documents.</h2></div><p>Documents will be published here once SRCA provides and approves them.</p></div>
+    <ul class="ac-docs">
+      <li data-appear style="--k:0"><span>Legal registration and nonprofit status</span><span class="tag done">Registered, <%= a.registration.number %></span></li>
+      <li data-appear style="--k:1"><span>Annual report and where the money goes</span><span class="tag">Coming soon</span></li>
+      <li data-appear style="--k:2"><span>Financial statements</span><span class="tag">Coming soon</span></li>
+      <li data-appear style="--k:3"><span>Board and leadership</span><span class="tag">Coming soon</span></li>
+    </ul>
+  </section>
+
+  <section class="ac-cta" aria-labelledby="cta-heading">
+    <div><p class="eyebrow">ASK US ANYTHING</p><h2 id="cta-heading">Questions about how we work or how funds are used?</h2></div>
+    <a class="button" href="/contact">Talk with our team →</a>
+  </section>
 </div>
-<section class="results-panel"><p class="eyebrow">LIVE, APPROVED RESULTS</p><h2>Counted only after<br>staff approval.</h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/impact-map">See approved project locations →</a></section>
-<%- include('partials/glance', { content }) %>
-<section class="section"><div class="section-heading"><div><p class="eyebrow">WHERE OUR NUMBERS COME FROM</p><h2>Two kinds of figures.</h2></div></div>
-<div class="item-grid two">
-  <article><h3>Program figures</h3><p>Totals such as children in school and W.A.S.H. stations built come from SRCA’s own program records (<%= content.glance.source %>). Each one is labeled with its source and date.</p></article>
-  <article><h3>Approved field results</h3><p>Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.</p></article>
-</div></section>
-<section class="section"><div class="section-heading"><div><p class="eyebrow">REPORTS AND GOVERNANCE</p><h2>Documents.</h2></div><p>These will be published here once SRCA provides and approves them.</p></div>
-<ul class="doc-list">
-  <li><span>Annual report and where the money goes</span><span class="tag">Coming soon</span></li>
-  <li><span>Financial statements</span><span class="tag">Coming soon</span></li>
-  <li><span>Legal registration and nonprofit status</span><span class="tag">Coming soon</span></li>
-  <li><span>Board and leadership</span><span class="tag">Coming soon</span></li>
-</ul></section>
-<section class="section"><p>Questions about how we work or how funds are used?</p><a class="button" href="/contact">Talk with our team →</a></section>
+<script src="/assets/motion.js"></script>
 <%- include('partials/footer') %>

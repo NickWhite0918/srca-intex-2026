@@ -67,6 +67,9 @@ test('public page shells render, escape content, and stay under the first-load b
   assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
   assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the impact map');
+  const accountability = await request(app).get('/accountability').expect(200);
+  assert.match(accountability.text, /CT 134 of 2026/);
+  assert.equal((accountability.text.match(/<dd><span class="visually-hidden">0<\/span>/g) || []).length, 3, 'live counters show only approved entries');
   const field = await request(app).get('/field/offline.html').expect(200);
   let bytes = Buffer.byteLength(field.text);
   for (const asset of ['/assets/site.css','/assets/icon.svg','/assets/field/queue.js','/assets/field/app.js']) { const result = await request(app).get(asset).expect(200); bytes += Buffer.byteLength(result.text || result.body); }
