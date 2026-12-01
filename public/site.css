@@ -414,6 +414,55 @@ fieldset:has(.field-error){border-color:#b33a24}
 .ow-school-door{position:absolute;left:50%;bottom:0;width:46px;height:54px;translate:-50% 0;background:#c98a00;border-radius:24px 24px 0 0;border:3px solid #0b2a5b;border-bottom:0}
 .ow-school-ground{display:block;height:8px;margin:0 -24px;border-radius:8px;background:#1e7b34}
 .ow-school-flag{position:absolute;left:50%;top:0;width:3px;height:60px;background:#0b2a5b;translate:-50% 0}
-.ow-school-flag i{position:absolute;left:3px;width:30px;height:18px;background:#1e7b34;border-radius:0 3px 3px 0;top:calc(42px - clamp(0,calc((var(--p) - .9) * 10),1) * 42px);box-shadow:inset 0 -6px 0 #1650b0}
+.ow-school-flag i{position:absolute;left:3px;width:36px;height:18px;overflow:hidden;border-radius:0 2px 2px 0;box-shadow:0 1px 3px rgba(11,42,91,.3);top:calc(42px - clamp(0,calc((var(--p) - .9) * 10),1) * 42px)}.ow-school-flag svg{display:block}
 .ow-school-key{font-size:12px;color:#4e5a6e;text-align:center;margin:10px 0 0}
 @media(max-width:800px){.ow-school-feature{grid-template-columns:1fr;gap:24px}.ow-school-row{gap:5px}.ow-school-body{padding:12px 10px 60px}}
+/* ===== Businesses page, pitch form and staff pitch review ===== */
+.metrics:has(>article:nth-child(4)){grid-template-columns:repeat(4,1fr)}.metrics:has(>article:nth-child(4)) article:nth-child(3){border-right:1px solid #c8d2e0}
+.biz-section{padding:40px 0}
+.biz-steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;counter-reset:none}
+.biz-steps li{background:#fff;border:1px solid #dde3ec;border-top:6px solid #1e7b34;border-radius:18px;padding:26px}
+.biz-steps h3{font-size:1.3rem;margin:14px 0 6px}.biz-steps p{margin:0;font-size:15px}
+.biz-step-num{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#1e6b30;color:#fff;font-weight:700}
+.biz-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:20px}
+.biz-card{flex:1 1 270px;max-width:380px;display:flex;flex-direction:column;background:#fff;border:1px solid #dde3ec;border-radius:18px;padding:24px;border-top:6px solid #cfe8d3}
+.biz-card.is-live{border-top-color:#1e7b34}
+.biz-card h3{font-size:1.3rem;margin:6px 0 4px}.biz-card h3 a{text-decoration:none}
+.biz-tags{display:flex;gap:6px;margin:0}.biz-tags .tag{margin:0}
+.biz-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:auto 0 8px;padding-top:12px}
+.biz-stats div{background:#eaf4ec;border-radius:10px;padding:10px;display:flex;flex-direction:column}.biz-stats dt{font-size:12px;color:#3d4b63}.biz-stats dd{margin-top:auto;padding-top:4px;font-size:1.1rem}
+.biz-asof{margin:auto 0 0;font-size:13px;padding-top:10px}
+.biz-pitch{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:44px;align-items:center;background:#1e6b30;color:#f3f8f1;border-radius:24px;padding:52px;margin:30px 0}
+.biz-pitch .eyebrow{color:#f6bd16}.biz-pitch h2{font-size:clamp(2rem,4vw,3.2rem);margin-bottom:12px}.biz-pitch .lead{color:#e3f0e5}
+.biz-ideas{list-style:none;padding:0;margin:18px 0 26px;display:flex;flex-wrap:wrap;gap:8px}
+.biz-ideas li{border:1.5px solid rgba(255,255,255,.55);border-radius:30px;padding:5px 13px;font-size:14px;font-weight:600}
+.biz-pitch-button{background:#f6bd16;border-color:#f6bd16;color:#0b2a5b}.biz-pitch-button:hover{background:#ffd34d;color:#0b2a5b}
+.biz-pitch-steps{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:step}
+.biz-pitch-steps li{counter-increment:step;background:rgba(255,255,255,.1);border-radius:16px;padding:18px 20px 18px 62px;position:relative;display:grid;gap:4px}
+.biz-pitch-steps li:before{content:counter(step);position:absolute;left:18px;top:18px;width:30px;height:30px;border-radius:50%;background:#f6bd16;color:#0b2a5b;font-weight:700;display:grid;place-items:center}
+.biz-pitch-steps span{color:#d7e8da;font-size:15px}
+.biz-partner{display:flex;justify-content:space-between;align-items:center;gap:30px;border-top:1px solid #dde3ec}
+.motion .biz [data-appear]{opacity:0;translate:0 28px;transition:opacity .6s calc(var(--k,0) * .1s),translate .7s cubic-bezier(.2,.7,.2,1) calc(var(--k,0) * .1s)}.motion .biz [data-appear].is-in{opacity:1;translate:0 0}
+.pitch-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+.pitch-step{border:0;border-top:1px solid #dde3ec;border-radius:0;padding:22px 0 4px;margin:0 0 8px}
+.pitch-step>legend{display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:700;padding:0 10px 0 0}
+.pitch-step>legend span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1e6b30;color:#fff;font-size:14px}
+.pitch-choice{border:1px solid #cfd8e5}
+.pitch-hint{font-size:13px;margin:-10px 0 16px}
+.pitch-form select{-webkit-appearance:none;appearance:none;font-size:16px;line-height:1.6;padding:11px 40px 11px 12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230b2a5b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+.pitch-form .check span{display:inline}
+.pitch-aside{background:#eaf4ec;border-radius:18px;padding:24px}.pitch-aside h2{font-size:1.2rem}.pitch-aside ul{padding-left:18px;margin:0 0 14px}.pitch-aside li{margin:8px 0;font-size:15px}
+.pitch-ref{display:inline-flex;flex-direction:column;gap:4px;background:#fff;border:2px dashed #1e7b34;border-radius:14px;padding:18px 24px;margin:20px 0}
+.pitch-ref span{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#1e7b34}.pitch-ref strong{font-size:2rem;letter-spacing:.08em;font-family:ui-monospace,Menlo,monospace}
+.pitch-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.pitch-filters a{border:1px solid #c8d6ee;border-radius:30px;padding:7px 14px;font-size:13px;font-weight:600;text-decoration:none;background:#fff}
+.pitch-filters a[aria-current]{background:#0b2a5b;color:#fff;border-color:#0b2a5b}.pitch-filters span{opacity:.7;margin-left:4px}
+.tag.pitch-shortlisted{background:#d7ead9;color:#1a4d27}.tag.pitch-not-now{background:#eceff3;color:#3d4b63}.tag.pitch-reviewing{background:#f4e8c8;color:#624b18}
+@media(max-width:900px){.biz-steps,.biz-pitch,.pitch-layout{grid-template-columns:1fr}.biz-pitch{padding:32px 22px}.biz-partner{flex-direction:column;align-items:flex-start}.metrics:has(>article:nth-child(4)){grid-template-columns:repeat(2,1fr)}}
+/* Pitch form: normal-sized radio buttons for "How far along is it?" */
+.pitch-choice .check-row label{display:flex;align-items:center;gap:10px;font-weight:400;font-size:15px;margin-bottom:6px}
+.pitch-choice input[type=radio]{display:inline-block;width:18px;height:18px;min-height:18px;margin:0;flex:none;accent-color:#1e6b30}
+/* At a glance: one unbroken horizon line under the heading instead of a separate line per figure,
+   so the sunrise's gold horizon continues a single line rather than sitting over gaps */
+.glance .stat{border-top:0;padding-top:0}
+.glance .stat-band{border-top:1px solid #3a5a8f;padding-top:16px}

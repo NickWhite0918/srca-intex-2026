@@ -20,7 +20,7 @@ const glance = {
   source: programSource,
   stats: [
     { value: '977', label: 'children kept in school through school fees' },
-    { value: '105', label: 'WASH stations built, serving 450+ people' },
+    { value: '105', label: 'W.A.S.H. stations built, serving 450+ people' },
     { value: '110', label: 'local employees' },
     { value: '65', label: 'widows and single mothers receiving food support' },
     { value: '600+', label: 'microloans provided to start small businesses' },
@@ -48,10 +48,10 @@ const pillars = {
     name: 'Clean water & shelter',
     heading: 'A stronger foundation.',
     summary: 'Clean water, safe homes and food for the families who need them most.',
-    stat: { value: '105', label: 'WASH stations built, serving 450+ people' },
-    intro: 'Each WASH station built at a member’s home includes a water tank, toilet, shower and sink, giving families safe water and sanitation.',
+    stat: { value: '105', label: 'W.A.S.H. stations built, serving 450+ people' },
+    intro: 'Each W.A.S.H. station built at a member’s home includes a water tank, toilet, shower and sink, giving families safe water and sanitation.',
     items: [
-      { title: 'Clean water', text: '105 WASH stations built at members’ homes, serving 450+ people with safe water and sanitation.' },
+      { title: 'Clean water', text: '105 W.A.S.H. stations built at members’ homes, serving 450+ people with safe water and sanitation.' },
       { title: 'Home repairs', text: 'Fixing and rebuilding homes for widows, the elderly and single parents.' },
       { title: 'Disaster-ready homes', text: 'Reinforcing homes against cyclones and other disasters.' },
       { title: 'Food support', text: '65 widows and single mothers receive food: those with no way to earn a living and no family to help.' },
@@ -120,6 +120,7 @@ const photos = {
   repairBefore: { alt: 'Before: a small, damaged home made of rusted metal sheets' },
   repairAfter: { alt: 'After: the rebuilt home, raised off the ground with a blue wall and a new porch' },
   impactBanner: { alt: 'Families from a village gathered on a path in front of a leaf-roofed house' },
+  businessBanner: { alt: 'SRCA’s local crew mixing concrete and laying blocks together on a building site' },
   involvedBanner: { alt: 'Local crew members and a volunteer standing in front of a water tank they installed' },
   founders: { alt: 'Founders Corey and Janis Lindley with a village community on a beach' },
   team: { alt: 'The SRCA team together in the Honiara office' },
@@ -141,7 +142,7 @@ const involvement = [
     id: 'donors', type: 'donor', contact: 'donor', label: 'Donors & funders', heading: 'Help good work grow.',
     intro: 'Give once or every month, or fund a focus area. Foundations and institutions can send a funding proposal.',
     ways: [
-      { title: 'Give once or monthly', text: 'Gifts pay school fees, build WASH stations and keep local crews working.' },
+      { title: 'Give once or monthly', text: 'Gifts pay school fees, build W.A.S.H. stations and keep local crews working.' },
       { title: 'Fund a focus area', text: 'Choose education, clean water and shelter, or job creation.' },
       { title: 'Institutional funding', text: 'Send a proposal and we’ll share program details, governance and reporting.' },
     ],
@@ -182,6 +183,16 @@ const founders = {
   detail: 'They have spent decades helping families around the world build lives of dignity and self-reliance. They love the people of the Solomon Islands and feel a deep stewardship to use what they have been given to help communities rise.',
 };
 
+// Businesses page: SRCA's "a job first, then a business" model (from the briefing deck and trip report).
+const businessModel = [
+  { title: 'Start with a job', text: 'SRCA employs 110 local people, many building W.A.S.H. stations and repairing homes. A steady job teaches skills and habits a business needs.' },
+  { title: 'Build business skills', text: 'Classes such as Starting and Growing a Business, plus mentoring from people who have run businesses.' },
+  { title: 'Grow a business', text: 'SRCA is starting businesses it owns, and good ideas from the community can grow into businesses of their own.' },
+];
+
+// Kinds of ideas the pitch page suggests. Examples only; any idea is welcome.
+const pitchIdeas = ['Food and market stalls', 'Farming, chickens and pigs', 'Fishing', 'Solar charging and power', 'Sewing and crafts', 'Building and repairs', 'Transport', 'Cleaning and services'];
+
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
 
-module.exports = { organization, glance, pillars, pilots, country, photos, founders, quote, contacts, involvement, inquiryTypeLabels };
+module.exports = { organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };

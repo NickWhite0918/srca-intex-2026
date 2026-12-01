@@ -57,7 +57,7 @@ beforeEach(async () => {
 after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.rm(directory, { recursive: true, force: true }); });
 
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
-  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
+  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
@@ -116,6 +116,40 @@ test('get involved paths prefill the inquiry type, invalid forms keep their valu
   assert.deepEqual((await db('inquiry_support_types').where({ inquiry_id: inquiry.id })).map(row => row.support_type), ['student-projects']);
   const receipt = await agent.get(accepted.headers.location).expect(200);
   assert.match(receipt.text, /Our university partnerships team/);
+});
+
+test('business pitches validate, save privately with a reference, and only editors can review them', async () => {
+  const page = await request(app).get('/businesses').expect(200);
+  assert.match(page.text, /href="\/businesses\/pitch"/);
+  const agent = request.agent(app);
+  const form = await agent.get('/businesses/pitch').expect(200);
+  const body = { _csrf: csrf(form.text), submitter_name: '<b>Island Founder</b>', phone: '', email: '', province: 'Malaita', title: 'Village solar charging', idea: 'Charge phones and lights from a solar kiosk.', customers: 'Families without power.', stage: 'idea', startup_cost_sbd: 'lots', jobs_estimate: '3' };
+  const rejected = await agent.post('/businesses/pitch').type('form').send(body).expect(400);
+  assert.match(rejected.text, /Give us a phone number or an email/);
+  assert.match(rejected.text, /Enter the start-up cost as a number/);
+  assert.match(rejected.text, /Please agree so we can store your idea/);
+  assert.match(rejected.text, /value="&lt;b&gt;Island Founder&lt;\/b&gt;"/, 'typed values come back escaped');
+  assert.equal((await db('business_pitches').count('* as count').first()).count, '0');
+  const accepted = await agent.post('/businesses/pitch').type('form').send({ ...body, submitter_name: 'Island Founder', phone: '+677 555 0101', startup_cost_sbd: '4500', consent: 'yes' }).expect(303);
+  const reference = accepted.headers.location.match(/ref=(BP-[A-Z2-9]{6})$/)?.[1];
+  assert.ok(reference, 'the receipt carries a reference');
+  assert.match((await agent.get(accepted.headers.location).expect(200)).text, new RegExp(reference));
+  const pitch = await db('business_pitches').first();
+  assert.equal(pitch.reference, reference);
+  assert.equal(pitch.status, 'New');
+  assert.equal(Number(pitch.startup_cost_sbd), 4500);
+  assert.doesNotMatch((await request(app).get('/businesses').expect(200)).text, /Village solar charging/, 'pitches are never public');
+  await request(app).get('/admin/pitches').expect(302);
+  const viewer = await login('viewer');
+  assert.match((await viewer.agent.get('/admin/pitches').expect(200)).text, /Village solar charging/);
+  await viewer.agent.post(`/admin/pitches/${pitch.id}/review`).type('form').send({ _csrf: viewer.token, status: 'Shortlisted', version: 1 }).expect(403);
+  const editor = await login('editor');
+  await editor.agent.post(`/admin/pitches/${pitch.id}/review`).type('form').send({ _csrf: editor.token, status: 'Shortlisted', staff_note: 'Call to discuss.', version: 1 }).expect(303);
+  await editor.agent.post(`/admin/pitches/${pitch.id}/review`).type('form').send({ _csrf: editor.token, status: 'Not now', version: 1 }).expect(409);
+  const reviewed = await db('business_pitches').where({ id: pitch.id }).first();
+  assert.equal(reviewed.status, 'Shortlisted');
+  assert.equal(reviewed.version, 2);
+  assert.ok(await db('audit_events').where({ action: 'pitch.reviewed', entity_id: pitch.id }).first());
 });
 
 test('field app canonical URL redirects once and serves the signed-in field workspace', async () => {

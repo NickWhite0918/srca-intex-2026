@@ -1,0 +1,45 @@
+<%- include('../partials/header') %>
+<p class="eyebrow"><a href="/admin/pitches">← Pitches</a></p>
+<div class="section-heading"><div><h1><%= pitch.title %></h1><p><code><%= pitch.reference %></code> · received <%= formatDate(pitch.created_at) %> · version <%= pitch.version %></p></div><span class="tag"><%= pitch.status %></span></div>
+<div class="two-column">
+  <section>
+    <article class="card">
+      <h2>The idea</h2>
+      <dl class="details-list">
+        <div><dt>How far along</dt><dd><%= stages[pitch.stage] %></dd></div>
+        <div><dt>Focus area</dt><dd><%= pitch.pillar_id ? (content.pillars[pitch.pillar_id]?.name || pitch.pillar_id) : 'Not given' %></dd></div>
+        <div><dt>Start-up cost</dt><dd><%= pitch.startup_cost_sbd !== null ? `SBD ${Number(pitch.startup_cost_sbd).toLocaleString('en-US')}` : 'Not given' %></dd></div>
+        <div><dt>Jobs it could create</dt><dd><%= pitch.jobs_estimate !== null ? pitch.jobs_estimate : 'Not given' %></dd></div>
+      </dl>
+      <h3>What it would do</h3><p class="preserve-lines"><%= pitch.idea %></p>
+      <h3>Who would buy</h3><p class="preserve-lines"><%= pitch.customers %></p>
+      <h3>What they need</h3><p class="preserve-lines"><%= pitch.needs || 'Not given.' %></p>
+      <h3>Experience</h3><p class="preserve-lines"><%= pitch.experience || 'Not given.' %></p>
+    </article>
+  </section>
+  <section>
+    <article class="card">
+      <h2>Contact</h2>
+      <dl class="details-list">
+        <div><dt>Name</dt><dd><%= pitch.submitter_name %></dd></div>
+        <div><dt>Phone</dt><dd><%= pitch.phone || 'Not given' %></dd></div>
+        <div><dt>Email</dt><dd><%= pitch.email || 'Not given' %></dd></div>
+        <div><dt>Province</dt><dd><%= pitch.province %></dd></div>
+        <div><dt>Village or community</dt><dd><%= pitch.community || 'Not given' %></dd></div>
+      </dl>
+    </article>
+    <% if (user.role !== 'viewer') { %>
+    <form method="post" class="card" action="/admin/pitches/<%= pitch.id %>/review">
+      <h2>Review</h2>
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= pitch.version %>">
+      <label>Status<select name="status"><% statuses.forEach(s => { %><option <%= pitch.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></label>
+      <label>Staff note (private)<textarea name="staff_note" rows="4" maxlength="2000"><%= pitch.staff_note %></textarea></label>
+      <button class="button small">Save review</button>
+      <% if (pitch.reviewed_at) { %><p class="muted">Last reviewed <%= formatDate(pitch.reviewed_at) %><%= reviewer ? ` by ${reviewer}` : '' %>.</p><% } %>
+    </form>
+    <% } else { %>
+    <article class="card"><h2>Review</h2><p class="preserve-lines"><%= pitch.staff_note || 'No staff note yet.' %></p><p class="muted">Viewers can read pitches but not change them.</p></article>
+    <% } %>
+  </section>
+</div>
+<%- include('../partials/footer') %>

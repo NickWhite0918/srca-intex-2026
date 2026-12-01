@@ -1,0 +1,9 @@
+<%- include('partials/header') %>
+<section class="page-intro thank-you">
+  <p class="eyebrow">IDEA RECEIVED</p>
+  <h1>Thank you for your idea.</h1>
+  <p class="lead" role="status">Our team in Honiara will read your pitch. If it fits our work, we’ll contact you using the phone number or email you gave us.</p>
+  <% if (reference) { %><div class="pitch-ref"><span>Your reference</span><strong><%= reference %></strong><small>Write this down. Quote it if you call or message SRCA about your idea.</small></div><% } %>
+  <div class="actions"><a class="button" href="/businesses">Back to businesses →</a><a class="quiet-link" href="/">Return home</a></div>
+</section>
+<%- include('partials/footer') %>
