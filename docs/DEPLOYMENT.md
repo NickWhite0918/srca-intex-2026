@@ -10,7 +10,7 @@ Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 fir
 | Application / environment | `srca-intex` / `srca-intex-web` |
 | Environment ID | `e-wmut2e9bjw` |
 | EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
-| Deployed application version / source commit | `field-route-b4024f4` / `b4024f4c87853b2cec5c6cb6137045f5a5ef4c4e` |
+| Deployed application version / source commit | `crm-e89dd7f-20261130` / `e89dd7fd84353ea4c8ef5a32a5b7580b613dcebe` |
 | Platform | Node 24 on AL2023, 6.12.4 |
 | Infrastructure stack | `srca-intex-core` |
 | VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |
@@ -48,6 +48,22 @@ Nick's initial staff email is `nickwhite0918@gmail.com`. Retrieve the generated 
 - Synthetic verification contact is labeled and Closed. Its field record is Rejected, the synthetic staff account is inactive, and public counters returned to zero. These retained private fixtures/audit events are not client impact or real inquiries.
 - The deployment-only SSM database tunnel was closed after verification; no permanent public database or SSH access was opened.
 - Physical Android offline test, slow-3G timing, full accessibility, backup restore and final client content: pending course/team work.
+
+## CRM deployment — November 30, 2026
+
+Owner explicitly authorized merging and deploying [CRM PR #4](https://github.com/NickWhite0918/srca-intex-2026/pull/4). The merged application source is `e89dd7fd84353ea4c8ef5a32a5b7580b613dcebe`, deployed as `crm-e89dd7f-20261130`. The uploaded bundle SHA-256 is `023ad9ef71c04909f7cb4cd51408fddb17567940c4869ab5bf5affca6e607b43`. It was downloaded again from the EB application-version source and matched before migration/deployment. AWS console upload used source key `1796084794538-srca-crm-e89dd7f.zip` in the existing EB source bucket.
+
+Before migrating, RDS snapshot `srca-pre-crm-e89dd7f-20261130` reached **available**. This is a pre-change backup, not evidence of a tested restore. Apply only incremental migration `202611300002_crm.js` to an existing environment; never run the generated create-schema SQL over shared data.
+
+The migration ran once as `srca_owner` through an SSM port-forward with verified RDS TLS. Knex applied exactly that one new migration. All existing table row counts were preserved. Runtime SELECT/INSERT/UPDATE/DELETE privileges on `contact_people` were verified; the runtime role still cannot read migration metadata. The deployment-only tunnel was terminated afterward.
+
+After deployment, EB reported **Ready / Green / Ok** with the new version. HTTPS homepage, `/readyz`, `/login` and `/assets/crm.js` returned 200. Signed-out `/admin/contacts` and `/field/` redirected to sign-in. EC2 CPU credits remain **standard**. The existing capacity, private database and lab resources were preserved.
+
+Scope of evidence: the 15 integration groups, desktop Chromium and iPhone WebKit emulation, conflict/failure paths and CRM Lighthouse accessibility score of 100 passed before merge in the dedicated test database/CI. This deployment check confirms the shared migration, runtime grants, readiness, static asset and authentication boundary. A fresh signed-in live CRM walkthrough and physical-phone acceptance still need the team's sign-in; the agent did not retrieve the owner's login credential or bypass MFA. Do not describe those remaining checks as completed.
+
+Demo: sign in with MFA, open [CRM](https://srca.3-06.is404.net/admin/contacts), create a clearly labeled test contact, move it using drag or “Move to…”, add a supporting person/note, refresh, compare Board/Table filters, then archive/restore. Only admins can export CSV or reach permanent deletion. Keep CRM Trello cards in Review / QA until acceptance evidence is attached. Email automation, AI drafts and overdue flags remain separate work.
+
+Keep the additive migration when rolling an application version back; do not run its destructive down migration on shared data. Use the backup/forward-fix runbook if recovery is required.
 
 ## Updating the shared environment
 
