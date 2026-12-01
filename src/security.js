@@ -36,7 +36,7 @@ async function audit(db, actorId, action, entityType, entityId, detail = {}) {
 }
 function requireRole(...roles) {
   return (req, res, next) => {
-    if (!req.user) return req.path.startsWith('/api/') ? res.status(401).json({ error: 'Sign in again before syncing. Your local entries are still saved.' }) : res.redirect('/login');
+    if (!req.user) return req.path.startsWith('/api/') ? res.status(401).json({ error: req.path.startsWith('/api/crm/') ? 'Sign in again, then refresh the CRM board before making changes.' : 'Sign in again before syncing. Your local entries are still saved.' }) : res.redirect('/login');
     if (!roles.includes(req.user.role)) return req.path.startsWith('/api/') ? res.status(403).json({ error: 'Your account does not have access to this action.' }) : res.status(403).render('message', { title: 'Access restricted', message: 'Your account does not have access to this action.' });
     next();
   };

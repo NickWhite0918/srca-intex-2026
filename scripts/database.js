@@ -8,10 +8,11 @@ async function main() {
   const action = process.argv[2];
   if (action === 'sql') {
     let sql = '';
-    await require('../db/migrations/202611300001_foundation').up({ raw: async text => { sql += text; } });
+    const migrationFiles = (await fs.readdir(path.join(__dirname, '../db/migrations'))).filter(name => name.endsWith('.js')).sort();
+    for (const name of migrationFiles) await require(path.join(__dirname, '../db/migrations', name)).up({ raw: async text => { sql += text; } });
     const escape = value => value === null ? 'NULL' : `'${String(value).replaceAll("'", "''")}'`;
     const seedSql = examples.map(row => `INSERT INTO initiatives (${Object.keys(row).join(',')}) VALUES (${Object.values(row).map(escape).join(',')}) ON CONFLICT(id) DO NOTHING;`).join('\n');
-    await fs.writeFile(path.join(__dirname, '../db/schema.sql'), `-- Generated from the foundation migration. For a NEW, EMPTY database only.\nBEGIN;\n${sql}\n${seedSql}\nCOMMIT;\n`);
+    await fs.writeFile(path.join(__dirname, '../db/schema.sql'), `-- Generated from the ordered migration history. For a NEW, EMPTY database only.\nBEGIN;\n${sql.replace(/^[ \t]+$/gm, '')}\n${seedSql}\nCOMMIT;\n`);
     console.log('Wrote db/schema.sql (schema and clearly labeled sample initiatives).');
     return;
   }

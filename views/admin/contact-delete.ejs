@@ -1,0 +1,5 @@
+<%- include('../partials/header') %><p class="eyebrow"><a href="/admin/contacts/<%= contact.id %>">← Back to contact</a></p><h1>Confirm permanent deletion</h1>
+<section class="form-panel crm-danger"><h2><%= contact.display_name %></h2><p><%= contact.organization || 'Individual' %> · <%= contact.email %></p>
+<p>This deletes the archived contact and its <strong><%= inquiries.length %> inquiries</strong>, <strong><%= notes.length %> notes</strong> and <strong><%= people.length %> related people</strong>. This action cannot be undone. A minimal audit event remains.</p>
+<form method="post" action="/admin/contacts/<%= contact.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= contact.version %>">
+<label>Type <strong><%= contact.email %></strong> to confirm<input name="confirm_email" type="email" autocomplete="off" required></label><div class="crm-toolbar"><button class="button">Permanently delete contact and history</button><a href="/admin/contacts/<%= contact.id %>">Keep record</a></div></form></section><%- include('../partials/footer') %>

@@ -1,4 +1,4 @@
--- Generated from the foundation migration. For a NEW, EMPTY database only.
+-- Generated from the ordered migration history. For a NEW, EMPTY database only.
 BEGIN;
 
     CREATE TABLE staff_users (
@@ -75,7 +75,29 @@ BEGIN;
     );
     CREATE TABLE sync_conflicts (id uuid PRIMARY KEY, entry_id uuid NOT NULL REFERENCES field_entries(id), submitted_by uuid NOT NULL REFERENCES staff_users(id), candidate jsonb NOT NULL, received_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz);
     CREATE TABLE request_limits (key text PRIMARY KEY, hits integer NOT NULL, reset_at timestamptz NOT NULL);
-  
+
+    ALTER TABLE contacts
+      ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+      ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN archived_at timestamptz,
+      ADD COLUMN archived_by uuid REFERENCES staff_users(id);
+    CREATE INDEX contacts_pipeline_idx ON contacts (archived_at, status, updated_at DESC, id);
+    CREATE TABLE contact_people (
+      id uuid PRIMARY KEY, contact_id uuid NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      display_name text NOT NULL, organization_role text NOT NULL DEFAULT '', email text, phone text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK (length(trim(display_name)) > 0), CHECK (email IS NULL OR email = lower(email)),
+      CHECK (email IS NOT NULL OR length(trim(phone)) > 0), UNIQUE (contact_id, email)
+    );
+    CREATE INDEX contact_people_parent_idx ON contact_people(contact_id);
+    ALTER TABLE inquiries ADD COLUMN sender_name text, ADD COLUMN sender_email text,
+      ADD COLUMN sender_snapshot_source text NOT NULL DEFAULT 'legacy_contact'
+        CHECK (sender_snapshot_source IN ('submitted', 'legacy_contact'));
+    UPDATE inquiries i SET sender_name = c.display_name, sender_email = c.email,
+      sender_snapshot_source = 'legacy_contact' FROM contacts c WHERE c.id = i.contact_id;
+    ALTER TABLE inquiries ADD CONSTRAINT inquiries_submitted_sender_check CHECK
+      (sender_snapshot_source <> 'submitted' OR (sender_name IS NOT NULL AND sender_email IS NOT NULL));
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

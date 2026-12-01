@@ -54,3 +54,7 @@ An entry leaves the device queue only after metadata and every photo have a succ
 Internet → DNS CNAME → public Application Load Balancer in two public subnets → Beanstalk nginx/Node instance(s) → private RDS PostgreSQL. Private S3 stores photos. ACM terminates HTTPS. Secrets Manager supplies runtime secrets through Beanstalk environment properties. CloudWatch collects bounded-retention logs. One app instance and a Single-AZ database reduce demo cost; the app configuration can scale into both availability zones. This is not database failover redundancy.
 
 Use a new `10.20.0.0/16` VPC in Ohio. Existing school lab resources use different CIDRs and are not part of this application. Details, deployment prerequisites, and cost assumptions are in AWS.md.
+
+## CRM pipeline extension
+
+[CRM workflow, interfaces and data dictionary](CRM.md) describes the additive CRM migration, related people, sender snapshots, version-checked stage changes and archive/delete behavior. HTML routes and board JSON share src/crm.js; src/routes/crm.js mounts within the existing staff application. The public inquiry transaction reopens archived primary-email matches and advances contact versions.

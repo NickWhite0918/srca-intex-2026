@@ -1,0 +1,198 @@
+const { randomUUID } = require('node:crypto');
+const v = require('./validation');
+const { audit } = require('./security');
+const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
+const PAGE_SIZE = 50;
+const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+function email(value, required = true) {
+  const result = v.text(value || '', 'email', 254, required).toLowerCase();
+  if (result && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) throw fail('Enter a valid email address.');
+  return result || null;
+}
+function version(value) {
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw fail('Refresh the record before saving.');
+  return Number(value);
+}
+function filtersFrom(query) {
+  const filters = { q: v.text(query.q || '', 'search', 200, false), type: query.type || '', status: query.status || '',
+    pillar: query.pillar || '', owner: query.owner || '', archive: query.archive === 'archived' ? 'archived' : 'active' };
+  if (filters.type) v.choice(filters.type, v.types, 'contact type');
+  if (filters.status) v.choice(filters.status, STAGES, 'status');
+  if (filters.pillar) v.choice(filters.pillar, v.pillars, 'pillar');
+  if (filters.owner && filters.owner !== 'unassigned') v.uuid(filters.owner);
+  return filters;
+}
+function pageFrom(value) {
+  if (!value) return 1;
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 1000000) throw fail('Choose a valid page.');
+  return Number(value);
+}
+function filtered(db, filters) {
+  let query = db('contacts as c');
+  query = filters.archive === 'archived' ? query.whereNotNull('c.archived_at') : query.whereNull('c.archived_at');
+  if (filters.type) query.where('c.type', filters.type);
+  if (filters.status) query.where('c.status', filters.status);
+  if (filters.owner === 'unassigned') query.whereNull('c.owner_id');
+  else if (filters.owner) query.where('c.owner_id', filters.owner);
+  if (filters.pillar) query.whereExists(db('inquiries as iq').join('inquiry_pillars as ip', 'ip.inquiry_id', 'iq.id')
+    .whereRaw('iq.contact_id = c.id').where('ip.pillar_id', filters.pillar));
+  if (filters.q) {
+    const term = `%${filters.q.replace(/[\\%_]/g, '\\$&')}%`;
+    query.where(function search() { this.whereILike('c.display_name', term).orWhereILike('c.email', term).orWhereILike('c.organization', term); });
+  }
+  return query;
+}
+function contactRows(db, query) {
+  return query.leftJoin('staff_users as u', 'u.id', 'c.owner_id').select('c.*', 'u.display_name as owner_name')
+    .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').count('*').as('inquiry_count'))
+    .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').max('iq.created_at').as('last_inquiry_at'))
+    .orderBy('c.updated_at', 'desc').orderBy('c.id');
+}
+async function contactPage(db, filters, page = 1) {
+  const [count, contacts] = await Promise.all([
+    filtered(db, filters).count('* as total').first(),
+    contactRows(db, filtered(db, filters)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
+  ]);
+  const total = Number(count.total);
+  return { contacts, page, total, hasMore: page * PAGE_SIZE < total };
+}
+async function boardData(db, filters) {
+  const counts = await filtered(db, filters).select('c.status').count('* as total').groupBy('c.status');
+  const stages = await Promise.all(STAGES.map(async status => {
+    const total = Number(counts.find(row => row.status === status)?.total || 0);
+    const contacts = total ? await contactRows(db, filtered(db, filters).where('c.status', status)).limit(PAGE_SIZE) : [];
+    return { status, total, contacts, hasMore: total > PAGE_SIZE };
+  }));
+  return { columns: stages, total: stages.reduce((sum, stage) => sum + stage.total, 0) };
+}
+async function contactDetail(db, id) {
+  const contact = await db('contacts').where({ id: v.uuid(id) }).first();
+  if (!contact) throw fail('Contact not found.', 404);
+  const [inquiries, notes, people] = await Promise.all([
+    db('inquiries').where({ contact_id: id }).orderBy('created_at', 'desc'),
+    db('contact_notes as n').leftJoin('staff_users as u', 'u.id', 'n.author_id').where('n.contact_id', id).select('n.*', 'u.display_name as author').orderBy('n.created_at', 'desc'),
+    db('contact_people').where({ contact_id: id }).orderBy('display_name').orderBy('id'),
+  ]);
+  return { contact, inquiries, notes, people };
+}
+async function lockedContact(tx, id, expected, allowArchived = false) {
+  const contact = await tx('contacts').where({ id: v.uuid(id) }).forUpdate().first();
+  if (!contact) throw fail('Contact not found.', 404);
+  if (contact.version !== version(expected)) throw fail('This record changed in another session or received a new inquiry. Refresh it and review the latest version.', 409);
+  if (contact.archived_at && !allowArchived) throw fail('Restore this archived record before making changes.', 409);
+  return contact;
+}
+async function touch(tx, id, updates = {}) {
+  const [row] = await tx('contacts').where({ id }).update({ ...updates, version: tx.raw('version + 1'), updated_at: tx.fn.now() }).returning('*');
+  return row;
+}
+async function owner(tx, value, existingOwnerId = null) {
+  if (!value) return null;
+  const id = v.uuid(value);
+  if (id !== existingOwnerId && !await tx('staff_users').where({ id, active: true }).first()) throw fail('Choose an active owner.');
+  return id;
+}
+function contactFields(body) {
+  return { display_name: v.text(body.display_name, 'name', 120), email: email(body.email),
+    country: v.text(body.country, 'country', 100), type: v.choice(body.type, v.types, 'contact type'),
+    phone: v.text(body.phone || '', 'phone', 60, false), organization: v.text(body.organization || '', 'organization', 150, false),
+    organization_role: v.text(body.organization_role || '', 'role', 150, false) };
+}
+async function duplicateMessage(operation) {
+  try { return await operation(); }
+  catch (error) { if (error.code === '23505') throw fail('A CRM record already uses that email address. Open the existing record or use a different email.', 409); throw error; }
+}
+async function saveContact(db, actor, id, body) {
+  const fields = contactFields(body), status = v.choice(body.status || 'New', STAGES, 'status');
+  return duplicateMessage(() => db.transaction(async tx => {
+    const existing = id ? await lockedContact(tx, id, body.version) : null;
+    const ownerId = await owner(tx, body.owner_id, existing?.owner_id);
+    if (!id) {
+      const [contact] = await tx('contacts').insert({ id: randomUUID(), ...fields, status, owner_id: ownerId }).returning('*');
+      await audit(tx, actor.id, 'crm.created', 'contact', contact.id);
+      return contact;
+    }
+    const result = await touch(tx, id, { ...fields, status, owner_id: ownerId });
+    await audit(tx, actor.id, 'crm.updated', 'contact', id, { fields: Object.keys(fields).concat(['status', 'owner_id']) });
+    return result;
+  }));
+}
+async function moveContact(db, actor, id, status, expected) {
+  v.choice(status, STAGES, 'status');
+  return db.transaction(async tx => {
+    const contact = await lockedContact(tx, id, expected);
+    const result = await touch(tx, id, { status });
+    await audit(tx, actor.id, 'crm.stage-changed', 'contact', id, { from: contact.status, to: status });
+    return result;
+  });
+}
+async function setArchived(db, actor, id, expected, archived) {
+  return db.transaction(async tx => {
+    const contact = await lockedContact(tx, id, expected, true);
+    if (Boolean(contact.archived_at) === archived) throw fail('The archive state changed. Refresh this record.', 409);
+    const result = await touch(tx, id, { archived_at: archived ? tx.fn.now() : null, archived_by: archived ? actor.id : null });
+    await audit(tx, actor.id, archived ? 'crm.archived' : 'crm.restored', 'contact', id);
+    return result;
+  });
+}
+async function savePerson(db, actor, contactId, personId, body) {
+  const fields = { display_name: v.text(body.display_name, 'name', 120), email: email(body.email, false),
+    phone: v.text(body.phone || '', 'phone', 60, false), organization_role: v.text(body.organization_role || '', 'role', 150, false) };
+  if (!fields.email && !fields.phone) throw fail('Provide an email address or phone number for this person.');
+  return duplicateMessage(() => db.transaction(async tx => {
+    await lockedContact(tx, contactId, body.version);
+    const id = personId ? v.uuid(personId) : randomUUID();
+    if (personId) {
+      if (!await tx('contact_people').where({ id, contact_id: contactId }).update({ ...fields, updated_at: tx.fn.now() })) throw fail('Related person not found.', 404);
+    } else await tx('contact_people').insert({ id, contact_id: contactId, ...fields });
+    await touch(tx, contactId);
+    await audit(tx, actor.id, personId ? 'crm.person-updated' : 'crm.person-created', 'contact', contactId, { personId: id });
+    return id;
+  }));
+}
+async function removePerson(db, actor, contactId, personId, body) {
+  if (actor.role !== 'admin') throw fail('Only admins can permanently remove records.', 403);
+  return db.transaction(async tx => {
+    await lockedContact(tx, contactId, body.version);
+    if (body.confirm !== 'remove') throw fail('Confirm removal of this related person.');
+    if (!await tx('contact_people').where({ id: v.uuid(personId), contact_id: contactId }).delete()) throw fail('Related person not found.', 404);
+    await touch(tx, contactId);
+    await audit(tx, actor.id, 'crm.person-deleted', 'contact', contactId, { personId });
+  });
+}
+async function addNote(db, actor, id, body) {
+  const text = v.text(body.body, 'note', 2000);
+  return db.transaction(async tx => {
+    await lockedContact(tx, id, body.version);
+    await tx('contact_notes').insert({ id: randomUUID(), contact_id: id, author_id: actor.id, body: text });
+    await touch(tx, id);
+    await audit(tx, actor.id, 'crm.note-added', 'contact', id);
+  });
+}
+async function recordResponse(db, actor, inquiryId, expected) {
+  return db.transaction(async tx => {
+    const inquiry = await tx('inquiries').where({ id: v.uuid(inquiryId) }).first();
+    if (!inquiry) throw fail('Inquiry not found.', 404);
+    await lockedContact(tx, inquiry.contact_id, expected);
+    await tx('inquiries').where({ id: inquiryId }).update({ staff_responded_at: tx.fn.now() });
+    await touch(tx, inquiry.contact_id);
+    await audit(tx, actor.id, 'inquiry.response-recorded', 'inquiry', inquiryId);
+    return inquiry.contact_id;
+  });
+}
+async function deleteContact(db, actor, id, body) {
+  if (actor.role !== 'admin') throw fail('Only admins can permanently delete records.', 403);
+  return db.transaction(async tx => {
+    const contact = await lockedContact(tx, id, body.version, true);
+    if (!contact.archived_at) throw fail('Archive this record before permanently deleting it.', 409);
+    if (body.confirm_email !== contact.email) throw fail('Type the exact primary email address to confirm deletion.');
+    const counts = {};
+    counts.notes = await tx('contact_notes').where({ contact_id: id }).delete();
+    counts.people = await tx('contact_people').where({ contact_id: id }).delete();
+    counts.inquiries = await tx('inquiries').where({ contact_id: id }).delete();
+    await tx('contacts').where({ id }).delete();
+    await audit(tx, actor.id, 'crm.deleted', 'contact', id, counts);
+  });
+}
+module.exports = { STAGES, PAGE_SIZE, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
+  saveContact, moveContact, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };
