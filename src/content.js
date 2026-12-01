@@ -12,7 +12,7 @@ const organization = {
   facts: [
     { title: 'Who we serve', text: 'Members of The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, and others in the community when Church leaders direct.' },
     { title: 'How needs are found', text: 'Local Church leaders, Relief Society sisters and ministering visits identify the families most in need.' },
-    { title: "How it's run", text: 'A local team based in Honiara. Funded mainly by Orchard Charities to date, with plans to grow our donor base over time and generate revenue.' },
+    { title: "How it's run", text: 'A local team based in Honiara. Funded mainly by the Lindley family, with plans to grow our donor base over time and generate revenue.' },
   ],
 };
 
@@ -122,6 +122,7 @@ const photos = {
   impactBanner: { alt: 'Families from a village gathered on a path in front of a leaf-roofed house' },
   businessBanner: { alt: 'SRCA’s local crew mixing concrete and laying blocks together on a building site' },
   involvedBanner: { alt: 'Local crew members and a volunteer standing in front of a water tank they installed' },
+  accountabilityBanner: { alt: 'A smiling woman holding an SRCA tote bag beside a hedge of red flowers' },
   founders: { alt: 'Founders Corey and Janis Lindley with a village community on a beach' },
   team: { alt: 'The SRCA team together in the Honiara office' },
   fieldOfficers: { alt: 'Two SRCA field officers in uniform' },
@@ -193,6 +194,37 @@ const businessModel = [
 // Kinds of ideas the pitch page suggests. Examples only; any idea is welcome.
 const pitchIdeas = ['Food and market stalls', 'Farming, chickens and pigs', 'Fishing', 'Solar charging and power', 'Sewing and crafts', 'Building and repairs', 'Transport', 'Cleaning and services'];
 
+// Accountability page. Facts come from SRCA's Company Profile (registered as CT 134 of 2026 under
+// the Charitable Trust Act).
+const accountability = {
+  registration: { number: 'CT 134 of 2026', act: 'Charitable Trust Act', country: 'Solomon Islands' },
+  // How a field result reaches the public site (the approval workflow in the field app and staff review).
+  path: [
+    { title: 'Recorded in the field', text: 'Field officers log visits, people served and business numbers in our field app, even without signal.' },
+    { title: 'Reviewed by staff', text: 'Staff check each entry and its photos. A photo of a person can’t be approved without that person’s consent.' },
+    { title: 'Approved or rejected', text: 'Only approved entries go any further. Private notes and exact GPS points never leave staff tools.' },
+    { title: 'Published here', text: 'Approved entries add to the counters and the Impact map, with an “as of” date.' },
+  ],
+  oversight: [
+    { title: 'Where the money comes from', text: 'Mainly the charitable giving of the Lindley family in the United States, plus other donors and possible Church grants.' },
+    { title: 'How it’s accounted for', text: 'Cash-based accounting, with monthly reports sent to donors and to the authorities.' },
+    { title: 'How spending is approved', text: 'Every expenditure is reviewed and approved before money is spent.' },
+    { title: 'Who decides', text: 'A committee guides decisions, in consultation with donors and partners.' },
+    { title: 'School fees', text: 'SRCA is an authorized provider of the Church’s P-13 education funds, so tuition support is channelled fairly and responsibly.' },
+    { title: 'Where it goes', text: 'SRCA is a non-profit. All resources go to humanitarian and educational support.' },
+  ],
+  // The village map's four steps, from noticing a need to the team arriving (company profile, "Organizational Structure").
+  village: [
+    'Ministering visits and Relief Society sisters get to know each home.',
+    'They notice a family in need and tell local Church leaders.',
+    'Leaders bring the need to SRCA’s committee, which decides how to help.',
+    'Our local team from Honiara comes to help the family.',
+  ],
+  priorities: ['Widows', 'Elderly people', 'Single parents', 'Families living with disability', 'Families with no income'],
+  values: ['Faith in action', 'Compassion', 'Integrity', 'Self-reliance', 'Family-centred support'],
+  source: 'SRCA Company Profile, 2026',
+};
+
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
 
-module.exports = { organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };
+module.exports = { accountability, organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };

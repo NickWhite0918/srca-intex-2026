@@ -56,7 +56,7 @@ function mountPublic(app, { db, config, storage }) {
   };
   for (const [slug, [title, heading, description]] of Object.entries(pages)) app.get(`/${slug}`, (req, res) => res.render('page', { title, heading, description }));
   app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image('about-founders.webp'), team: image('about-team.webp'), fieldOfficers: image('about-field-officers.webp') } }));
-  app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db) }));
+  app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image('accountability-banner.webp') }));
   app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`work-${id}.webp`) || image(`pillar-${id}.webp`)])), repairImages: { before: image('repair-before.webp'), after: image('repair-after.webp') } }));
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
