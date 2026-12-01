@@ -10,7 +10,7 @@ Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 fir
 | Application / environment | `srca-intex` / `srca-intex-web` |
 | Environment ID | `e-wmut2e9bjw` |
 | EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
-| Deployed application version / source commit | `crm-e89dd7f-20261130` / `e89dd7fd84353ea4c8ef5a32a5b7580b613dcebe` |
+| Deployed application version / source commit | `staff-76f2d71-20261201` / `0f15941b8400d49c8bd8d8210171701cff7ade51` |
 | Platform | Node 24 on AL2023, 6.12.4 |
 | Infrastructure stack | `srca-intex-core` |
 | VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |
@@ -132,3 +132,14 @@ Snapshot `srca-pre-pitches-a21ce95-20261201` reached **available** before migrat
 The release reached AWS Ready / Green / Ok on the existing instance with standard CPU credits. Live readiness, Businesses, the public pitch form, pitch JavaScript and banner returned 200; anonymous staff-pitch access redirected to login, and HTTP redirected to HTTPS. The actual public form rendered in the browser. No live pitch was submitted, no full test suite was rerun, and no fresh signed-in staff or physical-phone acceptance is claimed. Existing PR CI was green (17 integration groups reported by the PR). Nick explicitly requested reusing that evidence for speed.
 
 The generated SQL export and [business-pitch data dictionary](BUSINESS-PITCHES.md) now include the new table. No dependency or infrastructure-capacity change was needed. Application rollback can use `public-3a35320-20261201`; retain the additive table and do not run its destructive down migration. Trello was untouched.
+
+
+## Manage Staff deployed — December 1, 2026
+
+[PR #14](https://github.com/NickWhite0918/srca-intex-2026/pull/14) was merged as `0f15941b8400d49c8bd8d8210171701cff7ade51`. Its Git tree exactly matches feature commit `76f2d71454b10f351a704c1b329d3635c072d24a`, packaged and deployed as **staff-76f2d71-20261201**. Source key: `srca/staff-76f2d71-20261201.zip` in the existing EB bucket; 2,520,588 bytes; SHA-256 `bf65b9e71bff6facf11fe9c02be0ab9e50f35e3488b9495d9d627ec7cae8b69b`. The uploaded S3 bytes matched before use.
+
+Snapshot `srca-pre-staff-76f2d71-20261201` reached available before applying exactly `202612010002_staff_invitations.js`. The deployment-only SSM tunnel used verified RDS TLS and `PGOPTIONS=-c role=srca_migrators`. Counts in all 16 existing durable application tables were preserved. The new invitation table belongs to srca_migrators; runtime CRUD and an app-role read were verified, while Knex metadata remains inaccessible. The temporary tunnel was closed. Existing passwords, MFA and relationships were retained.
+
+AWS reported **Ready / Green / Ok** on the existing environment. Live readiness, invitation entry page, staff stylesheet and invitation script returned 200. Signed-out Manage staff redirected to login in the actual browser. No production invitation, password, MFA enrollment or role change was created for verification. Admins can now open `/admin/staff`; recipients set their own password and MFA from a one-time 48-hour link. Delivery is **copy/share**, not automatic email. See [STAFF.md](STAFF.md).
+
+Nick requested finishing without further broad testing. Reused the completed five local staff integration groups, four existing auth/CSRF/permission groups and desktop/iPhone WebKit account flows (Manage staff accessibility 100). GitHub syntax, integration tests and dependency audit had passed; its browser-install step was still running at merge. No repeated suite or physical-device acceptance is claimed. No dependency, capacity, mail-provider or IAM change was needed. Rollback application version: `pitches-a21ce95-20261201`; retain the additive schema instead of down-migrating. Trello was untouched.
