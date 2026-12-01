@@ -5,6 +5,7 @@ const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
 const stories = require('../stories');
+const { PRIVACY_NOTICE_VERSION } = require('../privacy');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -37,7 +38,7 @@ function formValues(body) {
 }
 const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage = '/contact' }) => ({
   title: 'Contact', content, type, values, errors, gift, sourcePage, contactKey: contactKeyFor(type),
-  pillars: v.pillars, types: v.types, supportTypes: v.supportTypes,
+  pillars: v.pillars, types: v.types, supportTypes: v.supportTypes, privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
 });
 // Map markers for the home preview and the impact map: the Honiara team base plus approved sites,
 // spread apart where they would overlap.
@@ -52,7 +53,7 @@ function mountPublic(app, { db, config, storage }) {
     const { mapHeadquarters, mapSites } = await mapData(db);
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
   });
-  app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy' }));
+  app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy', privacyNoticeVersion: PRIVACY_NOTICE_VERSION }));
   app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image('about-founders.webp'), team: image('about-team.webp'), fieldOfficers: image('about-field-officers.webp') } }));
   app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db) }));
   app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`work-${id}.webp`) || image(`pillar-${id}.webp`)])), repairImages: { before: image('repair-before.webp'), after: image('repair-after.webp') } }));
@@ -69,7 +70,7 @@ function mountPublic(app, { db, config, storage }) {
     }
     res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp') });
   });
-  const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES });
+  const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES, privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
   app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
   app.post('/businesses/pitch', rateLimit(db, config, 'pitch', 5), async (req, res) => {
     const body = req.body || {};

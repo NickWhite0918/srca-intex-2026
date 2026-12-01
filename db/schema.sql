@@ -174,6 +174,16 @@ BEGIN;
     );
     CREATE INDEX story_consents_story_idx ON story_consents(story_id);
 
+    ALTER TABLE inquiries
+      ADD COLUMN privacy_notice_version text NOT NULL DEFAULT 'pre-2026-12-01',
+      ADD COLUMN newsletter_opted_in_at timestamptz;
+    ALTER TABLE business_pitches
+      ADD COLUMN privacy_notice_version text NOT NULL DEFAULT 'pre-2026-12-01';
+    ALTER TABLE consents
+      ADD COLUMN publication_consent_version text NOT NULL DEFAULT 'pre-2026-12-01';
+    ALTER TABLE story_consents
+      ADD COLUMN publication_consent_version text NOT NULL DEFAULT 'pre-2026-12-01';
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

@@ -2,6 +2,15 @@
 
 Use this with SRCA’s authorized decision-maker before replacing the clearly labeled draft at `/privacy`. The team should write down the answers, have SRCA approve them, then update the public policy and this worksheet. Do not invent contact details, retention periods, or legal claims.
 
+## Publishing checklist
+
+The application records the notice version accepted with each inquiry and pitch, plus the version of each photo/story publication consent. Once SRCA approves this policy:
+
+1. Replace the draft-only statements in `views/privacy.ejs` with the approved contact, retention, and request details.
+2. Update the version identifiers in `src/privacy.js` to the approval date/version and review the exact form checkbox wording.
+3. Keep existing version values unchanged: they are evidence of what a person saw when they consented.
+4. Apply the migration and test the public policy, contact form, pitch form, and staff consent workflow in the deployed environment.
+
 ## 1. Organization and privacy contact
 
 - Legal/registered name to display:

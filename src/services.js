@@ -1,6 +1,7 @@
 const { randomUUID, createHash } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('./privacy');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // Field-by-field check of a public inquiry, so the form can show every problem next to its field.
@@ -55,9 +56,11 @@ async function submitInquiry(db, body) {
     if (wasArchived) await audit(tx, null, 'crm.reopened-by-inquiry', 'contact', contact.id, { from: contact.status, to: 'New' });
     contact = updated;
     const id = randomUUID();
+    const newsletterOptIn = body.newsletter_opt_in === 'yes';
     await tx('inquiries').insert({ id, contact_id: contact.id, inquiry_type: type, message,
       giving_range: giving || null, university_program: program || null, source_page: source,
-      newsletter_opt_in: body.newsletter_opt_in === 'yes', consented_at: new Date(),
+      newsletter_opt_in: newsletterOptIn, newsletter_opted_in_at: newsletterOptIn ? new Date() : null,
+      privacy_notice_version: PRIVACY_NOTICE_VERSION, consented_at: new Date(),
       sender_name: name, sender_email: email, sender_snapshot_source: 'submitted' });
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
@@ -124,7 +127,7 @@ async function submitEntry(db, actor, body) {
       occurred_on: entry.date, entry_type: entry.type, people_served: entry.peopleServed, employees: entry.employees,
       hours: entry.hours, monthly_revenue: entry.monthlyRevenue, latitude: entry.latitude, longitude: entry.longitude,
       location_unavailable_reason: entry.locationUnavailableReason, note: entry.note, submission_hash: hash });
-    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, subject_is_child: c.subjectIsChild, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, recorded_by: actor.id })));
+    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, subject_is_child: c.subjectIsChild, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, publication_consent_version: PUBLICATION_CONSENT_VERSION, recorded_by: actor.id })));
     if (entry.photos.length) await tx('entry_assets').insert(entry.photos.map(p => ({ id: p.id, entry_id: entry.id, alt_text: p.altText, has_people: p.hasPeople })));
     const links = entry.photos.filter(p => p.hasPeople).flatMap(p => entry.consents.map(c => ({ asset_id: p.id, consent_id: c.id })));
     if (links.length) await tx('asset_consents').insert(links);

@@ -50,7 +50,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
 | 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
 | 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
-| 45 | Privacy / form consent | `/privacy` publishes a clearly marked placeholder covering current collection/use, sharing, consent and request path; inquiries and private pitches require consent, newsletter remains optional, and field photos/stories record subject consent; [approval worksheet](PRIVACY-APPROVAL.md) lists decisions still needed for fixed retention periods and an approved privacy contact |
+| 45 | Privacy / form consent | `/privacy` publishes a clearly marked, versioned draft covering current collection/use, sharing, consent and request path; inquiries and private pitches require consent and retain the accepted notice version, newsletter remains optional and records its opt-in time, and field photos/stories retain subject consent and publication-consent version; [approval worksheet](PRIVACY-APPROVAL.md) lists decisions still needed for fixed retention periods, an approved privacy contact, and final policy approval |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
 | 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
 | 48 | Build vs buy | Initial comparison in DECISIONS.md; refine vendor costs and operational fit |

@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { PUBLICATION_CONSENT_VERSION } = require('./privacy');
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -42,7 +43,7 @@ async function createStory(db, actor, body) {
 function consentRow(consent, actorId) {
   return { person_name: consent.personName, consented_by: consent.consentedBy,
     subject_is_child: consent.subjectIsChild, guardian_consent: consent.guardianConsent,
-    consented_at: consent.consentedAt, recorded_by: actorId };
+    consented_at: consent.consentedAt, publication_consent_version: PUBLICATION_CONSENT_VERSION, recorded_by: actorId };
 }
 
 async function addStoryConsent(db, actor, id, body) {

@@ -14,6 +14,7 @@ const { hashPassword, encrypt, newMfaSecret, totp } = require('../src/security')
 const { submitEntry, publicMetrics } = require('../src/services');
 const { csvCell } = require('../src/routes/admin');
 const crm = require('../src/crm');
+const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('../src/privacy');
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || !new URL(connection).pathname.endsWith('_test')) throw new Error('Set TEST_DATABASE_URL to a dedicated database whose name ends in _test. Integration tests clear only this database.');
@@ -66,6 +67,7 @@ test('public page shells render, escape content, and stay under the first-load b
   assert.match(home.text, /id="where-we-work"/);
   const privacy = await request(app).get('/privacy').expect(200);
   assert.match(privacy.text, /does not yet have an approved retention schedule/);
+  assert.match(privacy.text, new RegExp(PRIVACY_NOTICE_VERSION));
   assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
   assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the impact map');
@@ -94,6 +96,7 @@ test('story publication requires active consent and withdrawal removes the story
   assert.equal((await db('story_consents').where({ story_id: story.id })).length, 2);
   assert.equal(consent.subject_is_child, true);
   assert.equal(consent.guardian_consent, true);
+  assert.equal(consent.publication_consent_version, PUBLICATION_CONSENT_VERSION);
   await agent.post(`/admin/stories/${story.id}/approve`).type('form').send({ _csrf: token }).expect(303);
   let publicPage = await request(app).get('/stories').expect(200);
   assert.match(publicPage.text, /A synthetic story of shared work/);
@@ -110,7 +113,10 @@ test('inquiries persist, repeat email matches preserve pipeline, and no-consent 
   const agent = request.agent(app), page = await agent.get('/contact');
   const body = { _csrf: csrf(page.text), email: 'PARTNER@example.test', name: '<script>alert(1)</script>', type: 'business', country: 'Solomon Islands', message: 'We would like to help.', consent: 'yes', pillars: ['education'], support_types: ['expertise'], source_page: '/contact' };
   await agent.post('/inquiries').type('form').send({ ...body, consent: '' }).expect(400);
-  await agent.post('/inquiries').type('form').send(body).expect(303);
+  await agent.post('/inquiries').type('form').send({ ...body, newsletter_opt_in: 'yes' }).expect(303);
+  const firstInquiry = await db('inquiries').first();
+  assert.equal(firstInquiry.privacy_notice_version, PRIVACY_NOTICE_VERSION);
+  assert.ok(firstInquiry.newsletter_opted_in_at);
   const contact = await db('contacts').first();
   await db('contacts').where({ id: contact.id }).update({ status: 'In conversation', owner_id: users.editor.id });
   await agent.post('/inquiries').type('form').send({ ...body, email: 'partner@example.test' }).expect(303);
@@ -147,6 +153,8 @@ test('get involved paths prefill the inquiry type, invalid forms keep their valu
   assert.equal(contact.status, 'New');
   const inquiry = await db('inquiries').where({ contact_id: contact.id }).first();
   assert.equal(inquiry.university_program, 'BYU, Information Systems');
+  assert.equal(inquiry.privacy_notice_version, PRIVACY_NOTICE_VERSION);
+  assert.equal(inquiry.newsletter_opted_in_at, null);
   assert.deepEqual((await db('inquiry_support_types').where({ inquiry_id: inquiry.id })).map(row => row.support_type), ['student-projects']);
   const receipt = await agent.get(accepted.headers.location).expect(200);
   assert.match(receipt.text, /Our university partnerships team/);
@@ -172,6 +180,7 @@ test('business pitches validate, save privately with a reference, and only edito
   assert.equal(pitch.reference, reference);
   assert.equal(pitch.status, 'New');
   assert.equal(Number(pitch.startup_cost_sbd), 4500);
+  assert.equal(pitch.privacy_notice_version, PRIVACY_NOTICE_VERSION);
   assert.doesNotMatch((await request(app).get('/businesses').expect(200)).text, /Village solar charging/, 'pitches are never public');
   await request(app).get('/admin/pitches').expect(302);
   const viewer = await login('viewer');
@@ -242,6 +251,7 @@ test('ten replayed queued entries with photos arrive once, approval gates result
   }
   assert.equal((await db('field_entries').count('* as count').first()).count, '10');
   assert.equal((await db('entry_assets').count('* as count').first()).count, '10');
+  assert.equal((await db('consents').where({ id: firstBody.consents[0].id }).first()).publication_consent_version, PUBLICATION_CONSENT_VERSION);
   assert.equal((await publicMetrics(db)).people, 70);
   await request(app).get(`/media/${firstBody.photos[0].id}`).expect(200);
   await agent.post(`/admin/consents/${firstBody.consents[0].id}/withdraw`).type('form').send({ _csrf: token }).expect(303);
