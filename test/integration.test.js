@@ -60,6 +60,8 @@ test('public page shells render, escape content, and stay under the first-load b
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
+  assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
+  await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
   assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
