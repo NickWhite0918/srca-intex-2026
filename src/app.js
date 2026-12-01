@@ -12,6 +12,22 @@ const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+
+// Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
+// so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
+const assetDirectory = path.join(__dirname, '../public');
+const assetVersions = new Map();
+function assetUrl(file, production) {
+  if (!production || !assetVersions.has(file)) {
+    let version = '';
+    try { version = createHash('sha256').update(fs.readFileSync(path.join(assetDirectory, file))).digest('hex').slice(0, 10); } catch { /* missing file: plain link */ }
+    assetVersions.set(file, version);
+  }
+  const version = assetVersions.get(file);
+  return version ? `/assets/${file}?v=${version}` : `/assets/${file}`;
+}
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
@@ -23,6 +39,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.set('views', path.join(__dirname, '../views'));
   app.use((req, res, next) => {
     res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
+    res.locals.asset = file => assetUrl(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });

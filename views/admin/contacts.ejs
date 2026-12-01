@@ -21,4 +21,4 @@
 <% contacts.forEach(c=>{ %><tr><td><a href="/admin/contacts/<%= c.id %>"><%= c.display_name %></a><br><%= c.organization || 'Individual' %></td><td><%= c.email %></td><td><%= c.type %></td><td><%= c.status %><%= c.archived_at?' · Archived':'' %></td><td><%= c.owner_name || 'Unassigned' %></td><td><%= c.last_inquiry_at?formatDate(c.last_inquiry_at):'No inquiry yet' %></td></tr><% }) %>
 <% if(!contacts.length){ %><tr><td colspan="6">No contacts match these filters.</td></tr><% } %></tbody></table></div>
 <nav class="crm-toolbar crm-pagination" aria-label="Contact pages"><% if(page>1){ %><a class="button small secondary" href="<%= queryLink({page:page-1}) %>">Previous page</a><% } %><% if(hasMore){ %><a class="button small secondary" href="<%= queryLink({page:page+1}) %>">Next page</a><% } %></nav><% } %>
-<script src="/assets/crm.js" defer></script><%- include('../partials/footer') %>
+<script src="<%= asset('crm.js') %>" defer></script><%- include('../partials/footer') %>

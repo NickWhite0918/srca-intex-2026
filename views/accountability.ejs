@@ -103,12 +103,13 @@
           <% toLeaders.forEach(d => { %><circle class="ac-step lead" cx="<%= d.x %>" cy="<%= d.y %>" r="3" style="--a:<%= d.a %>"/><% }) %>
           <% toFamily.forEach(d => { %><circle class="ac-step team" cx="<%= d.x %>" cy="<%= d.y %>" r="3.6" style="--a:<%= d.a %>"/><% }) %>
           <circle class="ac-need-glow" cx="<%= family[0] %>" cy="<%= family[1] - 4 %>" r="30"/>
+          <% /* When the family is helped, a sun rises behind their home: a nod to the rising sun in the logo. */ %><g class="ac-sun" transform="translate(<%= family[0] %> <%= family[1] - 6 %>)"><circle class="ac-sun-glow" r="34"/><circle class="ac-sun-disc" r="24"/><g class="ac-sun-rays"><line x1="31.0" y1="0.0" x2="43.0" y2="0.0"/><line x1="26.8" y1="15.5" x2="37.2" y2="21.5"/><line x1="15.5" y1="26.8" x2="21.5" y2="37.2"/><line x1="0.0" y1="31.0" x2="0.0" y2="43.0"/><line x1="-15.5" y1="26.8" x2="-21.5" y2="37.2"/><line x1="-26.8" y1="15.5" x2="-37.2" y2="21.5"/><line x1="-31.0" y1="0.0" x2="-43.0" y2="0.0"/><line x1="-26.8" y1="-15.5" x2="-37.2" y2="-21.5"/><line x1="-15.5" y1="-26.8" x2="-21.5" y2="-37.2"/><line x1="-0.0" y1="-31.0" x2="-0.0" y2="-43.0"/><line x1="15.5" y1="-26.8" x2="21.5" y2="-37.2"/><line x1="26.8" y1="-15.5" x2="37.2" y2="-21.5"/></g></g>
           <% homes.slice(0, 4).forEach(h => { %><%- house(h) %><% }) %>
           <%- house(family, 'is-family') %>
           <g class="ac-church" transform="translate(<%= church[0] - 20 %> <%= church[1] - 40 %>)"><path d="M4 22 20 10l16 12v24H4Z"/><path d="M20 10V-2M15 2h10" class="ac-cross"/><rect x="16" y="34" width="8" height="12" rx="1"/></g>
-          <g class="ac-office" transform="translate(<%= office[0] - 22 %> <%= office[1] - 22 %>)"><rect x="0" y="4" width="44" height="30" rx="3"/><path d="M8 14h8M8 22h8M28 14h8M28 22h8"/></g>
+          <g class="ac-office" transform="translate(<%= office[0] %> <%= office[1] %>)"><circle r="27"/><image href="/assets/images/logo-mark.webp" x="-20" y="-21" width="40" height="41"/></g>
           <text class="ac-map-label" x="<%= church[0] %>" y="<%= church[1] + 24 %>">Church</text>
-          <text class="ac-map-label" x="<%= office[0] %>" y="<%= office[1] + 30 %>">SRCA</text>
+          <text class="ac-map-label" x="<%= office[0] %>" y="<%= office[1] + 42 %>">SRCA</text>
           <g class="ac-map-flag" transform="translate(<%= family[0] %> <%= family[1] + 30 %>)"><rect x="-50" y="-11" width="100" height="22" rx="11"/><text class="need" y="4">Need noticed</text><text class="helped" y="4">Family helped</text></g>
         </g>
       </svg>
@@ -158,5 +159,5 @@
     <a class="button" href="/contact">Talk with our team →</a>
   </section>
 </div>
-<script src="/assets/motion.js"></script>
+<script src="<%= asset('motion.js') %>"></script>
 <%- include('partials/footer') %>

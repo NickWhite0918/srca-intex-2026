@@ -2,5 +2,5 @@
 <section class="page-intro compact"><p class="eyebrow">STORIES</p><h1>Stories from the field.</h1><p class="lead">Short stories about the families, students and workers behind our numbers, shared with their permission.</p></section>
 <% if (stories.length) { %><%- include('partials/story-cards', { stories }) %><% } else { %><p class="empty">Stories will appear here once our team publishes them.</p><% } %>
 <section class="section"><a class="quiet-link" href="/impact-map">See our approved results →</a></section>
-<script src="/assets/motion.js"></script>
+<script src="<%= asset('motion.js') %>"></script>
 <%- include('partials/footer') %>

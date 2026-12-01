@@ -64,6 +64,11 @@ test('public page shells render, escape content, and stay under the first-load b
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
+  // CSS and scripts are linked with a content version, so browsers fetch new files right after a deploy.
+  const linked = (await request(app).get('/').expect(200)).text;
+  const cssLink = linked.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
+  assert.ok(cssLink, 'site.css is versioned'); assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
+  await request(app).get(`/assets/site.css?v=${cssLink[1]}`).expect(200).expect('Content-Type', /css/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
