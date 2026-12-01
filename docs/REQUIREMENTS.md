@@ -23,7 +23,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 15 | Notes / additional contacts | Notes plus related-person create/edit/admin removal; related people share the parent pipeline |
 | 16 | Ownership / pipeline | Staff owner and five-stage board, drag/form moves, optimistic version checks; archived inquiry reopens New |
 | 17 | Filtering / CSV | Shared board/list filters, 50-row pages/load-more, accurate counts; audited all-record admin CSV with archive flag and formula neutralization |
-| 18 | Auto-reply / notifications | Pending mail provider, templates, verified sending domain |
+| 18 | Auto-reply / notifications | Editable per-type email/text drafts open in staff apps; configurable arrival/assignment Slack outbox with retries and admin handoff controls. Separate SRCA workspace/webhook configuration pending. Automatic customer sending and verified email domain remain separate; see COMMUNICATIONS.md |
 | 19 | Spam / rate limits | Honeypot and shared PostgreSQL rate limits; operational monitoring pending |
 | 20 | Repeat submitter | Normalized primary email matches; active repeat preserves owner/status; archived repeat restores New and retains owner/history |
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |

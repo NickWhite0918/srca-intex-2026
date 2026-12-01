@@ -192,6 +192,77 @@ BEGIN;
     );
     CREATE INDEX donations_received_idx ON donations(received_at DESC);
 
+    ALTER TABLE contacts ADD COLUMN email_drafts_enabled boolean NOT NULL DEFAULT true,
+      ADD COLUMN sms_drafts_enabled boolean NOT NULL DEFAULT true;
+    CREATE TABLE communication_settings (
+      id integer PRIMARY KEY CHECK(id=1), version integer NOT NULL DEFAULT 1 CHECK(version>0),
+      slack_enabled boolean NOT NULL DEFAULT false, webhook_encrypted text,
+      workspace_label text NOT NULL DEFAULT '', channel_label text NOT NULL DEFAULT '',
+      on_lead boolean NOT NULL DEFAULT true, on_inquiry boolean NOT NULL DEFAULT false,
+      on_donation boolean NOT NULL DEFAULT true, on_assignment boolean NOT NULL DEFAULT false,
+      email_drafts_enabled boolean NOT NULL DEFAULT true, sms_drafts_enabled boolean NOT NULL DEFAULT true,
+      signature text NOT NULL DEFAULT 'Solomon Rise & Care Association',
+      updated_by uuid REFERENCES staff_users(id), updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    INSERT INTO communication_settings(id) VALUES(1);
+    CREATE TABLE message_templates (
+      type text PRIMARY KEY CHECK(type IN ('donor','funder','university','business','volunteer','other','donation')),
+      subject text NOT NULL, email_body text NOT NULL, sms_body text NOT NULL,
+      version integer NOT NULL DEFAULT 1 CHECK(version>0), updated_by uuid REFERENCES staff_users(id),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE notification_outbox (
+      id uuid PRIMARY KEY, event_key text NOT NULL UNIQUE,
+      kind text NOT NULL CHECK(kind IN ('lead','inquiry','donation','assignment')),
+      entity_id uuid NOT NULL, contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL,
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sent','failed','skipped')),
+      attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0), next_attempt_at timestamptz NOT NULL DEFAULT now(),
+      sent_at timestamptz, last_error text, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX notification_outbox_pending_idx ON notification_outbox(next_attempt_at) WHERE status='pending';
+  INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('donor','Thank you for your interest in supporting SRCA','Hello {name},
+
+Thank you for your interest in supporting our work. What impact area matters most to you, and when would be a good time to talk?
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for your interest in supporting our work. What impact area matters most to you, and when would be a good time to talk? — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('funder','Exploring a funding partnership with SRCA','Hello {name},
+
+Thank you for considering a funding partnership. Could you share your priorities, funding criteria and timeline?
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for considering a funding partnership. Could you share your priorities, funding criteria and timeline? — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('university','Your university project with SRCA','Hello {name},
+
+We would love to learn about your program, project goals and academic timeline. When could we discuss a suitable project?
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, We would love to learn about your program, project goals and academic timeline. When could we discuss a suitable project? — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('business','Working together with SRCA','Hello {name},
+
+Thank you for reaching out about a business partnership. Could you share what your organization does and how you would like to work together?
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for reaching out about a business partnership. Could you share what your organization does and how you would like to work together? — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('volunteer','Thank you for offering to volunteer','Hello {name},
+
+Thank you for offering your time and skills. What would you like to help with, and when are you available?
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for offering your time and skills. What would you like to help with, and when are you available? — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('other','Thank you for contacting SRCA','Hello {name},
+
+Thank you for getting in touch. We have received your inquiry and would like to learn more about how we can help.
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for getting in touch. We have received your inquiry and would like to learn more about how we can help. — {owner_name}, SRCA');INSERT INTO message_templates(type,subject,email_body,sms_body) VALUES ('donation','Thank you for your gift to SRCA','Hello {name},
+
+Thank you for your gift and for supporting our community work. We appreciate your generosity. Please let us know if you have any questions.
+
+Kind regards,
+{owner_name}
+{signature}','Hello {name}, Thank you for your gift and for supporting our community work. We appreciate your generosity. Please let us know if you have any questions. — {owner_name}, SRCA');
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

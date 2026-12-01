@@ -1,6 +1,7 @@
 const { requireRole, audit } = require('../security');
 const crm = require('../crm');
 const v = require('../validation');
+const communications = require('../communications');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
 function csvCell(value) {
@@ -56,7 +57,7 @@ function mountCRM(app, { db }) {
   });
   app.get('/admin/contacts/:id', allStaff, async (req, res) => {
     const detail = await crm.contactDetail(db, req.params.id);
-    res.render('admin/contact', { ...detail, title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+    res.render('admin/contact', { ...detail, drafts: req.user.role !== 'viewer' && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
   });
   app.get('/admin/contacts/:id/edit', editors, async (req, res) => {
     const { contact } = await crm.contactDetail(db, req.params.id);
@@ -71,6 +72,10 @@ function mountCRM(app, { db }) {
   app.post('/api/crm/contacts/:id/stage', editors, async (req, res) => {
     const contact = await crm.moveContact(db, req.user, req.params.id, req.body.status, req.body.version);
     res.json({ id: contact.id, status: contact.status, version: contact.version });
+  });
+  app.post('/admin/contacts/:id/draft-preferences', editors, async (req, res) => {
+    await crm.saveDraftPreferences(db, req.user, req.params.id, req.body);
+    res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}#message-drafts`);
   });
   app.post('/admin/contacts/:id/stage', editors, async (req, res) => {
     await crm.moveContact(db, req.user, req.params.id, req.body.status, req.body.version);

@@ -17,6 +17,7 @@
 // behavior (a prefilled donor inquiry). We call Stripe's REST API with Node's built-in fetch, so no extra
 // package is needed.
 const crypto = require('node:crypto');
+const { enqueue } = require('./communications');
 const { audit } = require('./security');
 const { fail } = require('./services');
 
@@ -119,13 +120,15 @@ async function recordDonation(db, session) {
     const [inserted] = await tx('donations').insert(row).onConflict('stripe_session_id').ignore().returning('*');
     if (!inserted) return tx('donations').where({ stripe_session_id: session.id }).first();
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      await tx('contacts').insert({ id: crypto.randomUUID(), email, display_name: name || email, country: session.customer_details?.address?.country || 'Not given', type: 'donor', status: 'Partner/Donor' }).onConflict('email').ignore();
+      const created = await tx('contacts').insert({ id: crypto.randomUUID(), email, display_name: name || email, country: session.customer_details?.address?.country || 'Not given', type: 'donor', status: 'Partner/Donor' }).onConflict('email').ignore().returning('id');
       const contact = await tx('contacts').where({ email }).first();
       await tx('contact_notes').insert({ id: crypto.randomUUID(), contact_id: contact.id, author_id: null, body: `Gave ${amount}${frequency === 'monthly' ? ' monthly' : ' (one time)'} online through Stripe${session.livemode ? '' : ' (test mode, no real money)'}.` });
       await tx('donations').where({ id: inserted.id }).update({ contact_id: contact.id });
       inserted.contact_id = contact.id;
+      if (created.length) await enqueue(tx, 'lead', contact.id, contact.id);
     }
     await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode });
+    await enqueue(tx, 'donation', inserted.id, inserted.contact_id);
     return inserted;
   });
 }

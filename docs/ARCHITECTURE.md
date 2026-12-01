@@ -71,3 +71,7 @@ Public `/businesses/pitch` submissions use `src/pitches.js` and a separate priva
 ## Staff lifecycle
 
 Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, replacement/revocation and version-checked access changes. `/staff/accept` binds a one-time invitation to password setup, then reuses the existing mandatory MFA flow. Invitation digests are stored in `staff_invitations`; role/status changes increment a staff session epoch to revoke authenticated and pending sessions. Manual private-link delivery works without an email provider. See [workflow, security, migration and data dictionary](STAFF.md).
+
+## Communication drafts and Slack alerts
+
+`src/communications.js` captures minimal outbox events in the same transaction as intake/creation, donations or owner changes; the Node server separately drains the queue. Admins manage encrypted Slack connection details, event switches and versioned message templates at `/admin/communications`. Customer contact opens editable email/text drafts in staff apps; no server-side customer sending occurs. See [COMMUNICATIONS.md](COMMUNICATIONS.md) for schema, privacy, setup and handoff. Staff review embeds recorded GPS through OpenStreetMap while keeping coordinates private to authenticated review.

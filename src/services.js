@@ -1,6 +1,7 @@
 const { randomUUID, createHash } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { enqueue } = require('./communications');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // Field-by-field check of a public inquiry, so the form can show every problem next to its field.
@@ -42,6 +43,7 @@ async function submitInquiry(db, body) {
   const source = v.text(body.source_page || '/contact', 'source page', 200);
   if (!source.startsWith('/') || source.startsWith('//')) throw fail('Invalid source page.');
   return db.transaction(async tx => {
+    const previousContact = await tx('contacts').where({ email }).select('id').first();
     let [contact] = await tx('contacts').insert({ id: randomUUID(), email, display_name: name, country, type,
       phone: v.text(body.phone || '', 'phone', 60, false), organization,
       organization_role: v.text(body.organization_role || '', 'organization role', 150, false) }).onConflict('email').merge(['email']).returning('*');
@@ -62,6 +64,8 @@ async function submitInquiry(db, body) {
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
+    if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
+    await enqueue(tx, 'inquiry', id, contact.id);
     return { accepted: true, id };
   });
 }

@@ -3,7 +3,13 @@
   if (!region) return;
   const feedback = document.querySelector('#crm-feedback');
   const errorBox = document.querySelector('#crm-error');
-  let dragged = null, busy = false;
+  let dragged = null, busy = false, ignoreCardClickUntil = 0;
+  region.addEventListener('click', event => {
+    const card = event.target.closest('.crm-card');
+    if (!card || busy || Date.now() < ignoreCardClickUntil || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
+    if (event.target.closest('a,button,input,select,textarea,label,summary,form')) return;
+    card.querySelector('h3 a')?.click();
+  });
   const query = () => new URLSearchParams(window.location.search);
   function announce(message, error = false) {
     feedback.textContent = error ? '' : message;
@@ -69,7 +75,7 @@
   });
   region.addEventListener('dragstart', event => {
     const card = event.target.closest('.crm-card');
-    if (busy || !card?.querySelector('.crm-move-form') || event.target.closest('input,select,button')) return event.preventDefault();
+    if (busy || !card?.querySelector('.crm-move-form') || event.target.closest('input,select,button,.crm-contact-info a')) return event.preventDefault();
     dragged = card;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', card.dataset.contactId);
@@ -84,6 +90,7 @@
     column.classList.add('crm-drop-target');
   });
   function endDrag() {
+    ignoreCardClickUntil = Date.now() + 350;
     region.querySelectorAll('.crm-dragging,.crm-drop-target').forEach(item => item.classList.remove('crm-dragging', 'crm-drop-target'));
     dragged = null;
   }
