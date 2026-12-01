@@ -6,15 +6,6 @@ if (form) {
   const conditional = [...form.querySelectorAll('[data-show-for]')];
   const groups = [...form.querySelectorAll('[data-at-least-one]')];
 
-  function updateType() {
-    conditional.forEach(field => {
-      const applies = field.dataset.showFor.split(' ').includes(type.value);
-      field.hidden = !applies;
-      const control = field.querySelector('input, select');
-      control.required = applies;
-      control.disabled = !applies;
-    });
-  }
   // Contact cards beside the form switch the inquiry type in place, keeping what was typed.
   // Without JavaScript they are ordinary links that reload the form for that type.
   const heading = document.querySelector('#contact-heading');
