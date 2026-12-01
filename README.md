@@ -14,7 +14,7 @@ One shared JavaScript application for Solomon Rise & Care Association: public we
 - Photo consent/guardian details → publication checks → immediate public-media removal when consent is withdrawn.
 - Database migrations, sample initiatives, audit events, tests, and Beanstalk deployment packaging.
 
-This is the first working foundation, not the complete 50-feature project. Sample initiatives are labeled. Public counters start at zero; private staff notes and precise field GPS are not published. The impact page currently lists approved project locations and links to OpenStreetMap; an embedded map remains to be built.
+This is the first working foundation, not the complete 50-feature project. Sample initiatives are labeled. Public counters start at zero; private staff notes and precise field GPS are not published. The home page includes an interactive island map of approved project results; the impact page also lists locations with OpenStreetMap links.
 
 ## Shared stack
 
