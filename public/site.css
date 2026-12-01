@@ -414,7 +414,7 @@ fieldset:has(.field-error){border-color:#b33a24}
 .ow-school-door{position:absolute;left:50%;bottom:0;width:46px;height:54px;translate:-50% 0;background:#c98a00;border-radius:24px 24px 0 0;border:3px solid #0b2a5b;border-bottom:0}
 .ow-school-ground{display:block;height:8px;margin:0 -24px;border-radius:8px;background:#1e7b34}
 .ow-school-flag{position:absolute;left:50%;top:0;width:3px;height:60px;background:#0b2a5b;translate:-50% 0}
-.ow-school-flag i{position:absolute;left:3px;width:30px;height:18px;background:#1e7b34;border-radius:0 3px 3px 0;top:calc(42px - clamp(0,calc((var(--p) - .9) * 10),1) * 42px);box-shadow:inset 0 -6px 0 #1650b0}
+.ow-school-flag i{position:absolute;left:3px;width:36px;height:18px;overflow:hidden;border-radius:0 2px 2px 0;box-shadow:0 1px 3px rgba(11,42,91,.3);top:calc(42px - clamp(0,calc((var(--p) - .9) * 10),1) * 42px)}.ow-school-flag svg{display:block}
 .ow-school-key{font-size:12px;color:#4e5a6e;text-align:center;margin:10px 0 0}
 @media(max-width:800px){.ow-school-feature{grid-template-columns:1fr;gap:24px}.ow-school-row{gap:5px}.ow-school-body{padding:12px 10px 60px}}
 /* ===== Businesses page, pitch form and staff pitch review ===== */
@@ -462,3 +462,7 @@ fieldset:has(.field-error){border-color:#b33a24}
 /* Pitch form: normal-sized radio buttons for "How far along is it?" */
 .pitch-choice .check-row label{display:flex;align-items:center;gap:10px;font-weight:400;font-size:15px;margin-bottom:6px}
 .pitch-choice input[type=radio]{display:inline-block;width:18px;height:18px;min-height:18px;margin:0;flex:none;accent-color:#1e6b30}
+/* At a glance: one unbroken horizon line under the heading instead of a separate line per figure,
+   so the sunrise's gold horizon continues a single line rather than sitting over gaps */
+.glance .stat{border-top:0;padding-top:0}
+.glance .stat-band{border-top:1px solid #3a5a8f;padding-top:16px}

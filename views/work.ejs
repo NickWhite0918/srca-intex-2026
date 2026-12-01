@@ -64,7 +64,7 @@
           <p>We help with school fees at every level, from a child’s first year in nursery, through Standard 1 to 6, to Form 1 to 7: the local equivalent of K–12.</p>
         </div>
         <div class="ow-school" aria-hidden="true">
-          <span class="ow-school-flag"><i></i></span>
+          <span class="ow-school-flag"><i><svg viewBox="0 0 72 36" width="36" height="18"><polygon points="0,0 72,0 0,36" fill="#0051ba"/><polygon points="72,0 72,36 0,36" fill="#215b33"/><line x1="-2" y1="37" x2="74" y2="-1" stroke="#fcd116" stroke-width="3.2"/><g fill="#fff"><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(8 6)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(22 6)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(15 11)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(8 16)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(22 16)"/></g></svg></i></span>
           <div class="ow-school-roof"><span class="ow-school-clock"></span></div>
           <div class="ow-school-body">
             <% const levels = [['Secondary', ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'], 7], ['Nursery & primary', ['N', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6'], 0]]; %>
@@ -80,7 +80,7 @@
       </div>
       <% } else if (id === 'basic-needs') { %>
       <div class="ow-feature ow-wash" data-play data-duration="1500">
-        <div><p class="eyebrow">What one WASH station includes</p><h3>Four parts, built at a member’s home.</h3><p>Together they give a family safe water and sanitation.</p></div>
+        <div><p class="eyebrow">What one W.A.S.H. station includes</p><h3>Four parts, built at a member’s home.</h3><p>Together they give a family safe water and sanitation.</p></div>
         <ul class="ow-wash-parts">
           <% washParts.forEach((part, n) => { %><li style="--k:<%= n %>"><%- part.icon %><span><%= part.name %></span></li><% }) %>
         </ul>
