@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { enqueue } = require('./communications');
 const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
 const PAGE_SIZE = 50;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -110,10 +111,13 @@ async function saveContact(db, actor, id, body) {
     if (!id) {
       const [contact] = await tx('contacts').insert({ id: randomUUID(), ...fields, status, owner_id: ownerId }).returning('*');
       await audit(tx, actor.id, 'crm.created', 'contact', contact.id);
+      await enqueue(tx, 'lead', contact.id, contact.id);
+      if (ownerId) await enqueue(tx, 'assignment', contact.id, contact.id, String(contact.version));
       return contact;
     }
     const result = await touch(tx, id, { ...fields, status, owner_id: ownerId });
     await audit(tx, actor.id, 'crm.updated', 'contact', id, { fields: Object.keys(fields).concat(['status', 'owner_id']) });
+    if (ownerId && ownerId !== existing.owner_id) await enqueue(tx, 'assignment', id, id, String(result.version));
     return result;
   }));
 }
@@ -124,6 +128,14 @@ async function moveContact(db, actor, id, status, expected) {
     const result = await touch(tx, id, { status });
     await audit(tx, actor.id, 'crm.stage-changed', 'contact', id, { from: contact.status, to: status });
     return result;
+  });
+}
+async function saveDraftPreferences(db, actor, id, input) {
+  return db.transaction(async tx => {
+    await lockedContact(tx, id, input.version);
+    const row = await touch(tx, id, { email_drafts_enabled: input.email_drafts_enabled === 'yes', sms_drafts_enabled: input.sms_drafts_enabled === 'yes' });
+    await audit(tx, actor.id, 'crm.draft_preferences_changed', 'contact', id);
+    return row;
   });
 }
 async function setArchived(db, actor, id, expected, archived) {
@@ -195,4 +207,4 @@ async function deleteContact(db, actor, id, body) {
   });
 }
 module.exports = { STAGES, PAGE_SIZE, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
-  saveContact, moveContact, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };
+  saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };

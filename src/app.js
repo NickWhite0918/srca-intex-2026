@@ -8,6 +8,7 @@ const PgStore = require('connect-pg-simple')(session);
 const { safeEqual } = require('./security');
 const { mountAuth } = require('./routes/auth');
 const { mountStaff } = require('./routes/staff');
+const { mountCommunications } = require('./routes/communications');
 const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
@@ -26,7 +27,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'frame-src': ["'self'", 'https://www.openstreetmap.org'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
   app.get('/readyz', async (req, res) => {
     try { await db.raw('SELECT 1'); res.json({ status: 'ready' }); }
@@ -76,6 +77,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   const storage = createStorage(config);
   mountAuth(app, { db, config });
   mountStaff(app, { db, config });
+  mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
   mountAdmin(app, { db, config, external });
   mountField(app, { db, config, storage });

@@ -6,6 +6,7 @@ const { usdFor } = require('../external');
 const v = require('../validation');
 const pitches = require('../pitches');
 const content = require('../content');
+const { fieldMap } = require('../maps');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
 function mountAdmin(app, { db, external }) {
@@ -33,7 +34,7 @@ function mountAdmin(app, { db, external }) {
     const id = v.uuid(req.params.id);
     const entry = await db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
     if (!entry) return res.sendStatus(404);
-    res.render('admin/entry', { title: 'Review field entry', entry, assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
+    res.render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
   });
   app.post('/admin/entries/:id/review', editors, async (req, res) => { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); res.redirect(303, `/admin/entries/${req.params.id}`); });
   app.post('/admin/consents/:id/withdraw', editors, async (req, res) => {

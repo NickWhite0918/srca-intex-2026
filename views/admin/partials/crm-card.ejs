@@ -1,7 +1,7 @@
 <article class="crm-card" data-contact-id="<%= contact.id %>" data-version="<%= contact.version %>" data-status="<%= contact.status %>" draggable="<%= user.role!=='viewer'&&!contact.archived_at?'true':'false' %>">
 <div class="crm-card-top"><span class="tag"><%= contact.type %></span><% if(contact.archived_at){ %><span class="tag">Archived</span><% } %></div>
 <h3><a href="/admin/contacts/<%= contact.id %>"><%= contact.organization || contact.display_name %></a></h3><% if(contact.organization){ %><p><%= contact.display_name %></p><% } %>
-<p class="crm-card-email"><%= contact.email %></p><p class="muted">Owner: <strong><%= contact.owner_name || 'Unassigned' %></strong><br><%= contact.inquiry_count %> inquiries · <%= contact.last_inquiry_at?formatDate(contact.last_inquiry_at):'No inquiry yet' %></p>
+<div class="crm-contact-info"><p><a href="mailto:<%= encodeURIComponent(contact.email) %>"><%= contact.email %></a></p><p><%= contact.phone || 'No phone recorded' %></p></div><p class="muted">Assigned to: <strong><%= contact.owner_name || 'Unassigned' %></strong><br><%= contact.inquiry_count %> inquiries · <%= contact.last_inquiry_at?formatDate(contact.last_inquiry_at):'No inquiry yet' %></p>
 <% if(user.role!=='viewer'&&!contact.archived_at){ %><form method="post" action="/admin/contacts/<%= contact.id %>/stage" class="crm-move-form">
 <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= contact.version %>">
 <label for="stage-<%= contact.id %>">Move to<select id="stage-<%= contact.id %>" name="status" aria-label="Move to"><% stages.forEach(status=>{ %><option value="<%= status %>" <%= contact.status===status?'selected':'' %>><%= status %></option><% }) %></select></label>
