@@ -17,8 +17,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 9 | Get Involved | Separate donor/funder, university and business paths (src/content.js `involvement`), each ending at the inquiry form with its type and a likely support type prefilled (`/contact?type=…&support=…`), plus a general path; each path shows its contact team (e.g. "Our university partnerships team"); individual names can be added in src/content.js once SRCA approves them |
 | 10 | University board | Shell only; board/application workflow pending |
 | 11 | Contact | Contact team cards (src/content.js `contacts`; team names until SRCA approves individual names), which switch the form type in place, beside the inquiry form; type-specific fields shown only when they apply; required consent, optional newsletter, honeypot, CSRF and rate limit; field-by-field server errors with an error summary that keep typed values; valid inquiries create or update a CRM contact (status New) with the inquiry, focus areas and support types in one transaction; receipt names who will follow up. Integration test covers prefill, rejected input and CRM persistence |
-| 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; recovery procedure pending |
-| 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export |
+| 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; admin invitation links let each recipient set a private password and MFA; password/lost-authenticator recovery pending |
+| 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export; Manage staff invites, revokes/replaces links, confirms role/status edits and invalidates sessions; see STAFF.md |
 | 14 | Lite CRM | Board/list, search, paginated filters, create/edit, archive/restore and confirmed admin delete; acceptance evidence in CRM.md |
 | 15 | Notes / additional contacts | Notes plus related-person create/edit/admin removal; related people share the parent pipeline |
 | 16 | Ownership / pipeline | Staff owner and five-stage board, drag/form moves, optimistic version checks; archived inquiry reopens New |

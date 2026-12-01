@@ -63,3 +63,7 @@ Use a new `10.20.0.0/16` VPC in Ohio. Existing school lab resources use differen
 ## Private business pitches
 
 Public `/businesses/pitch` submissions use `src/pitches.js` and a separate private `business_pitches` table. Staff review at `/admin/pitches` uses role guards, CSRF, optimistic versions and audit events. Pitches do not become public business listings or CRM contacts. See [workflow and data dictionary](BUSINESS-PITCHES.md); migration history and the generated SQL export include the additive table.
+
+## Staff lifecycle
+
+Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, replacement/revocation and version-checked access changes. `/staff/accept` binds a one-time invitation to password setup, then reuses the existing mandatory MFA flow. Invitation digests are stored in `staff_invitations`; role/status changes increment a staff session epoch to revoke authenticated and pending sessions. Manual private-link delivery works without an email provider. See [workflow, security, migration and data dictionary](STAFF.md).

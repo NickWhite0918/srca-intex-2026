@@ -15,13 +15,14 @@ function mountAuth(app, { db, config }) {
     }
     await regenerate(req);
     req.session.pendingUserId = user.id;
+    req.session.pendingAuthVersion = user.auth_version;
     req.session.pendingSince = Date.now();
     res.redirect('/login/mfa');
   });
   async function pending(req, res, next) {
     if (!req.session.pendingUserId || Date.now() - req.session.pendingSince > 5 * 60000) return res.redirect('/login');
     req.pendingUser = await db('staff_users').where({ id: req.session.pendingUserId, active: true }).first();
-    if (!req.pendingUser) return res.redirect('/login');
+    if (!req.pendingUser || req.pendingUser.auth_version !== (req.session.pendingAuthVersion || 1)) return res.redirect('/login');
     next();
   }
   async function renderMfa(req, res, error = null, status = 200) {
@@ -43,7 +44,7 @@ function mountAuth(app, { db, config }) {
     const ok = delta !== null && await db.transaction(async tx => {
       const current = await tx('staff_users').where({ id: req.pendingUser.id }).forUpdate().first();
       if (current.mfa_secret && decrypt(current.mfa_secret, config.encryptionKey) !== secret) return false;
-      if (!current.active || (current.mfa_last_counter !== null && counter <= Number(current.mfa_last_counter))) return false;
+      if (!current.active || current.auth_version !== req.pendingUser.auth_version || (current.mfa_last_counter !== null && counter <= Number(current.mfa_last_counter))) return false;
       await tx('staff_users').where({ id: current.id }).update({ mfa_secret: encrypt(secret, config.encryptionKey), mfa_last_counter: counter, failed_attempts: 0, locked_until: null });
       await audit(tx, current.id, 'staff.login', 'staff', current.id);
       return true;
@@ -54,8 +55,10 @@ function mountAuth(app, { db, config }) {
       return renderMfa(req, res, 'That code was invalid or already used. Wait for a new code and try again.', 401);
     }
     const id = req.pendingUser.id;
+    const authVersion = req.pendingUser.auth_version;
     await regenerate(req);
     req.session.userId = id;
+    req.session.authVersion = authVersion;
     res.redirect('/admin');
   });
   app.post('/logout', async (req, res) => {

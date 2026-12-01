@@ -34,10 +34,13 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
+      - run: npm run test:staff-browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: crm-browser-evidence
-          path: artifacts/crm-qa/
+          path: |
+            artifacts/crm-qa/
+            artifacts/staff-qa/
           retention-days: 7
       - run: npm run package:aws

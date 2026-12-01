@@ -16,7 +16,8 @@
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "check": "node scripts/check.js",
     "package:aws": "node scripts/package-aws.js",
-    "test:browser": "node test/crm-browser.js"
+    "test:browser": "node test/crm-browser.js",
+    "test:staff-browser": "node test/staff-browser.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",

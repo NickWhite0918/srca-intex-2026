@@ -128,6 +128,21 @@ BEGIN;
     );
     CREATE INDEX business_pitches_status_idx ON business_pitches (status, created_at DESC);
 
+    ALTER TABLE staff_users ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK(version > 0),
+      ADD COLUMN auth_version integer NOT NULL DEFAULT 1 CHECK(auth_version > 0);
+    CREATE TABLE staff_invitations (
+      id uuid PRIMARY KEY, email text NOT NULL CHECK(email = lower(email)), display_name text NOT NULL,
+      role text NOT NULL CHECK(role IN ('admin','editor','viewer')), token_hash text NOT NULL UNIQUE,
+      created_by uuid NOT NULL REFERENCES staff_users(id), created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL, accepted_at timestamptz, accepted_by uuid REFERENCES staff_users(id),
+      revoked_at timestamptz, revoked_by uuid REFERENCES staff_users(id),
+      version integer NOT NULL DEFAULT 1 CHECK(version > 0),
+      CHECK(expires_at > created_at), CHECK(NOT (accepted_at IS NOT NULL AND revoked_at IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX staff_invitations_pending_email_idx ON staff_invitations(email)
+      WHERE accepted_at IS NULL AND revoked_at IS NULL;
+    CREATE INDEX staff_invitations_created_idx ON staff_invitations(created_at DESC);
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;
