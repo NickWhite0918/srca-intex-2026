@@ -29,8 +29,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
 | 23 | Site drafts / publishing / history | Pending content-management module |
-| 24 | Story / photo consent | Photo subject, who consented, adult/child status, guardian when required, date and photo linkage; `/admin/stories` records stories and separate consent, then requires editor/admin approval before public display; browser/device and staff acceptance review pending |
-| 25 | Withdrawal | Editors/admins can withdraw linked photo or story consent; public photo/media and `/stories` queries immediately exclude withdrawn content; audit events and integration coverage added; live deployment verification and retention/purge policy pending |
+| 24 | Story / photo consent | Photo subject, who consented, adult/child status, guardian when required, date and photo linkage; `/admin/stories` records stories and separate consent, then requires editor/admin approval before public display; dedicated `_test` integration coverage passes; browser/device and staff acceptance review pending |
+| 25 | Withdrawal | Editors/admins can withdraw linked photo or story consent; public photo/media and `/stories` queries immediately exclude withdrawn content; audit events and dedicated `_test` integration coverage pass; live deployment verification and retention/purge policy pending |
 | 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |
 | 27 | University scoring / funding | Pending |
 | 28 | Offline PWA | Manifest, icons, scoped offline shell; physical Android install test pending |
