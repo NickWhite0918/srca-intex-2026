@@ -1,4 +1,4 @@
-const { submitInquiry, publicMetrics, publicMapSites, publicPhotos } = require('../services');
+const { submitInquiry, inquiryErrors, publicMetrics, publicSites, publicMapSites, publicPhotos } = require('../services');
 const islandMap = require('../island-map');
 const { rateLimit } = require('../security');
 const v = require('../validation');
@@ -16,21 +16,47 @@ function giftFrom(query) {
   if (!Number.isFinite(amount) || amount < 1 || amount > 1000000) return null;
   return { amount, frequency: query.frequency === 'monthly' ? 'monthly' : 'once' };
 }
+// Which named contact (src/content.js contacts) looks after each inquiry type.
+const contactKeyFor = type => ({ donor: 'donor', funder: 'donor', university: 'university', business: 'business' })[type] || null;
+const givingRangeFor = gift => {
+  if (!gift) return '';
+  const yearly = gift.amount * (gift.frequency === 'monthly' ? 12 : 1);
+  return yearly < 1000 ? 'Under USD 1,000' : yearly <= 10000 ? 'USD 1,000–10,000' : 'Over USD 10,000';
+};
+// Only known, string-valued fields go back into a re-shown form.
+const formFields = ['name', 'email', 'phone', 'organization', 'organization_role', 'country', 'giving_range', 'university_program', 'message', 'newsletter_opt_in'];
+function formValues(body) {
+  const values = {};
+  formFields.forEach(field => { if (typeof body[field] === 'string') values[field] = body[field].slice(0, 4000); });
+  const listOf = (value, allowed) => (Array.isArray(value) ? value : [value]).filter(item => allowed.includes(item));
+  values.pillars = listOf(body.pillars, v.pillars);
+  values.support_types = listOf(body.support_types, v.supportTypes);
+  return values;
+}
+const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage = '/contact' }) => ({
+  title: 'Contact', content, type, values, errors, gift, sourcePage, contactKey: contactKeyFor(type),
+  pillars: v.pillars, types: v.types, supportTypes: v.supportTypes,
+});
+// Map markers for the home preview and the impact map: the Honiara team base plus approved sites,
+// spread apart where they would overlap.
+async function mapData(db) {
+  const mapHeadquarters = { ...islandMap.headquarters, position: islandMap.placeOnMap(islandMap.headquarters.lon, islandMap.headquarters.lat) };
+  const sites = await publicMapSites(db);
+  const positions = islandMap.spreadMarkers([mapHeadquarters.position], sites.map(site => islandMap.placeOnMap(site.public_longitude, site.public_latitude)));
+  return { mapHeadquarters, mapSites: sites.map((site, index) => ({ ...site, position: positions[index] })) };
+}
 function mountPublic(app, { db, config, storage }) {
   app.get('/', async (req, res) => {
-    const mapHeadquarters = { ...islandMap.headquarters, position: islandMap.placeOnMap(islandMap.headquarters.lon, islandMap.headquarters.lat) };
-    const sites = await publicMapSites(db);
-    const positions = islandMap.spreadMarkers([mapHeadquarters.position], sites.map(site => islandMap.placeOnMap(site.public_longitude, site.public_latitude)));
-    const mapSites = sites.map((site, index) => ({ ...site, position: positions[index] }));
+    const { mapHeadquarters, mapSites } = await mapData(db);
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
   });
   const pages = {
     privacy: ['Privacy', 'Care for people includes care for their data', 'Inquiry details are used to respond to your request and manage our relationship with you. Newsletter subscription is optional. Field photos require recorded consent; staff can withdraw them from public view. Contact SRCA to request access, correction, or removal. Final organizational contact details and retention periods must be confirmed before launch.'],
   };
   for (const [slug, [title, heading, description]] of Object.entries(pages)) app.get(`/${slug}`, (req, res) => res.render('page', { title, heading, description }));
-  app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content }));
+  app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image('about-founders.webp'), team: image('about-team.webp'), fieldOfficers: image('about-field-officers.webp') } }));
   app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db) }));
-  app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*') }));
+  app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`work-${id}.webp`) || image(`pillar-${id}.webp`)])), repairImages: { before: image('repair-before.webp'), after: image('repair-after.webp') } }));
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
@@ -44,14 +70,47 @@ function mountPublic(app, { db, config, storage }) {
     res.render('initiative', { title: initiative.name, initiative, latest });
   });
   app.get('/impact-map', async (req, res) => {
-    const initiatives = await db('initiatives as i').where({ 'i.active': true }).whereExists(db('field_entries as e').whereRaw('e.initiative_id = i.id').where('e.status', 'approved')).select('i.*');
-    res.render('map', { title: 'Impact map', initiatives });
+    const { mapHeadquarters, mapSites } = await mapData(db);
+    const sites = await publicSites(db);
+    const photos = await publicPhotos(db);
+    // Newest approved, consented photo for each site (publicPhotos is newest first).
+    const sitePhotos = {};
+    photos.forEach(photo => { sitePhotos[photo.slug] ||= photo; });
+    const pillarResults = await Promise.all(Object.keys(content.pillars).map(async id => ({ id, metrics: await publicMetrics(db, id), sites: sites.filter(site => site.pillar_id === id).length })));
+    res.render('map', { title: 'Impact', content, banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
   });
-  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved' }));
+  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image('involved-banner.webp') }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
-  app.get('/contact', (req, res) => res.render('contact', { title: 'Contact', type: v.types.includes(req.query.type) ? req.query.type : 'other', gift: giftFrom(req.query), sourcePage: '/contact', pillars: v.pillars, types: v.types, supportTypes: v.supportTypes }));
-  app.post('/inquiries', rateLimit(db, config, 'inquiry', 10), async (req, res) => { await submitInquiry(db, req.body); res.redirect(303, '/contact/thank-you'); });
-  app.get('/contact/thank-you', (req, res) => res.render('message', { title: 'Thank you', message: 'Your inquiry has been received. Our staff can now review and respond to it.' }));
+  app.get('/contact', (req, res) => {
+    // Get involved paths and the home donate box link here with ?type=, &support=, &pillar= and gift details.
+    const type = v.types.includes(req.query.type) ? req.query.type : 'other';
+    const gift = giftFrom(req.query);
+    const values = {
+      support_types: v.supportTypes.includes(req.query.support) ? [req.query.support] : gift ? ['funding'] : [],
+      pillars: v.pillars.includes(req.query.pillar) ? [req.query.pillar] : [],
+      giving_range: givingRangeFor(gift),
+      message: gift ? `I'd like to give $${gift.amount.toLocaleString('en-US')}${gift.frequency === 'monthly' ? ' every month.' : ' as a one-time gift.'}` : '',
+    };
+    res.render('contact', contactView({ type, values, gift }));
+  });
+  app.post('/inquiries', rateLimit(db, config, 'inquiry', 10), async (req, res) => {
+    const body = req.body || {};
+    const type = v.types.includes(body.type) ? body.type : 'other';
+    if (!body.website) {
+      const errors = inquiryErrors(body);
+      if (Object.keys(errors).length) {
+        const source = typeof body.source_page === 'string' && body.source_page.startsWith('/') && !body.source_page.startsWith('//') ? body.source_page.slice(0, 200) : '/contact';
+        return res.status(400).render('contact', contactView({ type, values: formValues(body), errors, sourcePage: source }));
+      }
+    }
+    await submitInquiry(db, body);
+    res.redirect(303, `/contact/thank-you?type=${type}`);
+  });
+  app.get('/contact/thank-you', (req, res) => {
+    const type = v.types.includes(req.query.type) ? req.query.type : 'other';
+    const key = contactKeyFor(type);
+    res.render('thank-you', { title: 'Thank you', content, person: key ? content.contacts[key] : null });
+  });
   app.get('/media/:id', async (req, res) => {
     if (!/^[a-f0-9-]{36}$/i.test(req.params.id)) return res.sendStatus(404);
     const approved = (await publicPhotos(db, req.params.id)).length > 0;

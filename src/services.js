@@ -3,6 +3,28 @@ const v = require('./validation');
 const { audit } = require('./security');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
+// Field-by-field check of a public inquiry, so the form can show every problem next to its field.
+// submitInquiry below repeats these rules and remains the authority before anything is saved.
+function inquiryErrors(body) {
+  const errors = {};
+  const check = (field, rule, message) => { try { rule(); } catch (error) { errors[field] = message || error.message; } };
+  const type = v.types.includes(body.type) ? body.type : null;
+  check('type', () => v.choice(body.type, v.types, 'inquiry type'), 'Choose what best describes you.');
+  check('name', () => v.text(body.name, 'name', 120), 'Enter your name (up to 120 characters).');
+  check('email', () => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.text(body.email, 'email', 254))) throw fail('Enter a valid email address.'); });
+  check('country', () => v.text(body.country, 'country', 100), 'Enter your country or state.');
+  check('message', () => v.text(body.message, 'message', 4000), 'Tell us a little about how you’d like to help (up to 4,000 characters).');
+  check('pillars', () => v.list(body.pillars, v.pillars, 'at least one focus area'), 'Choose at least one focus area.');
+  check('support_types', () => v.list(body.support_types, v.supportTypes, 'at least one type of support'), 'Choose at least one way to help.');
+  check('consent', () => { if (body.consent !== 'yes') throw fail('Please agree so we can store your details and reply.'); });
+  check('phone', () => v.text(body.phone || '', 'phone', 60, false));
+  check('organization', () => v.text(body.organization || '', 'organization', 150, false));
+  check('organization_role', () => v.text(body.organization_role || '', 'role', 150, false));
+  check('university_program', () => v.text(body.university_program || '', 'university and program', 200, type === 'university'), 'Enter your university and program.');
+  check('giving_range', () => v.text(body.giving_range || '', 'giving range', 80, ['donor', 'funder'].includes(type)), 'Choose a giving range, or “Prefer to discuss”.');
+  return errors;
+}
+
 async function submitInquiry(db, body) {
   if (body.website) return { accepted: true }; // Honeypot: never create a CRM record for a filled hidden field.
   const email = v.text(body.email, 'email', 254).toLowerCase();
@@ -134,16 +156,20 @@ async function publicMetrics(db, pillar) {
   const row = await query.select(db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people, count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits, count(*)::int as entries, max(e.occurred_on)::text as as_of")).first();
   return row;
 }
-// Map sites for the public home page: active projects with a project-level public location and at least one
-// approved field entry. Uses the same approval rules as publicMetrics; raw field GPS is never used.
-async function publicMapSites(db) {
+// Public project and business sites: active initiatives with at least one approved field entry, with
+// their approved totals. Uses the same approval rules as publicMetrics; raw field GPS is never used.
+async function publicSites(db) {
   return db('initiatives as i').join('field_entries as e', function () { this.on('e.initiative_id', 'i.id').andOnVal('e.status', 'approved'); })
-    .where('i.active', true).whereNotNull('i.public_latitude').whereNotNull('i.public_longitude')
+    .where('i.active', true)
     .groupBy('i.id').orderBy('i.name')
     .select('i.slug', 'i.name', 'i.kind', 'i.pillar_id', 'i.locality', 'i.summary', 'i.is_demo', 'i.public_latitude', 'i.public_longitude',
       db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people"),
       db.raw("count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits"),
       db.raw('count(*)::int as entries'), db.raw('max(e.occurred_on)::text as as_of'));
+}
+// Map sites: public sites that also have a project-level public location.
+async function publicMapSites(db) {
+  return (await publicSites(db)).filter(site => site.public_latitude !== null && site.public_longitude !== null);
 }
 async function publicPhotos(db, assetId) {
   const query = db('entry_assets as a').join('field_entries as e', 'e.id', 'a.entry_id').join('initiatives as i', 'i.id', 'e.initiative_id')
@@ -153,7 +179,7 @@ async function publicPhotos(db, assetId) {
         this.whereExists(db('asset_consents as ac').whereRaw('ac.asset_id = a.id'))
           .whereNotExists(db('asset_consents as ac').join('consents as c', 'c.id', 'ac.consent_id').whereRaw('ac.asset_id = a.id').whereNotNull('c.withdrawn_at'));
       });
-    }).select('a.id', 'a.alt_text', 'i.name').orderBy('a.created_at', 'desc');
+    }).select('a.id', 'a.alt_text', 'i.name', 'i.slug').orderBy('a.created_at', 'desc');
   return assetId ? query.where('a.id', assetId) : query.limit(50);
 }
-module.exports = { submitInquiry, validateEntry, submitEntry, reviewEntry, publicMetrics, publicMapSites, publicPhotos, fail };
+module.exports = { submitInquiry, inquiryErrors, validateEntry, submitEntry, reviewEntry, publicMetrics, publicSites, publicMapSites, publicPhotos, fail };

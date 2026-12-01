@@ -1,0 +1,11 @@
+<%# One public contact person (src/content.js contacts). Shows the team until SRCA supplies an approved name. %>
+<% const tag = locals.href ? 'a' : 'article'; %>
+<<%= tag %> class="contact-card<%= locals.current ? ' is-current' : '' %><%= locals.href ? ' is-link' : '' %>"<% if (locals.href) { %> href="<%= href %>" data-switch-type="<%= switchType %>"<%= locals.current ? ' aria-current="true"' : '' %><% } %>>
+  <span class="contact-avatar" aria-hidden="true"><% if (person.name) { %><%= person.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('') %><% } else { %><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg><% } %></span>
+  <div>
+    <% if (person.name) { %><h3><%= person.name %></h3><p class="contact-role"><%= person.role %></p><% } else { %><h3><%= person.team || person.role %></h3><% } %>
+    <p><%= person.helpsWith %>.</p>
+    <% if (person.email && !locals.href) { %><a class="quiet-link" href="mailto:<%= person.email %>"><%= person.email %></a><% } else if (person.email) { %><span class="quiet-link"><%= person.email %></span><% } %>
+    <% if (locals.href) { %><span class="contact-switch" aria-hidden="true"><%= locals.current ? 'Selected ✓' : 'Switch to this →' %></span><% } %>
+  </div>
+</<%= tag %>>

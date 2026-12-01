@@ -1,0 +1,44 @@
+<%# Interactive island map (public/island-map.js). Needs content, mapSites, mapHeadquarters and sitePhotos (slug → approved, consented photo). Without JavaScript every marker is a plain link. %>
+<div class="island-map" data-island-map>
+  <div class="map-layout">
+    <div class="map-frame">
+      <div class="map-filter-rows">
+        <div class="map-filters" role="group" aria-label="Show work by focus area">
+          <button type="button" class="map-filter is-active" data-filter="all" aria-pressed="true">All areas</button>
+          <% Object.entries(content.pillars).forEach(([id, p]) => { %><button type="button" class="map-filter" data-filter="<%= id %>" aria-pressed="false"><span class="dot dot-<%= id %>" aria-hidden="true"></span><%= p.name %></button><% }) %>
+        </div>
+        <div class="map-filters" role="group" aria-label="Show projects or businesses">
+          <button type="button" class="map-filter is-active" data-kind="all" aria-pressed="true">Projects &amp; businesses</button>
+          <button type="button" class="map-filter" data-kind="project" aria-pressed="false">Projects</button>
+          <button type="button" class="map-filter" data-kind="business" aria-pressed="false">Businesses</button>
+        </div>
+      </div>
+      <div class="map-canvas">
+        <img src="/assets/images/solomon-islands.svg" alt="Map of the Solomon Islands showing where SRCA works" width="1000" height="734">
+        <a class="map-marker hq" href="/about" style="left:<%= mapHeadquarters.position.left %>%;top:<%= mapHeadquarters.position.top %>%" data-name="<%= mapHeadquarters.name %>" data-pillar="hq" data-kind="hq" data-locality="<%= mapHeadquarters.locality %>" data-summary="SRCA’s local team works from Honiara, the capital, on Guadalcanal." data-link="/about" data-link-label="About SRCA"><span class="visually-hidden"><%= mapHeadquarters.name %>, <%= mapHeadquarters.locality %></span></a>
+        <% mapSites.forEach(site => { const p = content.pillars[site.pillar_id]; const photo = sitePhotos[site.slug]; %>
+        <a class="map-marker pillar-dot-<%= site.pillar_id %><%= site.kind === 'business' ? ' is-business' : '' %>" href="/initiatives/<%= site.slug %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%" data-name="<%= site.name %>" data-pillar="<%= site.pillar_id %>" data-kind="<%= site.kind %>" data-pillar-name="<%= p ? p.name : '' %>" data-locality="<%= site.locality %>" data-summary="<%= site.summary %>" data-visits="<%= site.visits %>" data-people="<%= site.people %>" data-as-of="<%= site.as_of %>" data-demo="<%= site.is_demo ? 'yes' : 'no' %>" data-link="/initiatives/<%= site.slug %>" data-link-label="View <%= site.kind === 'business' ? 'business' : 'project' %>"<% if (photo) { %> data-photo="/media/<%= photo.id %>" data-photo-alt="<%= photo.alt_text %>"<% } %>><span class="visually-hidden"><%= site.name %>, <%= site.locality %></span></a>
+        <% }) %>
+      </div>
+      <p class="map-legend"><span><span class="dot dot-hq" aria-hidden="true"></span>SRCA team base</span><% Object.entries(content.pillars).forEach(([id, p]) => { %><span><span class="dot dot-<%= id %>" aria-hidden="true"></span><%= p.name %></span><% }) %><span><span class="dot dot-business" aria-hidden="true"></span>Business (square)</span></p>
+    </div>
+    <aside class="map-panel" aria-live="polite">
+      <div class="map-panel-default">
+        <p class="eyebrow">ACROSS THE ISLANDS</p>
+        <p class="map-big"><span class="stat-value"><%= mapSites.length %></span> <span><%= mapSites.length === 1 ? 'site' : 'sites' %> with approved results</span></p>
+        <% if (!mapSites.length) { %><p>Project and business sites appear here as soon as staff approve their first field entry. Our team is based in Honiara.</p><% } else { %><p>Select a point on the map, or choose from the list.</p><% } %>
+        <ul class="map-site-list"><% mapSites.forEach(site => { %><li data-pillar="<%= site.pillar_id %>" data-kind="<%= site.kind %>"><a href="/initiatives/<%= site.slug %>" data-site="<%= site.slug %>"><span class="dot dot-<%= site.pillar_id %><%= site.kind === 'business' ? ' is-business' : '' %>" aria-hidden="true"></span><%= site.name %><small><%= site.locality %></small></a></li><% }) %></ul>
+      </div>
+      <div class="map-panel-detail" hidden>
+        <button type="button" class="map-close text-button">← All sites</button>
+        <img class="map-detail-photo" alt="" hidden>
+        <span class="tag map-detail-pillar"></span>
+        <h3 class="map-detail-name"></h3>
+        <p class="map-detail-locality muted"></p>
+        <p class="map-detail-summary"></p>
+        <dl class="map-detail-stats"></dl>
+        <a class="button small map-detail-link" href="#">View project →</a>
+      </div>
+    </aside>
+  </div>
+</div>

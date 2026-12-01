@@ -1,6 +1,21 @@
 <%- include('partials/header') %>
 <section class="page-intro compact about-intro"><img class="about-logo" src="/assets/images/logo-full.webp" width="760" height="219" alt="Solomon Rise &amp; Care Association (SRCA)"><p class="eyebrow">ABOUT SRCA</p><h1>Bridging the gap between<br>need and opportunity.</h1><p class="lead"><%= content.organization.mission %></p></section>
+<% if (aboutImages.founders) { %>
+<section class="about-founders" aria-labelledby="founders-heading">
+  <img src="<%= aboutImages.founders %>" alt="<%= content.photos.founders.alt %>" width="1200" height="800" loading="lazy">
+  <div><p class="eyebrow">OUR FOUNDERS</p><h2 id="founders-heading"><%= content.founders.names %></h2><p class="lead"><%= content.founders.summary %></p><p><%= content.founders.detail %></p></div>
+</section>
+<% } %>
 <div class="card-grid"><% content.organization.facts.forEach(f => { %><article class="card"><h2 class="card-title"><%= f.title %></h2><p><%= f.text %></p></article><% }) %></div>
+<% if (aboutImages.team) { %>
+<section class="about-team" aria-labelledby="team-heading">
+  <div class="section-heading"><div><p class="eyebrow">OUR TEAM</p><h2 id="team-heading">Local people, serving locally.</h2></div><p>A team based in Honiara runs the work every day, with field officers who visit families and record results.</p></div>
+  <div class="about-team-photos">
+    <figure><img src="<%= aboutImages.team %>" alt="<%= content.photos.team.alt %>" width="1200" height="800" loading="lazy"><figcaption>The SRCA team in Honiara</figcaption></figure>
+    <% if (aboutImages.fieldOfficers) { %><figure><img src="<%= aboutImages.fieldOfficers %>" alt="<%= content.photos.fieldOfficers.alt %>" width="800" height="1000" loading="lazy"><figcaption>SRCA field officers</figcaption></figure><% } %>
+  </div>
+</section>
+<% } %>
 <%- include('partials/glance', { content }) %>
 <section class="section"><div class="section-heading"><div><p class="eyebrow">THE SOLOMON ISLANDS</p><h2>Why this work matters.</h2></div><p><%= content.country.issues %></p></div>
 <div class="stat-band country"><% content.country.stats.forEach(s => { %><article class="stat"><span class="stat-value"><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %></div>
