@@ -152,6 +152,44 @@ test('business pitches validate, save privately with a reference, and only edito
   assert.ok(await db('audit_events').where({ action: 'pitch.reviewed', entity_id: pitch.id }).first());
 });
 
+test('a filled honeypot looks accepted to bots but saves no inquiry, contact or pitch', async () => {
+  await db('business_pitches').del();
+  const agent = request.agent(app);
+  const contactPage = await agent.get('/contact').expect(200);
+  assert.match(contactPage.text, /name="website"/);
+  const sent = await agent.post('/inquiries').type('form').send(inquiryInput({ _csrf: csrf(contactPage.text), email: 'bot@example.test', website: 'https://spam.example' })).expect(303);
+  assert.match(sent.headers.location, /^\/contact\/thank-you/);
+  assert.equal((await db('inquiries').count('* as count').first()).count, '0');
+  assert.equal((await db('contacts').count('* as count').first()).count, '0');
+  const pitchPage = await agent.get('/businesses/pitch').expect(200);
+  assert.match(pitchPage.text, /name="website"/);
+  const pitched = await agent.post('/businesses/pitch').type('form').send({ _csrf: csrf(pitchPage.text), submitter_name: 'Bot', phone: '+677 555 0199', province: 'Malaita', title: 'Spam', idea: 'Spam idea.', customers: 'Nobody.', stage: 'idea', consent: 'yes', website: 'https://spam.example' }).expect(303);
+  assert.match(pitched.headers.location, /^\/businesses\/pitch\/thank-you/);
+  assert.equal((await db('business_pitches').count('* as count').first()).count, '0');
+});
+
+test('inquiries are limited to 10 and pitches to 5 per visitor in a window, and blocked sends save nothing', async () => {
+  await db('business_pitches').del();
+  const agent = request.agent(app);
+  const token = csrf((await agent.get('/contact').expect(200)).text);
+  for (let n = 1; n <= 10; n += 1) {
+    await agent.post('/inquiries').type('form').send(inquiryInput({ _csrf: token, email: `sender${n}@example.test` })).expect(303);
+  }
+  const blocked = await agent.post('/inquiries').type('form').send(inquiryInput({ _csrf: token, email: 'sender11@example.test' })).expect(429);
+  assert.match(blocked.text, /Too many attempts/);
+  assert.equal((await db('inquiries').count('* as count').first()).count, '10');
+  assert.equal(await db('contacts').where({ email: 'sender11@example.test' }).first(), undefined);
+  // Each form has its own counter, so a busy contact form does not block pitches.
+  const pitch = n => ({ _csrf: token, submitter_name: `Founder ${n}`, phone: `+677 555 01${10 + n}`, province: 'Guadalcanal', title: `Idea ${n}`, idea: 'A synthetic business idea.', customers: 'Local families.', stage: 'idea', consent: 'yes' });
+  for (let n = 1; n <= 5; n += 1) await agent.post('/businesses/pitch').type('form').send(pitch(n)).expect(303);
+  await agent.post('/businesses/pitch').type('form').send(pitch(6)).expect(429);
+  assert.equal((await db('business_pitches').count('* as count').first()).count, '5');
+  // Once the window has passed, the visitor can send again.
+  await db('request_limits').update({ reset_at: db.raw("now() - interval '1 second'") });
+  await agent.post('/inquiries').type('form').send(inquiryInput({ _csrf: token, email: 'later@example.test' })).expect(303);
+  await db('business_pitches').del();
+});
+
 test('field app canonical URL redirects once and serves the signed-in field workspace', async () => {
   await request(app).get('/field').expect(302).expect('Location', '/field/');
   await request(app).get('/field/').expect(302).expect('Location', '/login');
