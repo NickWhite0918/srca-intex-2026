@@ -98,6 +98,36 @@ BEGIN;
     ALTER TABLE inquiries ADD CONSTRAINT inquiries_submitted_sender_check CHECK
       (sender_snapshot_source <> 'submitted' OR (sender_name IS NOT NULL AND sender_email IS NOT NULL));
 
+    CREATE TABLE business_pitches (
+      id uuid PRIMARY KEY,
+      reference text NOT NULL UNIQUE,
+      submitter_name text NOT NULL,
+      phone text NOT NULL DEFAULT '',
+      email text,
+      province text NOT NULL,
+      community text NOT NULL DEFAULT '',
+      title text NOT NULL,
+      idea text NOT NULL,
+      customers text NOT NULL,
+      needs text NOT NULL DEFAULT '',
+      startup_cost_sbd numeric(12,2) CHECK (startup_cost_sbd >= 0),
+      jobs_estimate integer CHECK (jobs_estimate BETWEEN 0 AND 1000),
+      stage text NOT NULL CHECK (stage IN ('idea','started','running')),
+      pillar_id text REFERENCES pillars(id),
+      experience text NOT NULL DEFAULT '',
+      status text NOT NULL DEFAULT 'New' CHECK (status IN ('New','Reviewing','Shortlisted','Not now')),
+      staff_note text NOT NULL DEFAULT '',
+      reviewed_by uuid REFERENCES staff_users(id),
+      reviewed_at timestamptz,
+      consented_at timestamptz NOT NULL,
+      version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CHECK (length(trim(submitter_name)) > 0 AND length(trim(title)) > 0),
+      CHECK (email IS NULL OR email = lower(email)),
+      CHECK (email IS NOT NULL OR length(trim(phone)) > 0)
+    );
+    CREATE INDEX business_pitches_status_idx ON business_pitches (status, created_at DESC);
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;
