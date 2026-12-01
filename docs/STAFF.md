@@ -1,0 +1,55 @@
+# Staff invitations and access
+
+Only an authenticated **admin** can open `/admin/staff` (Manage staff in the staff navigation). Website roles are separate from AWS or GitHub access.
+
+1. Enter a teammate's name and email, then choose viewer, editor or admin. Viewer is the default. Create an invitation link.
+2. Copy the private link and send it directly to that person. **No email is sent automatically**: a verified mail provider/domain is still pending. The link appears only in this response; replacing it creates a new one and invalidates the previous link.
+3. The recipient opens the link while signed out (or in a private window), chooses and confirms a 12–200-character password, then enrolls their own authenticator. An existing authenticated admin cannot accept an invitation for someone else.
+4. The authenticator's six-digit code must verify before any staff access is granted. Abandoned MFA enrollment can be resumed by signing in with the new password.
+
+Links expire after **48 hours**, are single use, and can be revoked or replaced by an admin. Only a SHA-256 digest of a 256-bit random token is stored. Tokens travel in the URL fragment, then a CSRF-protected POST body; the browser removes the fragment immediately. They never belong in logs, screenshots, tickets, GitHub or Notion. Treat the link like a temporary password. Without JavaScript, paste the code after `#` into the invitation code form.
+
+## Roles and account status
+
+- Viewer reads staff records/reports; existing viewer restrictions remain enforced by the shared server guards.
+- Editor can also work on CRM records, field submissions and reviews. Staff administration remains admin-only.
+- Admin can also manage staff, export CSV and use guarded CRM deletion. Grant this only when needed.
+
+Role/status changes show a confirmation page and require its checkbox. Stale account versions fail with 409. Changes invalidate existing password-pending/MFA-pending and authenticated sessions, including after disable then restore. Every request loads the current role and status. Disabling preserves all work and relationships; no staff-delete route is provided. Another admin must change your own role/status, and at least one active admin must remain. Staff mutations serialize a last-admin check and recheck the acting administrator inside their transaction.
+
+Admins never choose or view recipients' passwords or MFA keys. Existing accounts, including disabled ones, cannot be replaced by an invitation. Re-enable them through Manage staff. Password recovery and lost-authenticator recovery are not included in this feature; use a verified operator process rather than sharing credentials or adding an authentication bypass. The interactive `npm run staff:create` remains available for initial provisioning.
+
+## Incremental migration and data dictionary
+
+Back up shared data, then run `npm run db:migrate` as the migration owner. Apply only new migration `202612010002_staff_invitations.js` after the current history. On AWS select `PGOPTIONS='-c role=srca_migrators'`, keep verified TLS and close the deployment tunnel afterward. Deploy the application after the additive migration. Existing staff, passwords, encrypted MFA and work are retained. Existing version-1 sessions remain compatible until their account access changes. Do not run the destructive down migration during an application rollback.
+
+| Table / columns | Meaning |
+|---|---|
+| staff_users.version | Positive optimistic version for role/status edits; default 1 |
+| staff_users.auth_version | Positive session epoch; changes on role/status mutation; default 1 |
+| staff_invitations.id | UUID invitation identifier |
+| email, display_name, role | Normalized recipient email, name and role bound by the administrator |
+| token_hash | Unique SHA-256 invitation digest; plaintext token is never persisted |
+| created_by, created_at, expires_at | Inviting staff FK and UTC timestamps; 48-hour lifetime |
+| accepted_by, accepted_at | New staff FK and acceptance time; accepted token cannot be reused |
+| revoked_by, revoked_at | Revoking admin FK and timestamp; revoked token cannot be used |
+| version | Optimistic invitation version for replacement/revocation |
+
+The partial unique email index allows at most one unaccepted, unrevoked invitation per email; expired outstanding invitations can be replaced or revoked. Accepted/revoked records remain as history. Existing `staff_users.email` uniqueness prevents duplicate accounts. All IDs and state changes are audited without email, name, token, password or MFA material in audit payloads.
+
+```mermaid
+erDiagram
+  STAFF_USERS ||--o{ STAFF_INVITATIONS : creates
+  STAFF_USERS o|--o{ STAFF_INVITATIONS : accepts
+  STAFF_USERS o|--o{ STAFF_INVITATIONS : revokes
+```
+
+`db/schema.sql` is generated from all migrations for a **new empty database**. Use incremental migrations for shared environments.
+
+## Verification and demo
+
+Use a dedicated `_test` database only. `npm run check`, `npm test` and `npm run test:staff-browser` cover synthetic invitation/acceptance, private MFA, authorization, CSRF, bad/duplicate input, expiry, revoke/replace/replay, concurrent acceptance, confirmation/version checks, concurrent administrator changes and session revocation. The browser script exercises desktop Chromium and iPhone WebKit emulation and audits the authenticated Manage staff page against the team's ≥90 accessibility target. Artifacts go to ignored `artifacts/staff-qa/`. This is not physical-phone or independent acceptance evidence.
+
+Demo: admin → Manage staff → invite viewer → send the private link → recipient sets password and MFA → admin reviews/changes role → recipient signs in again → disable/restore. Do not use real teammates as automated test fixtures or publish invitation links as evidence.
+
+Local verification on December 1, 2026: five staff integration groups passed; desktop Chromium and iPhone WebKit invitation/password/MFA/access flows passed; authenticated Manage staff Lighthouse accessibility scored **100**. These checks used synthetic local accounts, not production invitations.

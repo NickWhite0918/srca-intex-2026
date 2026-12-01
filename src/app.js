@@ -7,6 +7,7 @@ const { Pool } = require('pg');
 const PgStore = require('connect-pg-simple')(session);
 const { safeEqual } = require('./security');
 const { mountAuth } = require('./routes/auth');
+const { mountStaff } = require('./routes/staff');
 const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
@@ -42,7 +43,8 @@ function createApp({ config, db }) {
   app.use(express.json({ limit: '96kb' }));
   app.use(async (req, res, next) => {
     try {
-      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role').where({ id: req.session.userId, active: true }).first() : null;
+      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version').where({ id: req.session.userId, active: true }).first() : null;
+      if (req.user && req.user.auth_version !== (req.session.authVersion || 1)) req.user = null;
       if (!req.user) delete req.session.userId;
       req.session.csrf ||= crypto.randomBytes(32).toString('hex');
       res.locals.user = req.user;
@@ -58,6 +60,7 @@ function createApp({ config, db }) {
   });
   const storage = createStorage(config);
   mountAuth(app, { db, config });
+  mountStaff(app, { db, config });
   mountPublic(app, { db, config, storage });
   mountAdmin(app, { db, config });
   mountField(app, { db, config, storage });

@@ -10,7 +10,7 @@ Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 fir
 | Application / environment | `srca-intex` / `srca-intex-web` |
 | Environment ID | `e-wmut2e9bjw` |
 | EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
-| Deployed application version / source commit | `crm-e89dd7f-20261130` / `e89dd7fd84353ea4c8ef5a32a5b7580b613dcebe` |
+| Deployed application version / source commit | `staff-76f2d71-20261201` / `0f15941b8400d49c8bd8d8210171701cff7ade51` |
 | Platform | Node 24 on AL2023, 6.12.4 |
 | Infrastructure stack | `srca-intex-core` |
 | VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |
@@ -110,3 +110,36 @@ After Nick's action-time approval, role `srca-tanner-operator` was created in ac
 The saved trust and permissions were read back and matched the approved files. AWS Access Analyzer validation returned no findings for all three prepared policy documents; eight allow/deny simulations passed before application. No application version, capacity, database rows, table definitions, user passwords or MFA devices were changed by this final role grant. Direct IAM users remain blocked.
 
 Tanner's successful source-account role switch, database connection and deployment remain pending his acceptance. His source user also needs AssumeRole permission, and must sign in with MFA. See [OPERATORS.md](OPERATORS.md) for the ready-to-send sign-in link, source-account permission template, private connection and deployment workflow.
+
+
+## Public-page refinements deployed — December 1, 2026
+
+[Jackson's PR #9](https://github.com/NickWhite0918/srca-intex-2026/pull/9) was merged and deployed from `3a353204d3b66ba4caf4969572b4c8cd7857d167` as **public-3a35320-20261201**. Source: `srca/public-3a35320-20261201.zip` in the existing EB source bucket; 2,273,160 bytes; SHA-256 `e24c0ad788d388eacf85c287d6c21377c063901a5f20ea9f0c182f1a99e5a302`. The uploaded bytes were downloaded from S3 and matched before deployment. No database migration, dependency, capacity or IAM change was needed.
+
+This release adds SRCA photos, Our Work storytelling, the dedicated interactive Impact page, Get Involved paths, improved inquiry validation/retention and current favicons. Nick explicitly confirmed the supplied photos are cleared for public website use, including identifiable people/children. The field shell advances to v3 and retains IndexedDB queues. Integration review removed a duplicate form helper and contained animated WASH cards after an iPhone overflow failure.
+
+Existing evidence was reused at Nick's request: 16 integration groups, signed-in desktop/iPhone WebKit CRM checks, public-page/map/form/no-JS flows and desktop offline photo save/reload/sync without duplicates. CRM/Home/Impact/Contact accessibility scored 100; Our Work scored 96. The last icon-filename follow-up was included without another full test cycle. Physical-phone acceptance and measured slow-3G timing remain separate. The funding-source wording discrepancy between client materials still needs client clarification.
+
+Live release verification: AWS Ready / Green / Ok on the existing instance, CPU credits standard; readiness, public pages, current icons and v3 worker returned 200. HTTP redirected to HTTPS; signed-out CRM and field pages redirected to login. The deployed Impact map opened Honiara details in the browser. No real inquiry was submitted. The preceding public-36e9f19-20261130 application version remains available for rollback. Trello was untouched.
+
+
+## Business pitches deployed — December 1, 2026
+
+[Jackson's PR #10](https://github.com/NickWhite0918/srca-intex-2026/pull/10) was retargeted to main after PR #9, merged as `a21ce9515907a36406c5a16b4856139f60e9ba28`, and deployed as **pitches-a21ce95-20261201**. Source key: `srca/pitches-a21ce95-20261201.zip` in the existing EB source bucket. The 2,509,998-byte source ZIP was downloaded again from S3 and matched SHA-256 `0f4ce0c987ca08243b8dc174330dfe50da75cf0fbc333986041c8f11421e076e` before use.
+
+Snapshot `srca-pre-pitches-a21ce95-20261201` reached **available** before migration. Using a deployment-only SSM tunnel and verified RDS TLS, the operator applied exactly `202612010001_business_pitches.js` with `PGOPTIONS=-c role=srca_migrators`. Existing row counts in the 15 durable application tables were unchanged; sessions and rate-limit counters were excluded as transient. The new table owner is `srca_migrators`; app SELECT/INSERT/UPDATE/DELETE grants and an app-role read were verified. The app still cannot read Knex metadata. The tunnel was closed, and no passwords or personal records were logged.
+
+The release reached AWS Ready / Green / Ok on the existing instance with standard CPU credits. Live readiness, Businesses, the public pitch form, pitch JavaScript and banner returned 200; anonymous staff-pitch access redirected to login, and HTTP redirected to HTTPS. The actual public form rendered in the browser. No live pitch was submitted, no full test suite was rerun, and no fresh signed-in staff or physical-phone acceptance is claimed. Existing PR CI was green (17 integration groups reported by the PR). Nick explicitly requested reusing that evidence for speed.
+
+The generated SQL export and [business-pitch data dictionary](BUSINESS-PITCHES.md) now include the new table. No dependency or infrastructure-capacity change was needed. Application rollback can use `public-3a35320-20261201`; retain the additive table and do not run its destructive down migration. Trello was untouched.
+
+
+## Manage Staff deployed — December 1, 2026
+
+[PR #14](https://github.com/NickWhite0918/srca-intex-2026/pull/14) was merged as `0f15941b8400d49c8bd8d8210171701cff7ade51`. Its Git tree exactly matches feature commit `76f2d71454b10f351a704c1b329d3635c072d24a`, packaged and deployed as **staff-76f2d71-20261201**. Source key: `srca/staff-76f2d71-20261201.zip` in the existing EB bucket; 2,520,588 bytes; SHA-256 `bf65b9e71bff6facf11fe9c02be0ab9e50f35e3488b9495d9d627ec7cae8b69b`. The uploaded S3 bytes matched before use.
+
+Snapshot `srca-pre-staff-76f2d71-20261201` reached available before applying exactly `202612010002_staff_invitations.js`. The deployment-only SSM tunnel used verified RDS TLS and `PGOPTIONS=-c role=srca_migrators`. Counts in all 16 existing durable application tables were preserved. The new invitation table belongs to srca_migrators; runtime CRUD and an app-role read were verified, while Knex metadata remains inaccessible. The temporary tunnel was closed. Existing passwords, MFA and relationships were retained.
+
+AWS reported **Ready / Green / Ok** on the existing environment. Live readiness, invitation entry page, staff stylesheet and invitation script returned 200. Signed-out Manage staff redirected to login in the actual browser. No production invitation, password, MFA enrollment or role change was created for verification. Admins can now open `/admin/staff`; recipients set their own password and MFA from a one-time 48-hour link. Delivery is **copy/share**, not automatic email. See [STAFF.md](STAFF.md).
+
+Nick requested finishing without further broad testing. Reused the completed five local staff integration groups, four existing auth/CSRF/permission groups and desktop/iPhone WebKit account flows (Manage staff accessibility 100). GitHub syntax, integration tests and dependency audit had passed; its browser-install step was still running at merge. No repeated suite or physical-device acceptance is claimed. No dependency, capacity, mail-provider or IAM change was needed. Rollback application version: `pitches-a21ce95-20261201`; retain the additive schema instead of down-migrating. Trello was untouched.

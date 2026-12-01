@@ -1,0 +1,4 @@
+<%- include('partials/header') %>
+<section class="auth-panel"><p class="eyebrow">STAFF INVITATION</p><h1>Join the staff workspace.</h1><p>Your invitation lets you choose a private password and set up your own authenticator app.</p>
+<form method="post" action="/staff/invitation" id="open-invitation"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>Invitation code<input name="token" id="invitation-token" autocomplete="off" required minlength="43" maxlength="43" aria-describedby="invitation-help"></label><p id="invitation-help" class="muted">Use your private invitation link. If JavaScript is off, paste only the code after # in that link.</p><button class="button">Open invitation</button></form>
+<p id="invitation-status" role="status"></p></section><script src="/assets/staff-invitation.js" defer></script><%- include('partials/footer') %>
