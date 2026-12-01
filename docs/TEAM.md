@@ -34,4 +34,4 @@ The official brief lists the final project deadline as Thursday December 3, 2026
 
 ## Shared AWS operator access
 
-Current scope: Tanner only, using his existing AWS account through a cross-account role. The mistakenly created direct IAM users are blocked; do not enable their console passwords. Jackson's and Tye's database logins are disabled. Tanner's personal database login and shared migration ownership are prepared, but his external Account/Arn and source permissions are required before role access can be granted. See [OPERATORS.md](OPERATORS.md). Never share Nick's login or the RDS administrator credential.
+Current scope: Tanner only, using his existing AWS account through a cross-account role. The mistakenly created direct IAM users are blocked; do not enable their console passwords. Jackson's and Tye's database logins are disabled. Tanner's personal database login, shared migration ownership and MFA-protected cross-account role are configured. His own source account must also permit the role switch; end-to-end teammate acceptance is pending. See [OPERATORS.md](OPERATORS.md). Never share Nick's login or the RDS administrator credential.

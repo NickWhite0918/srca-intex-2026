@@ -1,46 +1,72 @@
-# Tanner cross-account operator access
+# Tanner: AWS deployment and database access
 
-Current scope, corrected November 30, 2026: **Tanner only, using his existing AWS account**. Do not create passwords or enable the direct IAM users in this account.
+## Verified setup
 
-## Current verified state
+Nick approved Tanner-only cross-account access on November 30, 2026. The destination role `arn:aws:iam::024505387065:role/srca-tanner-operator` exists with the `SrcaTannerOperator` inline policy. Its trust and permissions were read back and compared with the approved policies. Maximum session duration is 3,600 seconds. No new AWS password or access key was created.
 
-- Direct IAM users `srca-jackson`, `srca-tye` and `srca-tanner` were created under a mistaken interpretation of the requested access method. All three now have an explicit deny-all policy and were removed from `srca-team-operators`. No personal cross-account role has been created yet.
-- PostgreSQL roles `srca_jackson` and `srca_tye` are NOLOGIN and their membership in `srca_migrators` was revoked. Their active database sessions were terminated if present.
-- Tanner's PostgreSQL login `srca_tanner` remains LOGIN with explicit SET ROLE access to `srca_migrators`. Its password remains private in `srca-intex/operators/srca-tanner`; the blocked direct IAM user cannot retrieve it.
-- The 19 existing public tables and owned sequences remain owned by shared NOLOGIN role `srca_migrators`. Future objects created by that role receive default runtime table/sequence grants. Runtime access to Knex migration metadata remains revoked.
-- Existing application data was preserved, runtime read access was checked and live `/readyz` returned 200 after the correction. The operator-only private database tunnel was closed.
+The role trusts exactly `arn:aws:iam::859142233241:user/student-admin`, pinned to UserId `AIDA4QCG6DSM3VVUAC6EA`, with MFA required. Those values were confirmed from Tanner's CloudShell screenshot. The policy files in `infra/tanner-*.json` record the applied destination configuration and the source-account permission template.
 
-The IAM users, old empty group, and private secrets were retained as inactive history; they were not permanently deleted. Do not reactivate them as a shortcut.
+Tanner has not yet demonstrated a successful role switch, database migration or deployment. Destination-side configuration and IAM policy simulations are verified; end-to-end teammate acceptance is still pending.
 
-## Information required from Tanner
+## Get in using your own account
 
-Tanner must sign into **his own** AWS account, open CloudShell and run:
+1. Sign in to account **859142233241** as **student-admin**, using your own password and MFA. If MFA is not enrolled, enable it for this IAM user, then sign out and back in using MFA.
+2. Open [Switch to SRCA Tanner](https://signin.aws.amazon.com/switchrole?account=024505387065&roleName=srca-tanner-operator&displayName=SRCA-Tanner). Account: **024505387065**. Role: **srca-tanner-operator**. Choose Switch Role.
+3. Select **Ohio / us-east-2**. Open a fresh CloudShell session after switching; a pre-existing source-account shell must not be mistaken for the destination role.
+4. Run `aws sts get-caller-identity`. Expect Account **024505387065** and an Arn beginning `arn:aws:sts::024505387065:assumed-role/srca-tanner-operator/`. This output contains identifiers, not passwords or tokens.
+
+AWS references: [console role switching](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-console.html), [cross-account access](https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html).
+
+### If switching is denied
+
+First verify the exact source account/user and sign in again with MFA. The source IAM user must also have `sts:AssumeRole` permission for the destination role. A source-account administrator can attach `infra/tanner-source-account-permission.json` to `student-admin` in **859142233241**. This is needed only if its existing permissions do not already allow the operation; an explicit deny or permissions boundary also has to be resolved by that administrator.
+
+Nick's destination account cannot change Tanner's source-account policy. Do not work around a denial by trusting the entire source account, removing MFA, enabling the old direct IAM users, creating long-term access keys or sharing Nick's credentials. Report the error text and `get-caller-identity` output, never session tokens, passwords or MFA seeds.
+
+## What the role permits
+
+- Upload/read release ZIPs under the existing EB source bucket's `srca/` prefix, create SRCA application versions and deploy versions to **srca-intex-web**.
+- Read deployment diagnostics and selected infrastructure metadata; use CloudShell in Ohio.
+- Open the approved SSM remote-host port-forward through instance **i-021c819f8e6e51003** and resume/end only the role session's own tunnels.
+- Retrieve only Tanner's private database credential, `srca-intex/operators/srca-tanner`.
+- Create project RDS snapshots named `srca-pre-*` before migrations.
+
+The role has no IAM administration or RDS instance-deletion permission. Migration privileges intentionally allow editing project tables and their data, including destructive SQL; use reviewed migrations and backups. Deploying application code also gives that code the existing app runtime's capabilities. Keep the first-week $35 budget and existing capacity; do not add resources or modify the unrelated lab.
+
+## Database connection and migrations
+
+RDS remains private. Database **srca** is at `srca-intex-core-database-pabofhkbdvvi.cxg2eyes4i01.us-east-2.rds.amazonaws.com:5432`. Tanner's personal database login is **srca_tanner**. Retrieve its password privately from its own Secrets Manager secret; never put it in Git, chat, screenshots or shared commands.
+
+Open a tunnel from a terminal running the destination role:
 
 ```sh
-aws sts get-caller-identity
+aws ssm start-session --region us-east-2 \
+  --target i-021c819f8e6e51003 \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters '{"host":["srca-intex-core-database-pabofhkbdvvi.cxg2eyes4i01.us-east-2.rds.amazonaws.com"],"portNumber":["5432"],"localPortNumber":["55449"]}'
 ```
 
-Provide only the **Account** and **Arn** fields. No password, access key, session token or MFA seed is needed. If the ARN ends in `:root`, Tanner needs an IAM/federated sign-in identity before console role switching. If it is an assumed-role ARN, identify the underlying IAM role and whether his home account permits `sts:AssumeRole`.
+Leave that terminal running. In a second terminal, configure the existing migration CLI with loopback host/port, database `srca`, user `srca_tanner`, its private password, `DB_SSL=true`, and `DB_TLS_SERVER_NAME` set to the actual RDS hostname above. Retain the bundled RDS CA and hostname verification. The Session Manager plugin is needed for a local AWS CLI; CloudShell includes it. Keep local secrets in ignored environment settings.
 
-Do not trust an entire external account or guess an ARN. The external identity and its MFA/federation behavior must be verified first. His source identity needs permission to assume the SRCA role, and the destination role must trust that exact identity.
-
-## Planned permission scope
-
-Once Tanner's source identity is known, prepare one cross-account role for the already-approved SRCA release deployment and database migration scope. Bind database-secret access explicitly to Tanner's secret; `aws:username` is not available for assumed-role sessions. Session Manager resume/end permissions must use the AWS session ownership tags and `aws:userid`, rather than the direct-user username pattern. Preserve MFA requirements using the mechanism appropriate to his verified identity.
-
-The former policy in `infra/team-operator-policy.json` is retained as the **inactive direct-user policy history**. It is not a ready-to-attach cross-account role policy. Cross-account trust and permissions have not been granted; do not claim Tanner can already sign in to this project.
-
-## Database migration rules
-
-Connect using Tanner's personal database login through the project SSM tunnel with RDS CA/hostname validation. Select the shared ownership role before schema changes:
+Use `PGOPTIONS='-c role=srca_migrators'` on migration connections, or explicitly select the role in SQL:
 
 ```sql
 SET ROLE srca_migrators;
 SELECT session_user, current_user;
 ```
 
-For the existing migration CLI use `PGOPTIONS=-c role=srca_migrators`. This was verified with the actual pg dependency against isolated PostgreSQL 18.6. Keep all future shared objects owned by the migration group; do not share or grant membership in `srca_owner`, which is an RDS administrator.
+Expected identities: `srca_tanner` / `srca_migrators`. The NOLOGIN migration group owns the 19 existing public tables and owned sequences. Future objects created by it receive default runtime grants. Runtime access to Knex metadata remains revoked. Do not grant membership in `srca_owner`, which is an RDS administrator.
 
-Use a current-main feature branch, reviewed incremental migrations and a dedicated local `_test` database. Back up the shared database before changes; snapshot `srca-pre-team-access-20261130` was available before the ownership setup. Never run the integration/browser suites or the generated create-schema SQL against shared RDS. Scope deployment changes to the existing SRCA environment and source prefix; retain the $35 first-week budget and unrelated lab resources.
+Use current-main feature branches, reviewed incremental migrations and a separate local `_test` database. Create and wait for a project snapshot before a shared schema change. Never run tests, seed/reset scripts, migration rollback or the generated create-schema SQL against shared RDS. Close your tunnel after work.
 
-The operational SQL in `infra/team-database-access.sql` records the initial bootstrap; `infra/team-access-correction.sql` records the subsequent restriction. Both have already been applied. They are not startup migrations and must not be blindly rerun.
+## Deploy a reviewed release
+
+Follow README and DEPLOYMENT.md. Package the reviewed merged source with `npm run package:aws`; upload its ZIP to a unique `srca/` key in `elasticbeanstalk-us-east-2-024505387065`. Create a unique application version in **srca-intex** and deploy that version to **srca-intex-web**. Verify the uploaded checksum, deployment health, HTTPS, core flows and standard CPU credits. Keep the previous working version for rollback. Do not change runtime secret references or run migrations automatically at startup.
+
+## Revocation, history and handoff
+
+To revoke destination access, an authorized account administrator removes the role trust/permissions and revokes active role sessions; database sessions and `srca_tanner` LOGIN/migration membership must be handled separately when revoking database access. Do not share this role with another person's source identity; authorize a separately scoped role for a future recipient.
+
+The wrongly created direct users `srca-jackson`, `srca-tye` and `srca-tanner` remain explicitly blocked and outside the old group. Jackson/Tye database logins remain NOLOGIN with migration membership revoked. Do not re-enable them. The old group and secrets are retained inactive history.
+
+`infra/team-operator-policy.json` is the inactive direct-user policy history, not the active role policy. `infra/team-database-access.sql` and `infra/team-access-correction.sql` record already-applied operations; never blindly rerun them. The active role files are the Tanner-specific JSON files. New owners should receive separately authorized access, verify it, then coordinate revocation of prior access; do not transfer passwords or MFA secrets.

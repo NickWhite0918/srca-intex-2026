@@ -1,0 +1,23 @@
+<%- include('partials/header') %>
+<section class="page-intro compact"><p class="eyebrow">ACCOUNTABILITY</p><h1>Trust grows<br>through openness.</h1><p class="lead">Here’s how SRCA is funded, how we decide who to help, and how every result on this site is checked before it’s published.</p></section>
+<div class="card-grid">
+  <article class="card"><h2 class="card-title">How we’re funded</h2><p>SRCA is funded mainly by Orchard Charities to date. We plan to grow our donor base over time and generate our own revenue through SRCA-owned businesses.</p></article>
+  <article class="card"><h2 class="card-title">How we decide who to help</h2><p>Local Church leaders, Relief Society sisters and ministering visits identify the families most in need. A local team based in Honiara runs the work.</p></article>
+  <article class="card"><h2 class="card-title">How results are checked</h2><p>Field staff record visits, people served and business numbers in our field app. Staff review every entry, and only approved entries count toward the results on this site.</p></article>
+</div>
+<section class="results-panel"><p class="eyebrow">LIVE, APPROVED RESULTS</p><h2>Counted only after<br>staff approval.</h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/impact-map">See approved project locations →</a></section>
+<%- include('partials/glance', { content }) %>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">WHERE OUR NUMBERS COME FROM</p><h2>Two kinds of figures.</h2></div></div>
+<div class="item-grid two">
+  <article><h3>Program figures</h3><p>Totals such as children in school and WASH stations built come from SRCA’s own program records (<%= content.glance.source %>). Each one is labeled with its source and date.</p></article>
+  <article><h3>Approved field results</h3><p>Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.</p></article>
+</div></section>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">REPORTS AND GOVERNANCE</p><h2>Documents.</h2></div><p>These will be published here once SRCA provides and approves them.</p></div>
+<ul class="doc-list">
+  <li><span>Annual report and where the money goes</span><span class="tag">Coming soon</span></li>
+  <li><span>Financial statements</span><span class="tag">Coming soon</span></li>
+  <li><span>Legal registration and nonprofit status</span><span class="tag">Coming soon</span></li>
+  <li><span>Board and leadership</span><span class="tag">Coming soon</span></li>
+</ul></section>
+<section class="section"><p>Questions about how we work or how funds are used?</p><a class="button" href="/contact">Talk with our team →</a></section>
+<%- include('partials/footer') %>

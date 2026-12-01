@@ -65,6 +65,18 @@ Demo: sign in with MFA, open [CRM](https://srca.3-06.is404.net/admin/contacts), 
 
 Keep the additive migration when rolling an application version back; do not run its destructive down migration on shared data. Use the backup/forward-fix runbook if recovery is required.
 
+## Public content deployment — November 30, 2026
+
+[Jackson's public-content PR #6](https://github.com/NickWhite0918/srca-intex-2026/pull/6) was reviewed and merged as `36e9f190ce39b514dba8aba92b381f5d379deced`. The existing environment now runs `public-36e9f19-20261130`, using `srca/public-36e9f19-20261130.zip` in the existing EB source bucket. The 931,011-byte bundle SHA-256 is `6e593b282cb54ddbf8930d05d99e435109f87839cdfd88b14f3c456971bd282c`; bytes downloaded from S3 matched before creating the processed application version. Its tree matches the tested PR head including the field-shell cache bump. No database migrations, dependencies, capacity or access changes were needed.
+
+The update adds public content, team branding, photos with source/license credits, donor-inquiry prefilling, and an island map showing only approved project results at public initiative coordinates. The gift selector does not process payments. The field service-worker shell cache advances to v2 so installed clients receive the shared CSS update; IndexedDB records and upload queues are untouched.
+
+Verification: static checks and all 15 integration groups passed against isolated PostgreSQL 18.6. Signed-in CRM flows passed in Chromium desktop and iPhone WebKit emulation under the new shared palette, including failed/stale moves, persistence, related people and archive/reopen/delete. Public-page navigation, responsive widths, keyboard map details/filtering and donor handoff passed in both profiles. Lighthouse accessibility scored 100 on Home and the authenticated CRM. GitHub CI passed at the final PR head.
+
+After deployment, AWS reported Ready / Green / Ok on the existing instance, with CPU credits still standard. Live HTTPS readiness, public pages, Home/CRM JavaScript and field worker returned 200; HTTP returned an ALB 301 to HTTPS; signed-out CRM and field pages redirected to sign-in. The actual live home map opened Honiara details and the monthly USD100 selector populated the donor inquiry. No real inquiry or payment was submitted during this deployment check.
+
+Physical-phone/offline acceptance, measured slow-3G performance, client content/brand approval and a fresh signed-in live CRM walkthrough remain team QA. The new content does not change those evidence boundaries. The earlier `crm-e89dd7f-20261130` application version remains available for application rollback; keep the existing additive database migration. Trello was not opened or changed at Nick's request. Pending Tanner cross-account access and PR #7 remain separate.
+
 ## Updating the shared environment
 
 Merge reviewed changes to main after CI passes. Package the exact source commit with `npm run package:aws`, upload under a new `srca/` source-bucket key, create a unique EB application version and deploy that version to `srca-intex-web`. Run migrations once as an authorized operator through SSM, before or after deployment as dictated by backward compatibility. Never run integration tests against this database.
@@ -74,6 +86,7 @@ After each deployment check health, HTTPS, a real core flow and CPU-credit mode.
 ## Failed initial attempt
 
 `srca-intex-foundation` is the rolled-back first attempt, rejected for seven-day RDS retention. It did not create a live database. CloudFormation retained an **empty private bucket**, `srca-intex-foundation-photos-g5rtlmfhfwzu`, because the template intentionally retains S3 data. The failed stack and empty bucket are outside the live app and contain no client data; preserve this history until the owner approves exact cleanup. Existing `cougarcalc` lab resources were not changed.
+
 
 ## Initial direct-user provisioning — November 30, 2026 (superseded)
 
@@ -87,4 +100,13 @@ Snapshot srca-pre-team-access-20261130 was available before grants. Existing app
 
 Nick clarified that Tanner alone should use his existing AWS account. The agent had incorrectly created direct users in this account. All three direct IAM users now have BlockUnusedDirectAccess deny-all policies and were removed from the project group; any active access keys or direct-user SSM sessions were disabled/ended. Password creation is cancelled. IAM users/secrets were retained, not permanently deleted.
 
-Database roles srca_jackson and srca_tye are NOLOGIN and no longer migration-role members. Tanner's srca_tanner login remains prepared for cross-account use; all 19 public tables stay owned by srca_migrators and runtime grants remain valid. The correction was verified from role metadata and runtime queries; live /readyz returned 200. The private operator tunnel was closed. Tanner's external Account/Arn are still needed: no external trust role or cross-account grant has been created. See OPERATORS.md for current scope; the preceding initial-provisioning section is historical evidence.
+Database roles srca_jackson and srca_tye are NOLOGIN and no longer migration-role members. Tanner's srca_tanner login remains prepared for cross-account use; all 19 public tables stay owned by srca_migrators and runtime grants remain valid. The correction was verified from role metadata and runtime queries; live /readyz returned 200. The private operator tunnel was closed. At this correction stage, Tanner's external Account/Arn were still pending and no cross-account role existed. That state is superseded by the Tanner role grant below. See OPERATORS.md for current scope; the preceding initial-provisioning section is historical evidence.
+
+
+## Tanner cross-account role granted — November 30, 2026
+
+After Nick's action-time approval, role `srca-tanner-operator` was created in account `024505387065` with role ID `AROAQLNFCRA4W7RKQUJZW` and maximum session duration 3,600 seconds. Trust binds only Tanner's confirmed `arn:aws:iam::859142233241:user/student-admin`, the supplied immutable user ID and MFA. The `SrcaTannerOperator` inline policy grants the approved SRCA deployment, private database tunnel, own database-secret and backup scope. No managed policies are attached.
+
+The saved trust and permissions were read back and matched the approved files. AWS Access Analyzer validation returned no findings for all three prepared policy documents; eight allow/deny simulations passed before application. No application version, capacity, database rows, table definitions, user passwords or MFA devices were changed by this final role grant. Direct IAM users remain blocked.
+
+Tanner's successful source-account role switch, database connection and deployment remain pending his acceptance. His source user also needs AssumeRole permission, and must sign in with MFA. See [OPERATORS.md](OPERATORS.md) for the ready-to-send sign-in link, source-account permission template, private connection and deployment workflow.
