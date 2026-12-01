@@ -12,6 +12,8 @@ The existing VPCs reviewed were `10.0.0.0/16` and `172.31.0.0/16`; the course ad
 
 ## Low-traffic estimate
 
+> **Updated estimate:** see [COSTS.md](COSTS.md) for the per-service monthly costs checked on December 1, 2026 (about $62–68 a month before credits), account ownership after handoff, and build-vs-buy decisions. The table below is the original planning envelope.
+
 Budget estimate before credits, based on a small us-east-2 deployment, roughly 168 hours for a week / 730 for a month:
 
 | Component | Weekly | Monthly |
