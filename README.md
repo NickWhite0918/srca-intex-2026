@@ -10,7 +10,7 @@ One shared JavaScript application for Solomon Rise & Care Association: public we
 
 - Public inquiry → PostgreSQL contact/inquiry → staff CRM, notes, owner and status pipeline.
 - Field entry and compressed photos → durable device queue → authenticated sync → staff review → public metrics/project locations.
-- Staff email/password → authenticator MFA → shared PostgreSQL sessions and server-enforced admin/editor/viewer roles.
+- Admin invitation → private password setup → authenticator MFA → shared PostgreSQL sessions and server-enforced admin/editor/viewer roles. [Manage staff](docs/STAFF.md) handles invitations, roles and disabled accounts.
 - Photo consent/guardian details → publication checks → immediate public-media removal when consent is withdrawn.
 - Database migrations, sample initiatives, audit events, tests, and Beanstalk deployment packaging.
 
