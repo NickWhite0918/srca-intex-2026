@@ -1,23 +1,29 @@
 const { requireRole, audit } = require('../security');
 const { mountCRM, csvCell } = require('./crm');
 const { mountContent } = require('./content');
-const { reviewEntry } = require('../services');
+const { reviewEntry, publicMapSites } = require('../services');
+const { usdFor } = require('../external');
 const v = require('../validation');
 const pitches = require('../pitches');
 const content = require('../content');
 const allStaff = requireRole('admin', 'editor', 'viewer');
 const editors = requireRole('admin', 'editor');
-function mountAdmin(app, { db }) {
+function mountAdmin(app, { db, external }) {
   mountCRM(app, { db });
   mountContent(app, { db });
   app.get('/admin', allStaff, async (req, res) => {
-    const [pending, contacts, approved, newPitches] = await Promise.all([
+    // Live conditions (src/external.js): today's exchange rate and a field forecast for approved project sites.
+    // Each call is capped by a timeout and falls back to the last good value or a short message.
+    const sites = await publicMapSites(db);
+    const [rate, weather] = await Promise.all([external.rate({ wait: true }), external.weather(sites)]);
+    const [pending, contacts, approved, newPitches, gifts] = await Promise.all([
       db('field_entries').where('status', 'pending').count('* as count').first(),
       db('contacts').count('* as count').first(),
       db('field_entries').where('status', 'approved').count('* as count').first(),
       db('business_pitches').where('status', 'New').count('* as count').first(),
+      db('donations').where('received_at', '>=', db.raw("now() - interval '30 days'")).select(db.raw('count(*)::int as count'), db.raw('coalesce(sum(amount_cents),0)::bigint as cents'), db.raw('bool_and(NOT livemode) as test_only')).first(),
     ]);
-    res.render('admin/dashboard', { title: 'Staff workspace', counts: { pending: pending.count, contacts: contacts.count, approved: approved.count, pitches: newPitches.count } });
+    res.render('admin/dashboard', { title: 'Staff workspace', counts: { pending: pending.count, contacts: contacts.count, approved: approved.count, pitches: newPitches.count }, gifts, rate, weather });
   });
   app.get('/admin/entries', allStaff, async (req, res) => {
     const entries = await db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
@@ -51,11 +57,18 @@ function mountAdmin(app, { db }) {
     const pitch = await db('business_pitches').where({ id }).first();
     if (!pitch) return res.status(404).render('message', { title: 'Pitch not found', message: 'Choose a pitch from the list.' });
     const reviewer = pitch.reviewed_by ? (await db('staff_users').where({ id: pitch.reviewed_by }).first())?.display_name : null;
-    res.render('admin/pitch', { title: pitch.title, pitch, reviewer, content, statuses: pitches.STATUSES, stages: pitches.STAGES });
+    const rate = await external.rate({ wait: true });
+    res.render('admin/pitch', { title: pitch.title, pitch, reviewer, content, statuses: pitches.STATUSES, stages: pitches.STAGES, costUsd: usdFor(pitch.startup_cost_sbd, rate) });
   });
   app.post('/admin/pitches/:id/review', editors, async (req, res) => {
     await pitches.reviewPitch(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/pitches/${req.params.id}`);
+  });
+  // Online gifts recorded from Stripe (src/donations.js). Staff see amounts and donors, never card details.
+  app.get('/admin/donations', allStaff, async (req, res) => {
+    const gifts = await db('donations as d').leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.id as contact').orderBy('d.received_at', 'desc').limit(200);
+    const totals = await db('donations').groupBy('livemode', 'frequency').select('livemode', 'frequency', db.raw('count(*)::int as count'), db.raw('sum(amount_cents)::bigint as cents'));
+    res.render('admin/donations', { title: 'Donations', gifts, totals });
   });
   app.get('/admin/roadmap', allStaff, (req, res) => res.render('admin/roadmap', { title: 'Team feature roadmap' }));
 }

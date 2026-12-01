@@ -12,3 +12,7 @@ Nick chose a new private GitHub repository and a single connected application us
 | Email / AI | Provider integration deferred, no automatic sending | Buy provider delivery/model capability; build human review, audit and evaluation around it rather than custom mail/model infrastructure |
 
 These are initial engineering tradeoffs, not a completed procurement analysis. Before handoff compare monthly cost, client skills, connectivity, lock-in, accessibility, backups, support and export for shortlisted products. Avoid paid accounts until the team approves the provider and budget.
+
+## External APIs — December 1, 2026
+
+For the IS 403 external-API requirement, Jackson chose two free, keyless services used by real features: ExchangeRate-API's open endpoint (USD→SBD estimates next to SBD amounts) and Open-Meteo (a three-day field forecast for staff). Both are called only from the server with a 3-second timeout, 12-hour and 1-hour caches, and fallbacks. Neither receives personal data or raw GPS. Paid or keyed services (for example, commercial weather or FX APIs) were not needed. See [EXTERNAL-APIS.md](EXTERNAL-APIS.md).

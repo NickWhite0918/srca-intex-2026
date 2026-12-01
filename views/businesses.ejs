@@ -29,7 +29,7 @@
         <p class="muted"><%= business.locality %></p>
         <p><%= business.summary %></p>
         <% if (r) { %>
-        <dl class="biz-stats"><div><dt>People employed</dt><dd><%= fmt(r.employees) %></dd></div><div><dt>Hours worked</dt><dd><%= fmt(r.hours) %></dd></div><div><dt>Monthly revenue</dt><dd>SBD <%= fmt(r.monthly_revenue) %></dd></div></dl>
+        <dl class="biz-stats"><div><dt>People employed</dt><dd><%= fmt(r.employees) %></dd></div><div><dt>Hours worked</dt><dd><%= fmt(r.hours) %></dd></div><div><dt>Monthly revenue</dt><dd>SBD <%= fmt(r.monthly_revenue) %><% if (r.revenueUsd) { %><small class="usd-estimate"><%= r.revenueUsd %></small><% } %></dd></div></dl>
         <p class="muted biz-asof">Latest approved report, <%= formatDate(r.occurred_on) %></p>
         <% } else { %><p class="muted biz-asof">No approved business report yet.</p><% } %>
       </article>
@@ -43,7 +43,7 @@
       </article>
       <% }) %>
     </div>
-    <p class="source-note">Source: <%= content.pilots.source %>.</p>
+    <p class="source-note">Source: <%= content.pilots.source %>.<% if (rate) { %> USD estimates use the exchange rate of 1 USD = <%= rate.value.sbdPerUsd.toFixed(2) %> SBD from <a href="https://www.exchangerate-api.com">ExchangeRate-API</a><%= rate.value.updatedAt ? `, ${formatDate(rate.value.updatedAt)}` : '' %>.<% } %></p>
   </section>
 
   <section class="biz-pitch" id="pitch" aria-labelledby="pitch-heading" data-appear>

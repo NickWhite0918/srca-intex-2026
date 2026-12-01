@@ -16,8 +16,8 @@
       <p class="lead"><%= copy['home-hero'].lead %></p>
       <a class="quiet-link" href="#our-work">See how we help ↓</a>
     </div>
-    <form class="give-card" id="give" method="get" action="/contact" aria-labelledby="give-heading">
-      <input type="hidden" name="type" value="donor">
+    <% if (donate.enabled) { %><form class="give-card" id="give" method="post" action="/donate" aria-labelledby="give-heading"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% } else { %><form class="give-card" id="give" method="get" action="/contact" aria-labelledby="give-heading"><input type="hidden" name="type" value="donor"><% } %>
       <h2 id="give-heading">Give to SRCA</h2>
       <div class="segmented" role="radiogroup" aria-label="How often">
         <label><input type="radio" name="frequency" value="once" checked><span>One time</span></label>
@@ -29,7 +29,10 @@
       </div>
       <label class="other-input">Other amount (USD)<input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
       <button class="button give-button" type="submit"><span data-give-label>Give $50</span> <span aria-hidden="true">→</span></button>
-      <p class="give-note">Online payment is coming soon. For now, our team will contact you personally to complete your gift.</p>
+      <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status">No gift was made. You can choose an amount and try again whenever you like.</p><% } %>
+      <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> Secure payment by Stripe. Card details go straight to Stripe and never reach SRCA’s servers. Monthly gifts can be cancelled anytime.</p>
+      <% if (donate.testMode) { %><p class="give-test">Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.</p><% } %>
+      <% } else { %><p class="give-note">Online payment is coming soon. For now, our team will contact you personally to complete your gift.</p><% } %>
     </form>
   </div>
 </section>

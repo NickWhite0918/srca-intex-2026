@@ -14,6 +14,10 @@ const { hashPassword, encrypt, newMfaSecret, totp } = require('../src/security')
 const { submitEntry, publicMetrics } = require('../src/services');
 const { csvCell } = require('../src/routes/admin');
 const crm = require('../src/crm');
+const { createExternal } = require('../src/external');
+const { createStripe } = require('../src/donations');
+// Tests never call the real internet: by default every external API call fails, so pages show their fallbacks.
+const offline = () => createExternal({ fetch: async () => { throw new Error('offline in tests'); } });
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || !new URL(connection).pathname.endsWith('_test')) throw new Error('Set TEST_DATABASE_URL to a dedicated database whose name ends in _test. Integration tests clear only this database.');
@@ -41,7 +45,7 @@ before(async () => {
   config = loadConfig({ DATABASE_URL: connection, DB_SSL: 'false', SESSION_SECRET: crypto.randomBytes(32).toString('hex'), MFA_ENCRYPTION_KEY: crypto.randomBytes(32).toString('hex'), UPLOAD_DIRECTORY: directory });
   db = createDatabase(config);
   await db.migrate.latest(); await seed(db);
-  ({ app, sessionStore } = createApp({ config, db }));
+  ({ app, sessionStore } = createApp({ config, db, external: offline() }));
 });
 beforeEach(async () => {
   await db.raw('TRUNCATE staff_users, contacts, field_entries, audit_events, sessions, request_limits RESTART IDENTITY CASCADE');
@@ -202,6 +206,160 @@ test('staff content drafts stay private, need review to publish, keep every vers
   assert.match((await request(app).get('/stories').expect(200)).text, /A new water tank/);
   assert.match((await request(app).get('/impact-map').expect(200)).text, /A new water tank/);
   await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
+
+test('external APIs feed the exchange rate and field forecast, and pages fall back when they fail', async () => {
+  const requests = [];
+  let clock = Date.parse('2026-12-01T00:00:00Z'), mode = 'ok';
+  const reply = body => ({ ok: true, status: 200, json: async () => body });
+  const fakeFetch = async (url, { signal }) => {
+    requests.push(url);
+    if (mode === 'down') throw new Error('network down');
+    if (mode === 'hang') return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    if (url.startsWith('https://open.er-api.com/')) return reply({ result: 'success', time_last_update_utc: 'Tue, 01 Dec 2026 00:02:31 +0000', rates: { USD: 1, SBD: 8.05 } });
+    const daily = { time: ['2026-12-02', '2026-12-03', '2026-12-04'], weather_code: [61, 95, 1], precipitation_sum: [4.2, 41, 0], precipitation_probability_max: [80, 100, 5], wind_speed_10m_max: [12, 52, 9] };
+    const count = new URL(url).searchParams.get('latitude').split(',').length;
+    return reply(count === 1 ? { daily } : Array.from({ length: count }, () => ({ daily })));
+  };
+  const logs = [];
+  const external = createExternal({ fetch: fakeFetch, now: () => clock, log: entry => logs.push(entry), timeoutMs: 50 });
+  const { app: liveApp, sessionStore: liveSessions } = createApp({ config, db, external });
+  try {
+    // An approved business report, so the Businesses page has an SBD amount to convert.
+    const business = await db('initiatives').where({ kind: 'business' }).first();
+    await db('field_entries').insert({ id: crypto.randomUUID(), initiative_id: business.id, recorded_by: users.editor.id, occurred_on: '2026-11-20', entry_type: 'business_metrics', employees: 4, hours: 160, monthly_revenue: 8050, latitude: -9.43, longitude: 159.95, status: 'approved', submission_hash: 'external-test' });
+    const user = users.admin, agent = request.agent(liveApp);
+    const page = await agent.get('/login').expect(200);
+    await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
+    const mfa = await agent.get('/login/mfa').expect(200);
+    await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
+
+    const dashboard = (await agent.get('/admin').expect(200)).text;
+    assert.match(dashboard, /1 USD = 8\.05 SBD/);
+    assert.match(dashboard, /SRCA team base/); assert.match(dashboard, /Thunderstorms/); assert.match(dashboard, /Check before travelling/);
+    const weatherUrl = new URL(requests.find(url => url.startsWith('https://api.open-meteo.com/')));
+    assert.equal(weatherUrl.searchParams.get('timezone'), 'Pacific/Guadalcanal');
+    assert.ok(!weatherUrl.search.includes('159.95'), 'raw field GPS is never sent; only project-level public coordinates');
+    // Public pages use the cached rate without waiting.
+    const businesses = (await request(liveApp).get('/businesses').expect(200)).text;
+    assert.match(businesses, /≈ USD 1,000/); assert.match(businesses, /ExchangeRate-API/);
+    assert.match((await request(liveApp).get(`/initiatives/${business.slug}`).expect(200)).text, /≈ USD 1,000/);
+
+    // Cached: a second dashboard load inside the cache window makes no new requests.
+    const before = requests.length;
+    await agent.get('/admin').expect(200);
+    assert.equal(requests.length, before);
+
+    // After the cache expires and the services fail, staff see the last known values, marked as older.
+    clock += 13 * 3600 * 1000; mode = 'down';
+    const stale = (await agent.get('/admin').expect(200)).text;
+    assert.match(stale, /Last known rate/); assert.match(stale, /Showing the last forecast we received/);
+    assert.ok(logs.some(entry => entry.event === 'external.failed'));
+
+    // A slow service is cut off by the timeout, and a fresh app with no cached values shows plain fallbacks.
+    mode = 'hang';
+    const empty = createApp({ config, db, external: createExternal({ fetch: fakeFetch, timeoutMs: 50 }) });
+    try {
+      const fresh = request.agent(empty.app);
+      const login = await fresh.get('/login').expect(200);
+      await fresh.post('/login').type('form').send({ _csrf: csrf(login.text), email: users.editor.email, password }).expect(302);
+      const code = await fresh.get('/login/mfa').expect(200);
+      await fresh.post('/login/mfa').type('form').send({ _csrf: csrf(code.text), token: totp(users.editor.email, users.editor.secret).generate() }).expect(302);
+      const started = Date.now();
+      const fallback = (await fresh.get('/admin').expect(200)).text;
+      assert.ok(Date.now() - started < 2000, 'the dashboard does not hang on a slow service');
+      assert.match(fallback, /Not available/); assert.match(fallback, /forecast isn’t available right now/);
+      assert.doesNotMatch((await request(empty.app).get('/businesses').expect(200)).text, /≈ USD/);
+    } finally { await empty.sessionStore.close(); }
+  } finally { await liveSessions.close(); }
+});
+
+test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempotent recording and staff view', async () => {
+  await db.raw('TRUNCATE donations');
+  // Without a key the Give box keeps the donor inquiry path.
+  const plain = request.agent(app);
+  assert.match((await plain.get('/').expect(200)).text, /action="\/contact"/);
+  const token = csrf((await plain.get('/login').expect(200)).text);
+  const fallback = await plain.post('/donate').type('form').send({ _csrf: token, amount: '50', frequency: 'once' }).expect(303);
+  assert.equal(fallback.headers.location, '/contact?type=donor&amount=50&frequency=once');
+
+  // A fake Stripe API: records requests and answers like Stripe does.
+  const calls = [];
+  let failCheckout = false;
+  const sessions = {
+    cs_test_monthly: { id: 'cs_test_monthly', object: 'checkout.session', status: 'complete', payment_status: 'paid', mode: 'subscription', amount_total: 7500, currency: 'usd', livemode: false, subscription: 'sub_123', customer_details: { email: 'Giver@Example.test', name: 'Generous Giver', address: { country: 'NZ' } } },
+    cs_test_unpaid: { id: 'cs_test_unpaid', object: 'checkout.session', status: 'open', payment_status: 'unpaid', mode: 'payment', amount_total: 2500, currency: 'usd', livemode: false, customer_details: null },
+  };
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, ...init });
+    const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
+    if (init.method === 'POST' && url.endsWith('/checkout/sessions')) return failCheckout ? json(500, { error: { type: 'api_error', message: 'details hidden' } }) : json(200, { id: 'cs_test_monthly', url: 'https://checkout.stripe.com/c/pay/cs_test_monthly' });
+    const id = url.split('/').pop();
+    return sessions[id] ? json(200, sessions[id]) : json(404, { error: { type: 'invalid_request_error' } });
+  };
+  const webhookSecret = 'whsec_test_secret';
+  const stripe = createStripe({ secretKey: 'sk_test_fake123', webhookSecret, fetch: fakeFetch });
+  const live = createApp({ config, db, external: offline(), stripe });
+  try {
+    const visitor = request.agent(live.app);
+    const home = (await visitor.get('/').expect(200)).text;
+    assert.match(home, /action="\/donate"/); assert.match(home, /Test mode: no real money is charged/);
+    const homeToken = csrf(home);
+    await visitor.post('/donate').type('form').send({ _csrf: homeToken, amount: 'other', other_amount: '0' }).expect(400);
+    await visitor.post('/donate').type('form').send({ amount: '50' }).expect(403); // CSRF still required
+
+    // A monthly gift creates a subscription Checkout Session and sends the visitor to Stripe.
+    const go = await visitor.post('/donate').type('form').send({ _csrf: homeToken, amount: 'other', other_amount: '75', frequency: 'monthly' }).expect(303);
+    assert.equal(go.headers.location, 'https://checkout.stripe.com/c/pay/cs_test_monthly');
+    const created = new URLSearchParams(calls.at(-1).body);
+    assert.equal(calls.at(-1).headers.authorization, 'Bearer sk_test_fake123');
+    assert.ok(calls.at(-1).headers['idempotency-key']);
+    assert.equal(created.get('mode'), 'subscription');
+    assert.equal(created.get('line_items[0][price_data][unit_amount]'), '7500');
+    assert.equal(created.get('line_items[0][price_data][recurring][interval]'), 'month');
+    assert.match(created.get('success_url'), /\/donate\/thank-you\?session_id=\{CHECKOUT_SESSION_ID\}$/);
+    // If Stripe fails, the visitor still lands on the donor form.
+    failCheckout = true;
+    const down = await visitor.post('/donate').type('form').send({ _csrf: homeToken, amount: '25', frequency: 'once' }).expect(303);
+    assert.equal(down.headers.location, '/contact?type=donor&amount=25&frequency=once&payment=unavailable');
+
+    // The thank-you page asks Stripe for the session, then records the gift once and adds the donor to the CRM.
+    const thanks = (await visitor.get('/donate/thank-you?session_id=cs_test_monthly').expect(200)).text;
+    assert.match(thanks, /Thank you for your gift/); assert.match(thanks, /\$75/); assert.match(thanks, /test-mode gift/);
+    await visitor.get('/donate/thank-you?session_id=cs_test_monthly').expect(200);
+    const gifts = await db('donations');
+    assert.equal(gifts.length, 1);
+    assert.deepEqual([gifts[0].frequency, gifts[0].amount_cents, gifts[0].donor_email, gifts[0].livemode], ['monthly', 7500, 'giver@example.test', false]);
+    const donor = await db('contacts').where({ email: 'giver@example.test' }).first();
+    assert.equal(donor.type, 'donor'); assert.equal(gifts[0].contact_id, donor.id);
+    assert.equal((await db('contact_notes').where({ contact_id: donor.id })).length, 1);
+    // Unpaid or unknown sessions are never recorded.
+    assert.match((await visitor.get('/donate/thank-you?session_id=cs_test_unpaid').expect(200)).text, /couldn’t confirm/);
+    await visitor.get('/donate/thank-you?session_id=not-a-session').expect(200);
+    assert.equal((await db('donations').count('* as count').first()).count, '1');
+
+    // Webhook: only correctly signed, recent events are accepted, and replays record nothing new.
+    const event = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', data: { object: { ...sessions.cs_test_monthly, id: 'cs_test_onetime', mode: 'payment', amount_total: 5000, payment_intent: 'pi_1', subscription: null } } });
+    const sign = (body, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', webhookSecret).update(`${t}.${body}`).digest('hex')}`;
+    await request(live.app).post('/stripe/webhook').set('content-type', 'application/json').set('stripe-signature', 't=1,v1=bad').send(event).expect(400);
+    await request(live.app).post('/stripe/webhook').set('content-type', 'application/json').set('stripe-signature', sign(event, Math.floor(Date.now() / 1000) - 600)).send(event).expect(400);
+    await request(live.app).post('/stripe/webhook').set('content-type', 'application/json').set('stripe-signature', sign(event)).send(event).expect(200);
+    await request(live.app).post('/stripe/webhook').set('content-type', 'application/json').set('stripe-signature', sign(event)).send(event).expect(200);
+    assert.equal((await db('donations').where({ stripe_session_id: 'cs_test_onetime' })).length, 1);
+    assert.equal((await db('contact_notes').where({ contact_id: donor.id })).length, 2);
+    assert.equal((await db('audit_events').where({ action: 'donation.received' })).length, 2);
+
+    // Staff see gifts (no card data exists to show); signed-out visitors cannot.
+    await request(live.app).get('/admin/donations').expect(302);
+    const staff = request.agent(live.app);
+    const login = await staff.get('/login').expect(200);
+    await staff.post('/login').type('form').send({ _csrf: csrf(login.text), email: users.viewer.email, password }).expect(302);
+    const mfa = await staff.get('/login/mfa').expect(200);
+    await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
+    const list = (await staff.get('/admin/donations').expect(200)).text;
+    assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
+    assert.match((await staff.get('/admin').expect(200)).text, /Online gifts, last 30 days/);
+  } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
 test('business pitches validate, save privately with a reference, and only editors can review them', async () => {

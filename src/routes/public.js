@@ -5,6 +5,8 @@ const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
 const publishing = require('../publishing');
+const { usdFor } = require('../external');
+const donations = require('../donations');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -47,7 +49,7 @@ async function mapData(db) {
   const positions = islandMap.spreadMarkers([mapHeadquarters.position], sites.map(site => islandMap.placeOnMap(site.public_longitude, site.public_latitude)));
   return { mapHeadquarters, mapSites: sites.map((site, index) => ({ ...site, position: positions[index] })) };
 }
-function mountPublic(app, { db, config, storage }) {
+function mountPublic(app, { db, config, storage, external, stripe }) {
   // Public pages read published page text (src/publishing.js). Signed-in staff can add ?preview=<revision id>
   // to see an unpublished version in place; signed-out visitors never see drafts.
   app.use(async (req, res, next) => {
@@ -60,7 +62,7 @@ function mountPublic(app, { db, config, storage }) {
   });
   app.get('/', async (req, res) => {
     const { mapHeadquarters, mapSites } = await mapData(db);
-    res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
+    res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' }, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
   });
   const pages = {
     privacy: ['Privacy', 'Care for people includes care for their data', 'Inquiry details are used to respond to your request and manage our relationship with you. Newsletter subscription is optional. Field photos require recorded consent; staff can withdraw them from public view. Contact SRCA to request access, correction, or removal. Final organizational contact details and retention periods must be confirmed before launch.'],
@@ -82,7 +84,10 @@ function mountPublic(app, { db, config, storage }) {
       if (profiles[business.id]) business.summary = profiles[business.id].summary;
       business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', entry_type: 'business_metrics' }).orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     }
-    res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp') });
+    // Public pages never wait on the rate service: they use today's cached rate, or show SBD only.
+    const rate = await external.rate();
+    businesses.forEach(business => { if (business.latest) business.latest.revenueUsd = usdFor(business.latest.monthly_revenue, rate); });
+    res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp'), rate });
   });
   const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES });
   app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
@@ -107,7 +112,8 @@ function mountPublic(app, { db, config, storage }) {
     const latest = await db('field_entries').where({ initiative_id: initiative.id, status: 'approved', entry_type: 'business_metrics' }).orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     const profile = (await publishing.businessProfiles(db, res.locals.preview))[initiative.id];
     if (profile) initiative.summary = profile.summary;
-    res.render('initiative', { title: initiative.name, initiative, latest, description: profile?.description || '' });
+    const rate = await external.rate();
+    res.render('initiative', { title: initiative.name, initiative, latest, description: profile?.description || '', rate, revenueUsd: latest ? usdFor(latest.monthly_revenue, rate) : '' });
   });
   app.get('/impact-map', async (req, res) => {
     const { mapHeadquarters, mapSites } = await mapData(db);
@@ -118,6 +124,30 @@ function mountPublic(app, { db, config, storage }) {
     photos.forEach(photo => { sitePhotos[photo.slug] ||= photo; });
     const pillarResults = await Promise.all(Object.keys(content.pillars).map(async id => ({ id, metrics: await publicMetrics(db, id), sites: sites.filter(site => site.pillar_id === id).length })));
     res.render('map', { title: 'Impact', content, stories: (await publishing.publishedStories(db)).slice(0, 3), banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
+  });
+  // Online gifts (src/donations.js): send the visitor to Stripe Checkout. Without Stripe configured, or if
+  // Stripe can't be reached, the gift falls back to the prefilled donor inquiry so nobody hits a dead end.
+  app.post('/donate', rateLimit(db, config, 'donate', 10), async (req, res) => {
+    const gift = donations.readGift(req.body);
+    if (!gift) return res.status(400).render('message', { title: 'Choose an amount', message: 'Choose a gift amount between $1 and $1,000,000, then try again.' });
+    const fallback = `/contact?type=donor&amount=${gift.amount}&frequency=${gift.frequency}`;
+    if (!stripe.enabled) return res.redirect(303, fallback);
+    try {
+      const session = await stripe.createCheckout({ gift, origin: config.origin });
+      if (!/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw new Error('unexpected checkout url');
+      res.redirect(303, session.url);
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'stripe.checkout_failed', type: error.stripeType || error.name }));
+      res.redirect(303, `${fallback}&payment=unavailable`);
+    }
+  });
+  app.get('/donate/thank-you', async (req, res) => {
+    let session = null, gift = null;
+    try {
+      if (stripe.enabled && typeof req.query.session_id === 'string') session = await stripe.getCheckout(req.query.session_id);
+      gift = session ? await donations.recordDonation(db, session) : null;
+    } catch (error) { if (error.stripeType) console.error(JSON.stringify({ event: 'stripe.confirm_failed', type: error.stripeType })); }
+    res.render('donate-thanks', { title: gift ? 'Thank you for your gift' : 'Gift not confirmed yet', content, gift, testMode: stripe.testMode });
   });
   app.get('/stories', async (req, res) => res.render('stories', { title: 'Stories', content, stories: await publishing.publishedStories(db) }));
   app.get('/stories/:key', async (req, res) => {

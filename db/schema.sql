@@ -177,6 +177,21 @@ BEGIN;
     ALTER TABLE content_items ADD CONSTRAINT content_items_published_fk
       FOREIGN KEY (published_revision_id) REFERENCES content_revisions(id) DEFERRABLE INITIALLY DEFERRED;
 
+    CREATE TABLE donations (
+      id uuid PRIMARY KEY,
+      stripe_session_id text NOT NULL UNIQUE CHECK (stripe_session_id ~ '^cs_(test|live)_[A-Za-z0-9]+$'),
+      stripe_reference text,
+      frequency text NOT NULL CHECK (frequency IN ('once','monthly')),
+      amount_cents integer NOT NULL CHECK (amount_cents > 0),
+      currency text NOT NULL DEFAULT 'usd' CHECK (currency ~ '^[a-z]{3}$'),
+      donor_name text,
+      donor_email text CHECK (donor_email IS NULL OR donor_email = lower(donor_email)),
+      contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL,
+      livemode boolean NOT NULL,
+      received_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX donations_received_idx ON donations(received_at DESC);
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;
