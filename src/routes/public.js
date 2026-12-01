@@ -3,6 +3,7 @@ const islandMap = require('../island-map');
 const { rateLimit } = require('../security');
 const v = require('../validation');
 const content = require('../content');
+const pitches = require('../pitches');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -62,7 +63,31 @@ function mountPublic(app, { db, config, storage }) {
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
     res.render('initiatives', { title: pillar.name, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
   });
-  app.get('/businesses', async (req, res) => res.render('initiatives', { title: 'Our businesses', description: 'Creating opportunities to learn, earn, and grow.', initiatives: await db('initiatives').where({ kind: 'business', active: true }), metrics: null }));
+  app.get('/businesses', async (req, res) => {
+    const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');
+    // Each business shows its single latest approved report (a snapshot, never a sum of reports).
+    for (const business of businesses) {
+      business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', entry_type: 'business_metrics' }).orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
+    }
+    res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp') });
+  });
+  const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES });
+  app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
+  app.post('/businesses/pitch', rateLimit(db, config, 'pitch', 5), async (req, res) => {
+    const body = req.body || {};
+    if (!body.website) {
+      const { errors } = pitches.readPitch(body);
+      if (Object.keys(errors).length) {
+        const values = {};
+        ['submitter_name', 'phone', 'email', 'province', 'community', 'title', 'idea', 'customers', 'needs', 'startup_cost_sbd', 'jobs_estimate', 'stage', 'pillar_id', 'experience']
+          .forEach(field => { if (typeof body[field] === 'string') values[field] = body[field].slice(0, 2000); });
+        return res.status(400).render('pitch', pitchView(values, errors));
+      }
+    }
+    const result = await pitches.submitPitch(db, body);
+    res.redirect(303, result.reference ? `/businesses/pitch/thank-you?ref=${result.reference}` : '/businesses/pitch/thank-you');
+  });
+  app.get('/businesses/pitch/thank-you', (req, res) => res.render('pitch-thanks', { title: 'Idea received', content, reference: /^BP-[A-Z2-9]{6}$/.test(req.query.ref || '') ? req.query.ref : null }));
   app.get('/initiatives/:slug', async (req, res) => {
     const initiative = await db('initiatives').where({ slug: req.params.slug, active: true }).first();
     if (!initiative) return res.status(404).render('message', { title: 'Project not found', message: 'Choose a project from Our work.' });

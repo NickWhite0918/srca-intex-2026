@@ -1,0 +1,70 @@
+<%- include('partials/header') %>
+<%
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const jobs = content.pillars['job-creation'];
+%>
+<div class="biz">
+  <section class="page-intro compact">
+    <p class="eyebrow">BUSINESSES</p>
+    <h1>Work that opens doors.</h1>
+    <p class="lead">About 9,000 young Solomon Islanders look for work each year, but only about 2,100 formal jobs are created. We’re building jobs, skills and businesses, and we want to hear your ideas.</p>
+    <div class="actions"><a class="button" href="/businesses/pitch">Pitch a business idea →</a><a class="quiet-link" href="#our-businesses">See our businesses ↓</a></div>
+  </section>
+  <% if (banner) { %><img class="page-banner" src="<%= banner %>" alt="<%= content.photos.businessBanner.alt %>" width="1600" height="700"><% } %>
+
+  <section class="biz-section" aria-labelledby="model-heading">
+    <div class="section-heading"><div><p class="eyebrow">OUR MODEL</p><h2 id="model-heading">A job first, then a business.</h2></div><p>We learned from more than 600 microloans that most new businesses failed when owners had never held a job. So we start with work.</p></div>
+    <ol class="biz-steps">
+      <% content.businessModel.forEach((step, n) => { %><li data-appear style="--k:<%= n %>"><span class="biz-step-num"><%= n + 1 %></span><h3><%= step.title %></h3><p><%= step.text %></p></li><% }) %>
+    </ol>
+  </section>
+
+  <section class="biz-section" id="our-businesses" aria-labelledby="businesses-heading">
+    <div class="section-heading"><div><p class="eyebrow">OUR BUSINESSES</p><h2 id="businesses-heading">Businesses SRCA runs and is starting.</h2></div><p><%= content.pilots.intro %> Results appear once staff approve a business report.</p></div>
+    <div class="biz-grid">
+      <% businesses.forEach(business => { const r = business.latest; %>
+      <article class="biz-card is-live" data-appear>
+        <p class="biz-tags"><span class="tag">Running</span><% if (business.is_demo) { %><span class="tag">Example</span><% } %></p>
+        <h3><a href="/initiatives/<%= business.slug %>"><%= business.name %></a></h3>
+        <p class="muted"><%= business.locality %></p>
+        <p><%= business.summary %></p>
+        <% if (r) { %>
+        <dl class="biz-stats"><div><dt>People employed</dt><dd><%= fmt(r.employees) %></dd></div><div><dt>Hours worked</dt><dd><%= fmt(r.hours) %></dd></div><div><dt>Monthly revenue</dt><dd>SBD <%= fmt(r.monthly_revenue) %></dd></div></dl>
+        <p class="muted biz-asof">Latest approved report, <%= formatDate(r.occurred_on) %></p>
+        <% } else { %><p class="muted biz-asof">No approved business report yet.</p><% } %>
+      </article>
+      <% }) %>
+      <% content.pilots.items.forEach(pilot => { %>
+      <article class="biz-card" data-appear>
+        <p class="biz-tags"><span class="tag"><%= pilot.label %></span></p>
+        <h3><%= pilot.title %></h3>
+        <p><%= pilot.text %></p>
+        <p class="muted biz-asof">In planning: a 6-month pilot.</p>
+      </article>
+      <% }) %>
+    </div>
+    <p class="source-note">Source: <%= content.pilots.source %>.</p>
+  </section>
+
+  <section class="biz-pitch" id="pitch" aria-labelledby="pitch-heading" data-appear>
+    <div class="biz-pitch-copy">
+      <p class="eyebrow">HAVE AN IDEA?</p>
+      <h2 id="pitch-heading">Pitch your business idea.</h2>
+      <p class="lead">If you live in the Solomon Islands and have an idea for a business that could create jobs in your community, tell us about it. It takes about 10 minutes and works on any phone.</p>
+      <ul class="biz-ideas" aria-label="Examples of ideas"><% content.pitchIdeas.forEach(idea => { %><li><%= idea %></li><% }) %></ul>
+      <a class="button biz-pitch-button" href="/businesses/pitch">Start your pitch →</a>
+    </div>
+    <ol class="biz-pitch-steps" aria-label="What happens after you pitch">
+      <li><strong>Tell us your idea</strong><span>What it would do, who would buy from it, and what you need to start.</span></li>
+      <li><strong>Our team reads every pitch</strong><span>Staff in Honiara review each idea. You get a reference number to quote when you call.</span></li>
+      <li><strong>We get in touch</strong><span>If your idea fits our work, we’ll contact you to talk about next steps, such as training, mentoring or work with an SRCA business.</span></li>
+    </ol>
+  </section>
+
+  <section class="biz-section biz-partner" aria-labelledby="partner-heading">
+    <div><p class="eyebrow">FOR BUSINESSES ABROAD</p><h2 id="partner-heading">Share what you know.</h2><p>Mentoring, practical expertise and in-kind support help SRCA businesses stand on their own.</p></div>
+    <a class="button secondary" href="/contact?type=business&amp;support=mentoring">Partner with us →</a>
+  </section>
+</div>
+<script src="/assets/motion.js"></script>
+<%- include('partials/footer') %>

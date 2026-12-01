@@ -120,6 +120,7 @@ const photos = {
   repairBefore: { alt: 'Before: a small, damaged home made of rusted metal sheets' },
   repairAfter: { alt: 'After: the rebuilt home, raised off the ground with a blue wall and a new porch' },
   impactBanner: { alt: 'Families from a village gathered on a path in front of a leaf-roofed house' },
+  businessBanner: { alt: 'SRCA’s local crew mixing concrete and laying blocks together on a building site' },
   involvedBanner: { alt: 'Local crew members and a volunteer standing in front of a water tank they installed' },
   founders: { alt: 'Founders Corey and Janis Lindley with a village community on a beach' },
   team: { alt: 'The SRCA team together in the Honiara office' },
@@ -182,6 +183,16 @@ const founders = {
   detail: 'They have spent decades helping families around the world build lives of dignity and self-reliance. They love the people of the Solomon Islands and feel a deep stewardship to use what they have been given to help communities rise.',
 };
 
+// Businesses page: SRCA's "a job first, then a business" model (from the briefing deck and trip report).
+const businessModel = [
+  { title: 'Start with a job', text: 'SRCA employs 110 local people, many building WASH stations and repairing homes. A steady job teaches skills and habits a business needs.' },
+  { title: 'Build business skills', text: 'Classes such as Starting and Growing a Business, plus mentoring from people who have run businesses.' },
+  { title: 'Grow a business', text: 'SRCA is starting businesses it owns, and good ideas from the community can grow into businesses of their own.' },
+];
+
+// Kinds of ideas the pitch page suggests. Examples only; any idea is welcome.
+const pitchIdeas = ['Food and market stalls', 'Farming, chickens and pigs', 'Fishing', 'Solar charging and power', 'Sewing and crafts', 'Building and repairs', 'Transport', 'Cleaning and services'];
+
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
 
-module.exports = { organization, glance, pillars, pilots, country, photos, founders, quote, contacts, involvement, inquiryTypeLabels };
+module.exports = { organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };

@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<section class="page-intro compact"><p class="eyebrow">BUSINESS IDEAS</p><h1>Pitches</h1><p class="lead">Ideas sent from the Businesses page. Pitches are private: they are never shown on the public site.</p></section>
+<nav class="pitch-filters" aria-label="Filter pitches by status">
+  <a href="/admin/pitches" <%= !status ? 'aria-current="page"' : '' %>>All</a>
+  <% statuses.forEach(s => { %><a href="/admin/pitches?status=<%= encodeURIComponent(s) %>" <%= status === s ? 'aria-current="page"' : '' %>><%= s %> <span><%= counts[s] %></span></a><% }) %>
+</nav>
+<div class="table-wrap"><table><caption>Latest 200 pitches<%= status ? ` with status ${status}` : '' %></caption>
+  <thead><tr><th scope="col">Reference</th><th scope="col">Idea</th><th scope="col">From</th><th scope="col">Province</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Received</th></tr></thead>
+  <tbody>
+    <% if (!pitches.length) { %><tr><td colspan="7">No pitches yet.</td></tr><% } %>
+    <% pitches.forEach(p => { %><tr><td><code><%= p.reference %></code></td><td><a href="/admin/pitches/<%= p.id %>"><%= p.title %></a></td><td><%= p.submitter_name %></td><td><%= p.province %></td><td><%= stages[p.stage] %></td><td><span class="tag pitch-<%= p.status.toLowerCase().replace(' ', '-') %>"><%= p.status %></span></td><td><%= formatDate(p.created_at) %></td></tr><% }) %>
+  </tbody>
+</table></div>
+<%- include('../partials/footer') %>

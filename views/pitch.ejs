@@ -1,0 +1,68 @@
+<%- include('partials/header') %>
+<%
+  const val = key => (typeof values[key] === 'string' ? values[key] : '');
+  const invalid = key => errors[key] ? `aria-invalid="true" aria-describedby="${key}-error"` : '';
+  const problem = key => errors[key] ? `<span class="field-error" id="${key}-error">${errors[key].replace(/[<>&"]/g, '')}</span>` : '';
+  const errorKeys = Object.keys(errors);
+  const names = { submitter_name: 'Your name', phone: 'Phone', email: 'Email', province: 'Province', community: 'Village or community', title: 'Name of your idea', idea: 'What the business would do', customers: 'Who would buy', needs: 'What you need', startup_cost_sbd: 'Start-up cost', jobs_estimate: 'Jobs', stage: 'How far along', pillar_id: 'Focus area', experience: 'Your experience', consent: 'Consent' };
+%>
+<section class="page-intro compact"><p class="eyebrow">PITCH A BUSINESS IDEA</p><h1>Tell us your idea.</h1><p class="lead">Simple answers are fine. Write in your own words. Our team in Honiara reads every pitch.</p></section>
+<div class="pitch-layout">
+  <div>
+    <% if (errorKeys.length) { %>
+    <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
+      <h2>Please fix <%= errorKeys.length === 1 ? 'this' : `these ${errorKeys.length} things` %> and send again.</h2>
+      <ul><% errorKeys.forEach(key => { %><li><a href="#field-<%= key %>"><%= names[key] || key %>: <%= errors[key] %></a></li><% }) %></ul>
+    </div>
+    <% } %>
+    <form class="form-panel pitch-form" method="post" action="/businesses/pitch" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <fieldset class="pitch-step"><legend><span>1</span> About you</legend>
+        <div class="form-grid">
+          <label id="field-submitter_name" class="full">Your name<input name="submitter_name" autocomplete="name" maxlength="120" required value="<%= val('submitter_name') %>" <%- invalid('submitter_name') %>><%- problem('submitter_name') %></label>
+          <label id="field-phone">Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+677 …" value="<%= val('phone') %>" <%- invalid('phone') %>><%- problem('phone') %></label>
+          <label id="field-email">Email <span class="optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254" value="<%= val('email') %>" <%- invalid('email') %>><%- problem('email') %></label>
+          <p class="full pitch-hint">Give us a phone number, an email, or both, so we can reach you.</p>
+          <label id="field-province">Province<select name="province" required <%- invalid('province') %>><option value="">Choose your province</option><% provinces.forEach(p => { %><option <%= val('province') === p ? 'selected' : '' %>><%= p %></option><% }) %></select><%- problem('province') %></label>
+          <label id="field-community">Village or community <span class="optional">(optional)</span><input name="community" maxlength="120" value="<%= val('community') %>" <%- invalid('community') %>><%- problem('community') %></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="pitch-step"><legend><span>2</span> Your idea</legend>
+        <label id="field-title">Name of your idea<input name="title" maxlength="120" required placeholder="e.g. Village solar phone charging" value="<%= val('title') %>" <%- invalid('title') %>><%- problem('title') %></label>
+        <label id="field-idea">What would the business do?<textarea name="idea" rows="4" maxlength="2000" required <%- invalid('idea') %>><%= val('idea') %></textarea><%- problem('idea') %></label>
+        <label id="field-customers">Who would buy from it, and why?<textarea name="customers" rows="3" maxlength="1000" required <%- invalid('customers') %>><%= val('customers') %></textarea><%- problem('customers') %></label>
+        <fieldset id="field-stage" class="pitch-choice" <%- errors.stage ? 'aria-describedby="stage-error"' : '' %>><legend>How far along is it?</legend>
+          <div class="check-row"><% Object.entries(stages).forEach(([key, label]) => { %><label><input type="radio" name="stage" value="<%= key %>" required <%= val('stage') === key ? 'checked' : '' %>><%= label %></label><% }) %></div><%- problem('stage') %>
+        </fieldset>
+        <label id="field-pillar_id">Does it help with one of our focus areas? <span class="optional">(optional)</span><select name="pillar_id" <%- invalid('pillar_id') %>><option value="">Not sure / none</option><% Object.entries(content.pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= val('pillar_id') === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- problem('pillar_id') %></label>
+      </fieldset>
+
+      <fieldset class="pitch-step"><legend><span>3</span> What it needs</legend>
+        <label id="field-needs">What do you need to start? <span class="optional">(optional)</span><textarea name="needs" rows="3" maxlength="1000" placeholder="Tools, a place, training, money for supplies…" <%- invalid('needs') %>><%= val('needs') %></textarea><%- problem('needs') %></label>
+        <div class="form-grid">
+          <label id="field-startup_cost_sbd">Rough start-up cost in SBD <span class="optional">(optional)</span><input name="startup_cost_sbd" inputmode="decimal" maxlength="12" value="<%= val('startup_cost_sbd') %>" <%- invalid('startup_cost_sbd') %>><%- problem('startup_cost_sbd') %></label>
+          <label id="field-jobs_estimate">How many jobs could it create? <span class="optional">(optional)</span><input name="jobs_estimate" inputmode="numeric" maxlength="4" value="<%= val('jobs_estimate') %>" <%- invalid('jobs_estimate') %>><%- problem('jobs_estimate') %></label>
+        </div>
+        <label id="field-experience">Have you worked a job or run a business before? <span class="optional">(optional)</span><textarea name="experience" rows="3" maxlength="1000" <%- invalid('experience') %>><%= val('experience') %></textarea><%- problem('experience') %></label>
+      </fieldset>
+
+      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them. <a href="/privacy">Privacy notice</a></span></label><%- problem('consent') %>
+      <button class="button">Send my idea →</button>
+    </form>
+  </div>
+  <aside class="pitch-aside">
+    <h2>What makes a strong pitch</h2>
+    <ul>
+      <li><strong>Clear:</strong> say in a sentence or two what you would sell or do.</li>
+      <li><strong>Real customers:</strong> who would pay, and how you know they want it.</li>
+      <li><strong>Local jobs:</strong> how it could give work to people near you.</li>
+      <li><strong>A first step:</strong> something small you could start with.</li>
+    </ul>
+    <p class="muted">Sending a pitch doesn’t guarantee funding. Our team will contact you if your idea fits our work.</p>
+  </aside>
+</div>
+<script src="/assets/pitch.js" defer></script>
+<%- include('partials/footer') %>
