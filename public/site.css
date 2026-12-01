@@ -125,7 +125,7 @@
 @media(max-width:900px){.map-layout{grid-template-columns:1fr}.map-frame{padding:12px 12px 10px}.map-marker{width:20px;height:20px;margin:-10px 0 0 -10px}.map-filter{font-size:12px;padding:6px 11px}}
 @media(max-width:700px){.map-marker{width:16px;height:16px;margin:-8px 0 0 -8px;border-width:2px}.map-marker.hq{width:18px;height:18px;margin:-9px 0 0 -9px}.map-panel{padding:22px}}
 .segmented label,.amounts label{margin:0;display:block}.segmented input,.amounts input{min-height:0;height:100%}
-.site-header nav>a.home-link{display:inline-flex;align-items:center;gap:6px;border:1px solid #c8d6ee;border-radius:30px;padding:7px 14px;font-weight:600;background:#fff}.site-header nav>a.home-link:hover{border-color:#1650b0;color:#1650b0}
+
 
 /* At a glance: sunrise. --rise runs 0 -> 1 on the same frames as the number count-up (public/home.js).
    Default is 1, so pages without the script, and reduced-motion visitors, see the risen sun. */
@@ -626,4 +626,34 @@ fieldset:has(.field-error){border-color:#b33a24}
 @media(max-height:620px){
   .motion .ac-path{height:auto}
   .motion .ac-path .ac-stage{position:static;height:auto}
+}
+
+/* Main navigation: the current page's link is bold with a short green underline. */
+.site-header nav>a:not(.button){position:relative;padding:4px 0;display:inline-flex;flex-direction:column;align-items:center}
+/* An invisible bold copy of each label keeps its width steady, so the menu doesn't shift between pages. */
+.site-header nav>a:not(.button):before{content:attr(data-label);font-weight:700;height:0;overflow:hidden;visibility:hidden}
+.site-header nav>a:not(.button)[aria-current="page"]{font-weight:700;color:#0b2a5b}
+.site-header nav>a:not(.button)[aria-current="page"]:after{content:'';position:absolute;left:0;right:0;bottom:-3px;height:2px;border-radius:2px;background:#1e7b34}
+.site-header nav>a.button[aria-current="page"]{box-shadow:0 0 0 3px #fff,0 0 0 5px #1e7b34}
+
+/* Home focus areas: full-width bands in brand colours as strong as the green one. Each band still sticks and
+   stacks, and recedes (scales down) as the next one covers it. The copy stays aligned with the page grid. */
+body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
+.pillar-stack .pillar-panel{width:100vw;margin-left:calc(50% - 50vw);border-radius:0;padding:64px max(48px,calc(50vw - 632px));gap:56px;min-height:min(84vh,680px);box-shadow:0 -16px 44px rgba(11,42,91,.16)}
+.pillar-stack .pillar-panel-media{min-height:380px;border-radius:18px}
+.pillar-education{background:#efc04a;color:#0b2a5b}
+.pillar-basic-needs{background:#2f5b9e;color:#fff}
+.pillar-job-creation{background:#2e6a3d;color:#fff}
+.pillar-job-creation .card-number{color:#d6ecd8}
+.pillar-basic-needs .card-number{color:#cfe0fa}
+.pillar-education .card-number{color:#0b2a5b}
+@media (prefers-reduced-motion: no-preference){
+  @supports (animation-timeline: view()){
+    .pillar-stack .pillar-panel{animation-name:srca-recede-band}
+  }
+}
+@keyframes srca-recede-band{to{transform:scale(.94);border-radius:28px;filter:brightness(.82)}}
+@media(max-width:900px){
+  .pillar-stack .pillar-panel{padding:40px 24px;gap:26px;min-height:0}
+  .pillar-stack .pillar-panel-media{min-height:260px}
 }
