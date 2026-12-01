@@ -31,6 +31,8 @@ function createApp({ config, db }) {
   });
   if (config.production) app.use((req, res, next) => req.secure ? next() : res.redirect(308, `${config.origin}${req.originalUrl}`));
   app.use('/assets', express.static(path.join(__dirname, '../public'), { maxAge: config.production ? '1h' : 0, index: false }));
+  // Browsers and bookmark tools also ask for /favicon.ico directly; answer with the current logo icon.
+  app.get('/favicon.ico', (req, res) => res.type('png').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, '../public/favicon.png')));
   const sessionPool = new Pool({ ...config.connection, max: 5 });
   const sessionStore = new PgStore({ pool: sessionPool, tableName: 'sessions', createTableIfMissing: false });
   sessionStore.on('error', () => console.error('Session store unavailable'));
