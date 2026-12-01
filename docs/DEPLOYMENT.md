@@ -110,3 +110,14 @@ After Nick's action-time approval, role `srca-tanner-operator` was created in ac
 The saved trust and permissions were read back and matched the approved files. AWS Access Analyzer validation returned no findings for all three prepared policy documents; eight allow/deny simulations passed before application. No application version, capacity, database rows, table definitions, user passwords or MFA devices were changed by this final role grant. Direct IAM users remain blocked.
 
 Tanner's successful source-account role switch, database connection and deployment remain pending his acceptance. His source user also needs AssumeRole permission, and must sign in with MFA. See [OPERATORS.md](OPERATORS.md) for the ready-to-send sign-in link, source-account permission template, private connection and deployment workflow.
+
+
+## Public-page refinements deployed — December 1, 2026
+
+[Jackson's PR #9](https://github.com/NickWhite0918/srca-intex-2026/pull/9) was merged and deployed from `3a353204d3b66ba4caf4969572b4c8cd7857d167` as **public-3a35320-20261201**. Source: `srca/public-3a35320-20261201.zip` in the existing EB source bucket; 2,273,160 bytes; SHA-256 `e24c0ad788d388eacf85c287d6c21377c063901a5f20ea9f0c182f1a99e5a302`. The uploaded bytes were downloaded from S3 and matched before deployment. No database migration, dependency, capacity or IAM change was needed.
+
+This release adds SRCA photos, Our Work storytelling, the dedicated interactive Impact page, Get Involved paths, improved inquiry validation/retention and current favicons. Nick explicitly confirmed the supplied photos are cleared for public website use, including identifiable people/children. The field shell advances to v3 and retains IndexedDB queues. Integration review removed a duplicate form helper and contained animated WASH cards after an iPhone overflow failure.
+
+Existing evidence was reused at Nick's request: 16 integration groups, signed-in desktop/iPhone WebKit CRM checks, public-page/map/form/no-JS flows and desktop offline photo save/reload/sync without duplicates. CRM/Home/Impact/Contact accessibility scored 100; Our Work scored 96. The last icon-filename follow-up was included without another full test cycle. Physical-phone acceptance and measured slow-3G timing remain separate. The funding-source wording discrepancy between client materials still needs client clarification.
+
+Live release verification: AWS Ready / Green / Ok on the existing instance, CPU credits standard; readiness, public pages, current icons and v3 worker returned 200. HTTP redirected to HTTPS; signed-out CRM and field pages redirected to login. The deployed Impact map opened Honiara details in the browser. No real inquiry was submitted. The preceding public-36e9f19-20261130 application version remains available for rollback. Trello was untouched.
