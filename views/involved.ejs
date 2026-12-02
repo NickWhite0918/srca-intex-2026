@@ -13,7 +13,7 @@
     <div class="gi-pay">
       <p><span class="give-lock" aria-hidden="true">🔒</span> <%= t('involved.pay-securely-with', 'Pay securely with Stripe. Card details go straight to Stripe and never reach SRCA’s servers.') %></p>
       <ul class="pay-badges" aria-label="Accepted payment methods">
-        <li class="pay-visa">VISA</li><li class="pay-mastercard">Mastercard</li><li class="pay-amex">AMERICAN EXPRESS</li><li class="pay-discover">DISCOVER</li><li class="pay-apple">Apple Pay</li><li class="pay-google">Google Pay</li><li class="pay-link">Link</li><li class="pay-cashapp">Cash App Pay</li><li class="pay-amazon">Amazon Pay</li><li class="pay-bank">Bank account</li>
+        <%- include('partials/pay-logos') %><li class="pay-link">Link</li><li class="pay-bank">Bank account</li>
       </ul>
       <p class="gi-pay-note"><%= t('involved.pay-methods-note', 'Stripe shows the options that work for your device and gift. Apple Pay and Google Pay appear on devices that support them, and some options are for one-time gifts only.') %></p>
       <% if (donate.testMode) { %><p class="give-test"><%= t('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>

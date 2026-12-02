@@ -878,6 +878,11 @@ body.embed h1{font-size:1.8rem}
 .pay-badges .pay-cashapp{background:#00d632;border-color:#00d632;color:#fff}
 .pay-badges .pay-amazon{background:#ffd814;border-color:#f2c200;color:#0f1111}
 .pay-badges .pay-bank{color:#3d4b63}
+.pay-badges .pay-logo{padding:0 10px}
+.pay-badges .pay-logo svg{display:block;width:auto;height:24px;aspect-ratio:1}
+.pay-badges .pay-logo svg.pay-wide{aspect-ratio:38/24}
+.pay-badges .pay-logo:has([aria-label="Apple Pay"]) svg,.pay-badges .pay-logo:has([aria-label="Google Pay"]) svg,.pay-badges .pay-logo:has([aria-label="Amazon Pay"]) svg{height:26px}
 .gi-pay-note{font-size:12.5px!important;color:#4e5a6e!important}
 .gi-pay .give-test{margin-top:10px}
 @media(max-width:900px){.gi-give-grid{grid-template-columns:1fr}.give-fixed{padding:24px}}
+.pay-badges .pay-link,.pay-badges .pay-bank{font-size:12px;font-weight:700}

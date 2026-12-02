@@ -979,7 +979,8 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.match(page, /<form class="give-card give-fixed give-once" id="give-once" method="post" action="\/donate"/);
   assert.match(page, /<form class="give-card give-fixed give-monthly" id="give-monthly" method="post" action="\/donate"/);
   assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
-  for (const method of ['VISA', 'Mastercard', 'AMERICAN EXPRESS', 'Apple Pay', 'Google Pay']) assert.ok(page.includes(`>${method}</li>`), method);
+  for (const method of ['Visa', 'Mastercard', 'American Express', 'Discover', 'Apple Pay', 'Google Pay', 'Cash App Pay', 'Amazon Pay']) assert.ok(page.includes(`aria-label="${method}"`), method);
+  assert.ok(page.includes('>Link</li>') && page.includes('>Bank account</li>'));
   assert.doesNotMatch(page, /PayPal/, 'Stripe Checkout does not offer PayPal to US accounts');
   assert.doesNotMatch(page, /class="gi-help-list"/);
   assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
