@@ -45,7 +45,7 @@ async function main() {
         await page.getByRole('button', { name: 'Continue' }).click();
         await page.getByLabel('Authenticator code').fill(totp(user.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click();
-        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'CRM & relationships', exact: true }).click();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         await page.getByRole('link', { name: 'New contact', exact: true }).click();
         const leadEmail = crypto.randomUUID() + '@example.test', company = 'Synthetic ' + profile.name + ' partner';
@@ -67,7 +67,7 @@ async function main() {
         await page.getByRole('button', { name: 'Add related person', exact: true }).click();
         await page.getByRole('heading', { name: 'Synthetic related person', exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
-        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'CRM & relationships', exact: true }).click();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         const card = () => page.locator('.crm-card[data-contact-id="' + contact.id + '"]');
         if (profile.name === 'desktop') {

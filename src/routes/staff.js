@@ -2,17 +2,19 @@ const { requireRole, rateLimit } = require('../security');
 const staff = require('../staff');
 const roles = require('../roles');
 const { CATALOG } = require('../access');
+const pages=require('../admin-pages');
 const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountStaff(app, { db, config }) {
   async function manage(res, values = {}, status = 200) {
-    res.status(status).render('admin/staff', { title: 'Manage staff', staffSection: res.locals.adminQuery?.section === 'invitations' || res.locals.path.startsWith('/admin/staff/invitations') ? 'invitations' : 'people', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, resetCreated: null, input: {}, ...values });
+    res.set('Referrer-Policy','no-referrer').status(status).render('admin/team', { ...await pages.teamPage(db,res.locals.user), inviteOpen: status>=400 && res.locals.path.startsWith('/admin/staff/invitations'), ...values });
   }
   async function handle(res, action, values = {}) {
     try { await action(); }
     catch (error) { if (![400, 403, 409].includes(error.status)) throw error; await manage(res, { ...values, error: error.message }, error.status); }
   }
-  app.get('/admin/staff', admin, (req, res) => manage(res, { notice: req.query.saved === 'yes' ? 'Staff access updated. Changed accounts must sign in again.' : '' }));
+  app.get('/admin/team',pages.anyPermission('crm.contact'),(req,res)=>manage(res,{inviteOpen:req.query.invite==='yes',notice:req.query.saved==='yes'?'Staff access updated. Changed accounts must sign in again.':''}));
+  app.get('/admin/staff',admin,(req,res)=>manage(res,{inviteOpen:req.query.section==='invitations'}));
   app.post('/admin/staff/invitations', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
     const created = await staff.invite(db, req.user, req.body);
     await manage(res, { created: { ...created, url: `${config.origin}/staff/accept#${created.token}` } });
@@ -32,7 +34,7 @@ function mountStaff(app, { db, config }) {
   app.post('/admin/staff/:id/access', admin, (req, res) => handle(res, async () => {
     if (req.body.confirm !== 'yes') throw Object.assign(new Error('Review and confirm the access change before saving.'), { status: 400 });
     await staff.changeAccess(db, req.user, req.params.id, req.body);
-    res.redirect(303, '/admin/staff?saved=yes');
+    res.redirect(303, '/admin/team?saved=yes#people');
   }));
   const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
   // Password resets: an admin creates the link; the person opens it in their own browser.

@@ -1,22 +1,37 @@
 <%- include('../partials/header') %>
-<div class="section-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1><%= view === 'list' ? 'All contacts' : 'CRM pipeline' %></h1><p>From first contact to lasting partnership.</p></div><div class="crm-toolbar">
-<% if(can('crm.create')){ %><a class="button small" href="/admin/contacts/new">New contact</a><% } %>
-<% if(user.role==='admin'){ %><a class="button small secondary" href="/admin/contacts/export">Export all records · CSV</a><% } %></div></div>
-<% if(can('crm.contact')){ %><p><a href="/admin/team-chat">Join / open the lead team Slack channel →</a></p><% } %><nav class="crm-toolbar" aria-label="CRM views">
-<a href="<%= queryLink({archive:filters.archive==='active'?'archived':'active',page:1}) %>"><%= filters.archive==='active'?'View archived records':'Back to active records' %></a></nav>
-<form method="get" class="filter-row" aria-label="Filter CRM records">
-<input type="hidden" name="view" value="<%= view %>"><input type="hidden" name="archive" value="<%= filters.archive %>">
+<div class="compact-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1>Donor &amp; Partners</h1><p>Leads, conversations and giving history in one place.</p></div></div>
+<% if(error){ %><p class="error" role="alert"><%= error %></p><% } %><% if(notice){ %><p class="notice" role="status"><%= notice %></p><% } %>
+<% if(canCRM){ %>
+<form method="get" action="/admin/contacts" class="compact-filters" aria-label="Filter CRM records">
+<input type="hidden" name="archive" value="<%= filters.archive %>">
 <label>Search<input type="search" name="q" maxlength="200" value="<%= filters.q %>" placeholder="Name, organization or email"></label>
-<label>Type<select name="type" aria-label="Type"><option value="">All types</option><% types.forEach(t=>{ %><option value="<%= t %>" <%= filters.type===t?'selected':'' %>><%= t %></option><% }) %></select></label>
-<label>Status<select name="status" aria-label="Status"><option value="">All statuses</option><% stages.forEach(s=>{ %><option value="<%= s %>" <%= filters.status===s?'selected':'' %>><%= s %></option><% }) %></select></label>
-<label>Pillar<select name="pillar" aria-label="Pillar"><option value="">All pillars</option><% ['education','basic-needs','job-creation'].forEach(p=>{ %><option value="<%= p %>" <%= filters.pillar===p?'selected':'' %>><%= p.replaceAll('-',' ') %></option><% }) %></select></label>
-<label>Owner<select name="owner" aria-label="Owner"><option value="">All owners</option><option value="unassigned" <%= filters.owner==='unassigned'?'selected':'' %>>Unassigned</option><% staff.forEach(s=>{ %><option value="<%= s.id %>" <%= filters.owner===s.id?'selected':'' %>><%= s.display_name %></option><% }) %></select></label>
-<button class="button small">Apply filters</button><a href="/admin/contacts?view=<%= view %>&archive=<%= filters.archive %>">Clear filters</a></form>
-<p class="muted"><strong id="crm-total"><%= total %></strong> matching <%= filters.archive==='archived'?'archived':'active' %> records. <% if(view==='board'&&can('crm.edit')&&filters.archive==='active'){ %>Drag a card or use its Move to control.<% } %> CSV includes all active and archived primary records.</p>
+<label>Type<select name="type"><option value="">All types</option><% for(const type of types){ %><option value="<%= type %>" <%= filters.type===type?'selected':'' %>><%= type %></option><% } %></select></label>
+<label>Status<select name="status"><option value="">All statuses</option><% for(const stage of stages){ %><option value="<%= stage %>" <%= filters.status===stage?'selected':'' %>><%= stage %></option><% } %></select></label>
+<label>Pillar<select name="pillar"><option value="">All pillars</option><% for(const pillar of ['education','basic-needs','job-creation']){ %><option value="<%= pillar %>" <%= filters.pillar===pillar?'selected':'' %>><%= pillar.replaceAll('-',' ') %></option><% } %></select></label>
+<label>Owner<select name="owner"><option value="">All owners</option><option value="unassigned" <%= filters.owner==='unassigned'?'selected':'' %>>Unassigned</option><% for(const person of staff){ %><option value="<%= person.id %>" <%= filters.owner===person.id?'selected':'' %>><%= person.display_name %></option><% } %></select></label>
+<label>Relationships<select name="relationship"><option value="">All leads</option><option value="supporters" <%= filters.relationship==='supporters'?'selected':'' %>>Donors &amp; partners</option><% if(can('donors.view')||can('donations.view')){ %><option value="repeat" <%= filters.relationship==='repeat'?'selected':'' %>>Repeat donors</option><% } %></select></label>
+<fieldset class="view-switch"><legend>View</legend><label><input type="radio" name="view" value="board" <%= view==='board'?'checked':'' %> data-auto-submit>Board</label><label><input type="radio" name="view" value="list" <%= view==='list'?'checked':'' %> data-auto-submit>List</label></fieldset>
+<button class="button small">Apply filters</button><a href="/admin/contacts">Clear</a>
+</form>
+<p class="compact-meta"><strong id="crm-total"><%= total %></strong> matching <%= filters.archive==='archived'?'archived':'active' %> leads. <% if(view==='board'&&can('crm.edit')&&filters.archive==='active'){ %>Drag a card or use Move to.<% } %></p>
 <div id="crm-feedback" class="crm-feedback" role="status" aria-live="polite" aria-atomic="true"></div><p id="crm-error" class="error" role="alert" hidden></p>
-<% if(view==='board'){ %><div id="crm-board-region" tabindex="-1"><%- include('partials/crm-board') %></div><% } else { %>
-<div class="table-wrap"><table><caption>Page <%= page %> · up to <%= pageSize %> matching records per page</caption><thead><tr><th scope="col">Name / organization</th><th scope="col">Email</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Recent inquiry</th></tr></thead><tbody>
-<% contacts.forEach(c=>{ %><tr><td><a href="/admin/contacts/<%= c.id %>"><%= c.display_name %></a><br><%= c.organization || 'Individual' %></td><td><%= c.email %></td><td><%= c.type %></td><td><%= c.status %><%= c.archived_at?' · Archived':'' %></td><td><%= c.owner_name || 'Unassigned' %></td><td><%= c.last_inquiry_at?formatDate(c.last_inquiry_at):'No inquiry yet' %></td></tr><% }) %>
-<% if(!contacts.length){ %><tr><td colspan="6">No contacts match these filters.</td></tr><% } %></tbody></table></div>
-<nav class="crm-toolbar crm-pagination" aria-label="Contact pages"><% if(page>1){ %><a class="button small secondary" href="<%= queryLink({page:page-1}) %>">Previous page</a><% } %><% if(hasMore){ %><a class="button small secondary" href="<%= queryLink({page:page+1}) %>">Next page</a><% } %></nav><% } %>
-<script src="<%= asset('crm.js') %>" defer></script><%- include('../partials/footer') %>
+<% if(view==='board'){ %><div id="crm-board-region" tabindex="-1"><%- include('partials/crm-board') %></div><% }else{ %>
+<div class="table-wrap"><table><caption>Leads · page <%= page %></caption><thead><tr><th>Name / organization</th><th>Contact</th><th>Type / status</th><th>Owner</th><th>Activity</th></tr></thead><tbody>
+<% for(const contact of contacts){ %><tr><td><a href="/admin/contacts/<%= contact.id %>"><%= contact.organization||contact.display_name %></a><% if(contact.organization){ %><br><%= contact.display_name %><% } %></td><td><%= contact.email||'No email provided' %><br><%= contact.phone||'' %></td><td><%= contact.type %><br><%= contact.status %></td><td><%= contact.owner_name||'Unassigned' %></td><td><%= contact.inquiry_count %> inquiries<% if(contact.giving){ %><br><%= contact.giving.count %> live gifts<% if(contact.giving.cents!==null){ %> · $<%= (contact.giving.cents/100).toLocaleString('en-US') %><% } %><% } %></td></tr><% } %>
+<% if(!contacts.length){ %><tr><td colspan="5">No leads match these filters.</td></tr><% } %></tbody></table></div>
+<nav class="compact-pagination" aria-label="Contact pages"><% if(page>1){ %><a href="<%= queryLink({page:page-1}) %>">Previous</a><% } %><% if(hasMore){ %><a href="<%= queryLink({page:page+1}) %>">Next</a><% } %></nav>
+<% } %><script src="<%= asset('crm.js') %>" defer></script>
+<% }else if(data){ %>
+<form method="get" class="compact-filters"><label>Search donors &amp; partners<input name="q" value="<%= filters.q %>" maxlength="200"></label><button class="button small">Search</button></form>
+<div class="table-wrap"><table><caption>Permitted donors &amp; partners</caption><thead><tr><th>Relationship</th><th>Owner</th><th>Live gifts</th></tr></thead><tbody><% for(const contact of data.contacts){ %><tr><td><%= contact.organization||contact.display_name %><br><%= contact.type %> · <%= contact.status %></td><td><%= contact.owner_name||'Unassigned' %></td><td><%= contact.gift_count %> · <%= formatDate(contact.last_gift_at) %></td></tr><% } %></tbody></table></div>
+<nav class="compact-pagination" aria-label="Donor directory pages"><% if(data.page>1){ %><a href="<%= queryLink({page:data.page-1}) %>">Previous</a><% } %><% if(data.hasMore){ %><a href="<%= queryLink({page:data.page+1}) %>">Next</a><% } %></nav>
+<% } %>
+<% if(giving){ %><%- include('partials/giving') %><% } %>
+<% if(user.role==='admin'){ %><%- include('partials/templates') %><% } %>
+<footer class="workspace-utilities" aria-label="Relationship tools">
+<% if(can('crm.create')){ %><a href="/admin/contacts/new">New contact</a><% } %>
+<% if(user.role==='admin'){ %><a href="/admin/contacts/export">Export CSV</a><% } %>
+<% if(canCRM){ %><a href="<%= queryLink({archive:filters.archive==='active'?'archived':'active',page:1}) %>"><%= filters.archive==='active'?'View archived records':'Back to active records' %></a><% } %>
+<% if(can('crm.contact')){ %><a href="/admin/team#slack">Join / open the lead team Slack channel</a><% } %>
+</footer>
+<script src="<%= asset('admin-workspace.js') %>" defer></script><%- include('../partials/footer') %>

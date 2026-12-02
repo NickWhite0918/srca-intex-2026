@@ -82,7 +82,7 @@ Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, repl
 
 [Roles and record access](ROLES.md) describes the incremental permission schema, fixed Admin bypass, custom roles/personal exceptions, read-only role preview, SQL-scoped CRM/donor/field reads, transactional authorization, named lead collaborators, internal donor directory and contact-permission-gated Slack onboarding. Server guards and queries enforce access independently of navigation. No new identity provider or framework is introduced.
 
-[Admin navigation](ADMIN-NAVIGATION.md) groups related staff tools into permission-filtered sections and tabs. It reuses existing routes and access checks, preserves public/field navigation and requires no migration. Navigation visibility never grants record or action access.
+[Compact admin work pages](ADMIN-NAVIGATION.md) consolidate tools into actual shared tables, filters and expandable controls. src/admin-pages.js composes permitted data from existing services; src/admin-navigation.js exposes only eligible main pages. Legacy index URLs reuse the same surfaces behind their original guards. Migration 202612020001_donation_leads permits missing donor email and backfills unlinked gifts; normalized present emails remain unique. Navigation visibility never grants record or action access.
 
 ## December 1 integration
 

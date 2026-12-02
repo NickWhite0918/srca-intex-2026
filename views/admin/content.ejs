@@ -1,69 +1,16 @@
 <%- include('../partials/header') %>
+<div class="compact-heading"><div><p class="eyebrow">PUBLISHING</p><h1>Site content</h1><p>Find page wording, photos, businesses and stories in one table.</p></div></div>
+<form method="get" action="/admin/content" class="compact-filters"><label>Content type<select name="section" aria-label="Content type" data-auto-submit><% for(const [key,label] of [['pages','Pages'],['photos','Photos'],['businesses','Businesses'],['stories','Stories']]){ %><option value="<%= key %>" <%= contentSection===key?'selected':'' %>><%= label %></option><% } %></select></label><button class="button small">Show content</button></form>
 <%
-  // One status line per item: what the public sees now, and whether newer work is waiting.
-  const status = item => {
-    if (!item) return { tag: 'Default text', cls: '', note: 'Never edited' };
-    const latest = item.latest;
-    const waiting = latest && latest.number !== item.published_number && ['draft', 'in_review'].includes(latest.state);
-    const live = item.published_number ? `Version ${item.published_number} is live` : 'Not published';
-    return waiting ? { tag: states[latest.state], cls: latest.state === 'in_review' ? 'pending' : '', note: `${live} · version ${latest.number} is ${latest.state === 'in_review' ? 'waiting for review' : 'a draft'}` }
-      : { tag: item.published_number ? 'Published' : 'Not published', cls: item.published_number ? 'approved' : '', note: live };
-  };
+const describe=item=>{if(!item)return {label:'Not edited',note:'Original content'};const latest=item.latest;const waiting=latest&&latest.number!==item.published_number&&['draft','in_review'].includes(latest.state);return {label:waiting?states[latest.state]:item.published_number?'Published':'Not published',note:waiting?'Version '+latest.number+' · '+(item.published_number?'version '+item.published_number+' is live':'not live'):(item.published_number?'Version '+item.published_number+' is live':'No public version')};};
+const rows=contentSection==='pages'?pages.map(p=>({label:p.label,group:p.group,item:p.item,href:p.item?'/admin/content/'+p.item.id:'/admin/content/page/'+p.key+'/edit',publicPath:p.path})):
+ contentSection==='photos'?photos.map(p=>({label:p.label,group:'Page photo',item:p.item,href:p.item?'/admin/content/'+p.item.id:'/admin/content/photo/'+p.key+'/edit',publicPath:p.path,photo:p.file})):
+ contentSection==='businesses'?businesses.map(b=>({label:b.name,group:b.active?'Business':'Inactive business',item:b.item,href:b.item?'/admin/content/'+b.item.id:'/admin/content/business/'+b.slug+'/edit',publicPath:'/initiatives/'+b.slug})):
+ stories.map(s=>({label:s.label,group:'Story',item:s,href:'/admin/content/'+s.id,publicPath:null}));
 %>
-<section class="page-intro compact"><p class="eyebrow">SITE CONTENT</p><h1>Content</h1><p class="lead">Edit page text, business profiles and stories as drafts. A draft goes live only after another editor or an admin reviews and publishes it. Every version is kept.</p></section>
-
-<% if(contentSection === 'pages'){ %>
-<section class="content-group" aria-labelledby="pages-heading">
-  <div class="content-group-head"><h2 id="pages-heading">Page text</h2><p class="muted">Introductions, focus areas, Get involved paths, contacts, founders and the Accountability rows. Figures and their sources stay as published by SRCA.</p></div>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Section</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>
-      <% pages.forEach((page, i) => { const s = status(page.item); %>
-      <% if (i === 0 || pages[i - 1].group !== page.group) { %><tr class="content-group-row"><th scope="rowgroup" colspan="4"><%= page.group %></th></tr><% } %>
-      <tr><td><a href="<%= page.item ? `/admin/content/${page.item.id}` : `/admin/content/page/${page.key}/edit` %>"><%= page.label %></a></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><a class="quiet-link" href="<%= page.path %>">View page ↗</a></td></tr>
-      <% }) %>
-    </tbody>
-  </table></div>
-</section><% } %>
-
-<% if(contentSection === 'photos'){ %>
-<section class="content-group" aria-labelledby="photos-heading">
-  <div class="content-group-head"><h2 id="photos-heading">Page photos</h2><p class="muted">Replace a photo on the site and its description. New photos go through the same review before they’re public.</p></div>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Photo</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>
-      <% photos.forEach(photo => { const s = status(photo.item); %>
-      <tr><td><a class="content-photo-link" href="<%= photo.item ? `/admin/content/${photo.item.id}` : `/admin/content/photo/${photo.key}/edit` %>"><img src="/assets/images/<%= photo.file %>" alt="" width="64" height="44" loading="lazy"><%= photo.label %></a></td><td><span class="tag <%= s.cls %>"><%= photo.item ? s.tag : 'Original photo' %></span></td><td class="muted"><%= photo.item ? s.note : 'Never replaced' %></td><td><a class="quiet-link" href="<%= photo.path %>">View page ↗</a></td></tr>
-      <% }) %>
-    </tbody>
-  </table></div>
-</section><% } %>
-
-<% if(contentSection === 'businesses'){ %>
-<section class="content-group" aria-labelledby="businesses-heading">
-  <div class="content-group-head"><h2 id="businesses-heading">Business profiles</h2><p class="muted">The summary and description on the Businesses page and each business’s own page.</p></div>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Business</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>
-      <% if (!businesses.length) { %><tr><td colspan="4">No businesses yet.</td></tr><% } %>
-      <% businesses.forEach(business => { const s = status(business.item); %>
-      <tr><td><a href="<%= business.item ? `/admin/content/${business.item.id}` : `/admin/content/business/${business.slug}/edit` %>"><%= business.name %></a><% if (!business.active) { %> <span class="tag">Inactive</span><% } %></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><a class="quiet-link" href="/initiatives/<%= business.slug %>">View page ↗</a></td></tr>
-      <% }) %>
-    </tbody>
-  </table></div>
-</section><% } %>
-
-<% if(contentSection === 'stories'){ %>
-<section class="content-group" aria-labelledby="stories-heading">
-  <div class="content-group-head"><div><h2 id="stories-heading">Stories</h2><p class="muted">Short stories from the field, shown on the Stories page and the Impact page. Each one needs recorded consent before it can be published.</p></div><% if (can('content.edit')) { %><a class="button small" href="/admin/content/stories/new">New story</a><% } %></div>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Story</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col">Last changed</th></tr></thead>
-    <tbody>
-      <% if (!stories.length) { %><tr><td colspan="4">No stories yet.</td></tr><% } %>
-      <% stories.forEach(story => { const s = status(story); %>
-      <tr><td><a href="/admin/content/<%= story.id %>"><%= story.label %></a></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><%= formatDate(story.updated_at) %></td></tr>
-      <% }) %>
-    </tbody>
-  </table></div>
-</section><% } %>
-<%- include('../partials/footer') %>
+<div class="table-wrap"><table class="content-table"><caption><%= rows.length %> <%= contentSection %> · drafts, publication and history</caption><thead><tr><th>Item</th><th>Group</th><th>Status</th><th>Version</th><th>Public page</th></tr></thead><tbody>
+<% for(const row of rows){const state=describe(row.item); %><tr><td><a class="content-item-link" href="<%= row.href %>"><% if(row.photo){ %><img src="/assets/images/<%= row.photo %>" alt="" width="48" height="34" loading="lazy"><% } %><%= row.label %></a></td><td><%= row.group %></td><td><span class="tag"><%= state.label %></span></td><td><%= state.note %></td><td><% if(row.publicPath){ %><a href="<%= row.publicPath %>">View ↗</a><% }else{ %>Open for preview<% } %></td></tr><% } %>
+<% if(!rows.length){ %><tr><td colspan="5">No content of this type yet.</td></tr><% } %></tbody></table></div>
+<% if(contentSection==='stories'&&can('content.edit')){ %><p class="workspace-utilities"><a href="/admin/content/stories/new">New story</a></p><% } %>
+<p class="compact-meta">Open an item to edit, review, publish or restore a version within your permissions. Story/photo consent still controls public access.</p>
+<script src="<%= asset('admin-workspace.js') %>" defer></script><%- include('../partials/footer') %>

@@ -81,3 +81,11 @@ For deployment, back up first, migrate as the database owner, then deploy the sa
 The SQL export now includes all ordered migrations for a NEW EMPTY database; it must never be applied to a populated database.
 A rollback migration drops new CRM fields/related-person data; do not run it on shared data as an automatic recovery step.
 Email sending, AI drafts and five-business-day overdue automation remain separate work.
+
+## Compact Donor & Partners workspace
+
+Board/list is a view control beside the filters, not separate navigation. Donors/partners and repeat donors are filters on the same scoped lead set. Live giving summaries appear on cards when permitted; transaction history, live/test totals and pagination are in an expandable panel. Templates are a compact Admin-only editor. New contact, CSV, archived records and the Team/Slack shortcut are secondary links at the bottom. Existing record details, staff notes, sharing, version checks and archive/delete confirmations remain.
+
+New verified gifts enter New, reuse normalized-email matches, preserve the current active stage/owner and reopen archived matches in New. Draft selection uses the latest gift/inquiry context, with an explicit template selection taking precedence; existing customized donation wording is preserved. No automatic customer send is added.
+
+Migration 202612020001_donation_leads permits NULL contacts.email only to represent an unidentified payment donor without fake details. The existing unique/lowercase check still applies to present emails. Historical unlinked gifts are matched by normalized primary email or linked to distinct unidentified leads. Contact IDs and donation contact_id retain the existing relationship; no new table is introduced. Manual create/edit email validation is unchanged. Staff-user emails remain required. See ADMIN-NAVIGATION.md for the migration/recovery limits.

@@ -13,6 +13,7 @@ const allStaff = (req,res,next)=>req.user?next():res.redirect('/login');
 const access=require('../access');
 const { donationQuery }=require('../relationships');
 const crm=require('../crm');
+const pages=require('../admin-pages');
 function mountAdmin(app, { db, external, storage }) {
   mountCRM(app, { db });
   mountContent(app, { db, storage });
@@ -24,13 +25,9 @@ function mountAdmin(app, { db, external, storage }) {
     const stats = await dashboard.overview(db, req.user);
     res.render('admin/dashboard', { title: 'Staff workspace', stats, rate, weather });
   });
-  app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) => {
-    const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : null;
-    const query = access.scopeEntries(db('field_entries as e'),req.user);
-    if (status) query.where('e.status', status);
-    const entries = await query.join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
-    res.render('admin/entries', { title: 'Field review', entries, status });
-  });
+  app.get('/admin/review',pages.anyPermission('field.view','field.conflicts'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
+  app.get('/admin/guide',pages.anyPermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
+  app.get('/admin/entries',access.requirePermission('field.view'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
   app.get('/admin/entries/:id', access.requirePermission('field.view'), async (req, res) => {
     const id = v.uuid(req.params.id);
     const entry = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
@@ -45,9 +42,9 @@ function mountAdmin(app, { db, external, storage }) {
     await db.transaction(async tx => { const user=await access.current(tx,req.user);if(!access.can(user,'field.consent'))throw access.fail('Your access changed.');await tx('consents').where({ id }).update({ withdrawn_at: new Date(), withdrawn_by: req.user.id }); await audit(tx, req.user.id, 'consent.withdrawn', 'consent', id); });
     res.redirect(303, `/admin/entries/${consent.entry_id}`);
   });
-  app.get('/admin/audit', requireRole('admin'), async (req, res) => res.render('admin/audit', { title: 'Audit history', events: await db('audit_events as a').leftJoin('staff_users as u', 'u.id', 'a.actor_id').select('a.*', 'u.display_name as actor').orderBy('a.created_at', 'desc').limit(200) }));
+  app.get('/admin/audit',requireRole('admin'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
   // Sync conflicts (src/conflicts.js): compare the server's and the field's versions and choose one.
-  app.get('/admin/conflicts', access.requirePermission('field.conflicts'), async (req, res) => res.render('admin/conflicts', { title: 'Sync conflicts', conflicts: await conflicts.listConflicts(db) }));
+  app.get('/admin/conflicts',access.requirePermission('field.conflicts'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,{...req.query,status:'conflict'})));
   app.get('/admin/conflicts/:id', access.requirePermission('field.conflicts'), async (req, res) => {
     const record = await conflicts.getConflict(db, req.params.id);
     if (!record) return res.status(404).render('message', { title: 'Conflict not found', message: 'Choose a conflict from Sync conflicts.' });
@@ -74,11 +71,7 @@ function mountAdmin(app, { db, external, storage }) {
     res.redirect(303, `/admin/pitches/${req.params.id}`);
   });
   // Online gifts recorded from Stripe (src/donations.js). Staff see amounts and donors, never card details.
-  app.get('/admin/donations', access.requirePermission('donations.view'), async (req, res) => {
-    const gifts = await donationQuery(db,req.user).leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.id as contact').orderBy('d.received_at', 'desc').limit(200);
-    const totals = await donationQuery(db,req.user).groupBy('livemode', 'frequency').select('livemode', 'frequency', db.raw('count(*)::int as count'), db.raw('sum(amount_cents)::bigint as cents'));
-    res.render('admin/donations', { title: 'Donations', gifts, totals });
-  });
-  app.get('/admin/roadmap', access.requirePermission('roadmap.view'), (req, res) => res.render('admin/roadmap', { title: 'Team feature roadmap' }));
+  app.get('/admin/donations',access.requirePermission('donations.view'),async(req,res)=>res.render('admin/contacts',await pages.donorPage(db,req.user,req.query)));
+  app.get('/admin/roadmap',access.requirePermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
 }
 module.exports = { mountAdmin, csvCell };

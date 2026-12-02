@@ -36,7 +36,7 @@ async function main() {
         await page.goto('/login'); await page.getByLabel('Email', { exact: true }).fill(admin.email); await page.getByLabel('Password', { exact: true }).fill(password);
         await page.getByRole('button', { name: 'Continue' }).click(); await page.getByLabel('Authenticator code').fill(totp(admin.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click(); await page.waitForURL('**/admin');
-        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Team & access', exact: true }).click(); await page.getByRole('heading', { name: 'Staff accounts', exact: true }).waitFor();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Team', exact: true }).click(); await page.getByRole('heading', { name: 'Team', exact: true }).waitFor();
         if (profile.name === 'desktop') {
           const lighthouse = (await import('lighthouse')).default, cookies = await context.cookies();
           const result = await lighthouse(config.origin + '/admin/staff', { port: 9223, onlyCategories: ['accessibility'], output: 'json', logLevel: 'error', disableStorageReset: true, extraHeaders: { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') } });
@@ -46,7 +46,7 @@ async function main() {
           report.push({ check: 'Manage staff Lighthouse accessibility', score: Math.round(result.lhr.categories.accessibility.score * 100) });
           assert.ok(result.lhr.categories.accessibility.score >= 0.9);
         }
-        await page.getByRole('navigation', { name: 'Team & access pages', exact: true }).getByRole('link', { name: 'Invitations', exact: true }).click();
+        await page.getByRole('button', { name: 'Invite staff', exact: true }).click();
         const email = crypto.randomUUID() + '@example.test';
         await page.getByLabel('Name', { exact: true }).fill('Synthetic teammate'); await page.getByLabel('Email', { exact: true }).fill(email);
         // Keyboard activation verifies the plain-form invitation path.
@@ -60,18 +60,19 @@ async function main() {
         await invited.getByRole('button', { name: 'Set password & continue to MFA' }).click(); await invited.waitForURL('**/login/mfa');
         const mfaSecret = await invited.locator('.secret').textContent();
         await invited.getByLabel('Authenticator code').fill(totp(email, mfaSecret).generate()); await invited.getByRole('button', { name: 'Verify & sign in' }).click(); await invited.waitForURL('**/admin');
-        assert.equal(await invited.getByRole('link', { name: 'Team & access', exact: true }).count(), 0);
+        assert.equal(await invited.getByRole('link', { name: 'Team', exact: true }).count(), 0);
         const user = await db('staff_users').where({ email }).first(); assert.equal(user.role, 'viewer'); assert.ok(user.mfa_secret);
         await page.goto('/admin/staff');
         assert.ok(page.url().endsWith('/admin/staff'), 'Administrator session must remain signed in: ' + page.url());
         const card = page.locator(`[data-staff-id="${user.id}"]`);
         assert.equal(await card.count(), 1, 'New teammate must appear in the administrator account list.');
+        await card.getByText('Manage account',{exact:true}).click();
         await card.getByLabel('Role', { exact: true }).selectOption('editor'); await card.getByRole('button', { name: 'Review access change' }).click();
-        await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/staff?saved=yes');
+        await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/team?saved=yes#people');
         await page.reload(); assert.equal(await card.getByLabel('Role', { exact: true }).inputValue(), 'editor');
         await invited.goto('/admin'); await invited.waitForURL('**/login');
         await card.getByLabel('Account access').selectOption('false'); await card.getByRole('button', { name: 'Review access change' }).click();
-        await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/staff?saved=yes');
+        await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/team?saved=yes#people');
         assert.equal((await db('staff_users').where({ id: user.id }).first()).active, false);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         await page.screenshot({ path: path.join(evidence, profile.name + '-manage-staff.png'), fullPage: true });

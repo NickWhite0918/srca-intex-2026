@@ -156,7 +156,7 @@ erDiagram
   }
   contacts {
     uuid id PK
-    text email
+    text email "optional"
     text display_name
     text phone "optional"
     text organization "optional"

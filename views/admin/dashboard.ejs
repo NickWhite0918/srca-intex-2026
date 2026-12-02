@@ -42,6 +42,6 @@
   <p class="source-note">Three-day forecast for the Honiara base and approved project sites, from <a href="https://open-meteo.com">Open-Meteo</a>. Days with wind of 40 km/h or more, or 30 mm of rain or more, are flagged.</p>
   <% } else { %><p class="empty">The forecast isn’t available right now. Check again later, or use the Solomon Islands Meteorological Service before boat travel.</p><% } %>
 </section>
-<div class="card-grid"><% const homeNav = adminNavigation(user, path, adminQuery); for(const group of homeNav.groups){ %><a class="card" href="<%= group.href %>"><h2><%= group.label %> →</h2><p><%= group.tabs.map(tab=>tab.label).join(' · ') %></p></a><% } %></div>
+<div class="card-grid"><% const homeNav = adminNavigation(user, path, adminQuery); for(const group of homeNav.groups){ %><a class="card" href="<%= group.href %>"><h2><%= group.label %> →</h2></a><% } %></div>
 <% if(can('field.submit')){ %><p><a class="button" href="/field/">Record a field visit ↗</a></p><% } %>
 <%- include('../partials/footer') %>

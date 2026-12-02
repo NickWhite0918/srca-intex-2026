@@ -4,7 +4,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 
 **Core path:** public inquiry → CRM → field record/photos → review → approved public results. Add features in small branches through these shared modules.
 
-Admin usability: related tools are consolidated into [permission-aware sections and tabs](ADMIN-NAVIGATION.md). Existing roles, individual exceptions, record scope and action checks are unchanged. Public pages and the installable field shell are unchanged; no migration is required. Physical-device acceptance remains separate from local desktop/iPhone WebKit checks.
+Admin usability: [compact work pages](ADMIN-NAVIGATION.md) replace the tab groups with a shared relationship pipeline/giving surface, unified Review queue, one content table, compact Team page with invite dialog/role accordions, and Guide & settings. Existing roles, exceptions, record scope and action checks are unchanged; Business pitches remains separate. Donation leads use the existing editable thank-you draft. Migration 202612020001_donation_leads links unassigned gifts and permits missing donor email without inventing identities. Public pages and the installed field shell are unchanged. Physical-device acceptance remains separate from browser emulation.
 
 | # | Feature | Foundation status / next work |
 |---|---|---|
@@ -19,7 +19,7 @@ Admin usability: related tools are consolidated into [permission-aware sections 
 | 9 | Get Involved | Separate donor/funder, university and business paths (src/content.js `involvement`), each ending at the inquiry form with its type and a likely support type prefilled (`/contact?type=…&support=…`), plus a general path; each path shows its contact team (e.g. "Our university partnerships team"); individual names can be added in src/content.js once SRCA approves them |
 | 10 | University board | Shell only; board/application workflow pending |
 | 11 | Contact | Contact team cards (src/content.js `contacts`; team names until SRCA approves individual names), which switch the form type in place, beside the inquiry form; type-specific fields shown only when they apply; required consent, optional newsletter, honeypot, CSRF and rate limit; field-by-field server errors with an error summary that keep typed values; valid inquiries create or update a CRM contact (status New) with the inquiry, focus areas and support types in one transaction; receipt names who will follow up. Integration test covers prefill, rejected input and CRM persistence |
-| 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; admin invitation links let each recipient set a private password and MFA; password/lost-authenticator recovery pending |
+| 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; admin invitation links let each recipient set a private password and MFA; admin-issued private one-time password/lost-authenticator recovery links are available; recipients still complete mandatory MFA |
 | 13 | Roles | Protected Admin; editable/reusable non-admin page/action roles; confirmed personal exceptions, session invalidation, read-only role preview and scoped lead/field reads. CSV/delete/staff/settings stay admin-only. See ROLES.md |
 | 14 | Lite CRM | Board/list, search, paginated filters, create/edit, archive/restore and confirmed admin delete; acceptance evidence in CRM.md |
 | 15 | Notes / additional contacts | Notes plus related-person create/edit/admin removal; related people share the parent pipeline |
