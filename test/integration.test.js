@@ -718,6 +718,8 @@ test('database recovery is visible only to signed-in administrators', async () =
   const editor = await login('editor');
   await editor.agent.get('/admin/database-recovery').expect(403);
   const admin = await login('admin');
+  // The test reset cascades from staff_users to communication_settings.
+  await db('communication_settings').insert({ id: 1 }).onConflict('id').ignore();
   const adminGuide = await admin.agent.get('/admin/guide').expect(200);
   assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
   const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
