@@ -461,7 +461,7 @@ test('edit mode outlines editable parts for editors, opens the right editor in a
   const home = (await editor.get('/').expect(200)).text;
   assert.match(home, /class="edit-mode-banner"/); assert.match(home, /EDIT MODE IS ON/);
   for (const target of ['page:home-hero', 'photo:home-hero', 'page:focus-education', 'photo:pillar-education']) assert.match(home, new RegExp(`data-edit="${target}"`));
-  assert.match(home, /src="\/assets\/edit-mode\.js"/);
+  assert.match(home, /src="\/assets\/edit-mode\.js\?v=[a-f0-9]{10}"/);
   assert.match((await editor.get('/get-involved').expect(200)).text, /data-edit="page:contact-teams"/);
   // Visitors and viewers never see edit outlines.
   assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|edit-mode-banner/);
