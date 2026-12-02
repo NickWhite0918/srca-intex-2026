@@ -69,3 +69,13 @@ Confirm the list against the deployed environment before publishing it.
 - Privacy contact verified:
 - Public policy reviewed against current deployed behavior:
 - Follow-up implementation work required:
+
+## 6. Terms of use, giving and cookies
+
+`/terms` and `/cookies` are also drafts for SRCA approval, listed with `/privacy` under Accountability → Documents. They describe only what the site does today. SRCA needs to decide:
+
+- **Refunds:** the refund policy for one-time and monthly gifts (the draft says none is set yet and mistaken gifts are reviewed on request).
+- **Sponsored needs:** what happens to a gift for a need that is already fully funded or cannot go ahead.
+- **Monthly gifts:** whether to add a self-service cancel link (Stripe customer portal). Today donors ask through the contact form.
+- **Tax:** whether any wording about tax deductibility is appropriate for donors outside the Solomon Islands.
+- **Cookies:** if analytics or any other cookie is ever added, update `/cookies` before it goes live. The test suite checks that only the documented `srca.sid` cookie is set.

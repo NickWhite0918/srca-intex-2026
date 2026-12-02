@@ -941,6 +941,15 @@ body.embed h1{font-size:1.8rem}
 .ac-docs .tag.link:hover,.ac-docs .tag.link:focus-visible{background:#0b2a5b;color:#fff}
 .ac-doc-source{font-size:13px;font-weight:650;color:#0b2a5b;margin-left:4px}
 
+/* Terms and cookie notices: a simple readable table. */
+.policy-table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:15px}
+.policy-table th,.policy-table td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #d5deeb}
+.policy-table th{background:#eaf0f8;color:#0b2a5b;font-size:13px}
+.reading-content ul{padding-left:1.2em}.reading-content li{margin:6px 0}
+@media(max-width:600px){.policy-table thead{display:none}.policy-table tr{display:block;border-bottom:1px solid #d5deeb;padding:8px 0}.policy-table td{display:block;border:0;padding:4px 0}}
+.ac-docs .ac-doc-policies{align-items:flex-start}
+.policy-table td:first-child,.policy-table th:last-child,.policy-table td:last-child{white-space:nowrap}
+
 /* Staff Overview: what needs attention now, and the last 30 days. */
 .dash{margin:0 0 34px}
 .dash-heading{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#4e5a6e;margin:0 0 12px}

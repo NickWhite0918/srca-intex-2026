@@ -105,7 +105,7 @@ test('inline wording keeps admin interfaces Admin-only and business records outs
  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
 });
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
-  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
+  const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/terms', '/cookies', '/login'];
   // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); const sent = require('node:zlib').brotliCompressSync(result.text).length; assert.ok(sent < 60000, `${page} sends ${sent} bytes`); }
   assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
@@ -143,6 +143,22 @@ test('public page shells render, escape content, and stay under the first-load b
   for (const asset of ['/assets/site.css','/assets/icon.svg','/assets/field/queue.js','/assets/field/app.js']) { const result = await request(app).get(asset).expect(200); bytes += Buffer.byteLength(result.text || result.body); }
   assert.ok(bytes < 1000000, `Field shell total ${bytes} bytes`);
 });
+test('policies and notices are published and listed under Accountability documents', async () => {
+  const privacy = (await request(app).get('/privacy').expect(200)).text;
+  assert.match(privacy, /<h2>[^<]*Donations[^<]*<\/h2>/); assert.match(privacy, /never reach SRCA’s servers/); assert.match(privacy, /href="\/cookies"/);
+  const terms = (await request(app).get('/terms').expect(200)).text;
+  assert.match(terms, /DRAFT FOR SRCA APPROVAL/); assert.match(terms, /has not yet set a refund policy/);
+  const cookies = (await request(app).get('/cookies').expect(200)).text;
+  assert.match(cookies, /<code>srca\.sid<\/code>/);
+  // The notice must match the real cookie: the session cookie name in src/app.js.
+  const visit = await request(app).get('/contact').expect(200);
+  assert.ok((visit.headers['set-cookie'] || []).every(c => c.startsWith('srca.sid=')), 'only the documented cookie is set');
+  const docs = (await request(app).get('/accountability').expect(200)).text;
+  for (const href of ['/privacy', '/terms', '/cookies']) assert.match(docs, new RegExp(`class="tag link" href="${href}"`));
+  assert.match(docs, /Draft for SRCA approval/);
+  assert.match(terms, /<footer[\s\S]*href="\/terms"[\s\S]*href="\/cookies"/);
+});
+
 test('inquiries persist, repeat email matches preserve pipeline, and no-consent forms fail', async () => {
   const agent = request.agent(app), page = await agent.get('/contact');
   const body = { _csrf: csrf(page.text), email: 'PARTNER@example.test', name: '<script>alert(1)</script>', type: 'business', country: 'Solomon Islands', message: 'We would like to help.', consent: 'yes', pillars: ['education'], support_types: ['expertise'], source_page: '/contact' };
