@@ -132,6 +132,16 @@
       const details = savedDetails(row); card.append(heading, info, state, details); $('#queue-list').append(card); details.open = expanded.has(row.id);
     }
   }
+  // Sync progress bar under the Sync button: which entry, which photo, and how far along overall.
+  const bar = document.createElement('div'); bar.className = 'sync-progress'; bar.hidden = true;
+  bar.innerHTML = '<progress max="100" value="0" aria-label="Sync progress"></progress><span></span>';
+  $('#sync').after(bar);
+  function showProgress(state) {
+    if (!state) { bar.hidden = true; return; }
+    const text = `Syncing entry ${state.entry} of ${state.total}` + (state.photo ? ` · photo ${state.photo.number} of ${state.photo.count} (${state.photo.percent}%)` : '');
+    bar.hidden = false; bar.querySelector('progress').value = state.percent; bar.querySelector('progress').setAttribute('aria-valuetext', text); bar.querySelector('span').textContent = text;
+  }
+  q.onProgress(showProgress);
   async function sync() {
     if (!navigator.onLine) return notice('You are offline. Saved entries will sync when a connection returns.');
     $('#sync').disabled = true;
@@ -145,7 +155,7 @@
       }
     }
     catch (error) { notice(error.message); }
-    finally { $('#sync').disabled = false; await renderQueue(); }
+    finally { $('#sync').disabled = false; showProgress(null); await renderQueue(); }
   }
   async function compress(file) {
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Choose JPEG, PNG, or WebP photos under 20 MB.');

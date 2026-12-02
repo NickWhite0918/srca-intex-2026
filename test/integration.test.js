@@ -1014,6 +1014,21 @@ test('CRM archive and repeat inquiries retain history and owner, then reopen arc
   assert.equal((await db('audit_events').where({ action: 'crm.reopened-by-inquiry', entity_id: contact.id })).length, 1);
 });
 
+test('CRM contact page shows problems inline and keeps a typed note', async () => {
+  const { agent: admin, token } = await login('admin');
+  const id = crypto.randomUUID();
+  await db('contacts').insert({ id, email: 'inline.errors@example.test', display_name: 'Inline Errors', country: 'Fiji', type: 'donor', status: 'New' });
+  const contact = await db('contacts').where({ id }).first();
+  // A stale version (someone else changed the lead) shows on the contact page with the note still typed.
+  const stale = await admin.post(`/admin/contacts/${id}/notes`).type('form').send({ _csrf: token, version: String(contact.version + 5), body: 'Called them back today' }).expect(409);
+  assert.match(stale.text, /<p class="error" role="alert" id="contact-error">/); assert.match(stale.text, /<h1>Inline Errors<\/h1>/);
+  assert.match(stale.text, />Called them back today<\/textarea>/);
+  const archive = await admin.post(`/admin/contacts/${id}/archive`).type('form').send({ _csrf: token, version: String(contact.version + 5) }).expect(409);
+  assert.match(archive.text, /id="contact-error"/); assert.equal((await db('contacts').where({ id }).first()).archived_at, null);
+  // A correct note still saves and redirects.
+  await admin.post(`/admin/contacts/${id}/notes`).type('form').send({ _csrf: token, version: String(contact.version), body: 'Called them back today' }).expect(303);
+  assert.doesNotMatch((await admin.get(`/admin/contacts/${id}`).expect(200)).text, /id="contact-error"/);
+});
 test('CRM permanent deletion is confirmed, admin-only, transactional and leaves a minimal audit event', async () => {
   const admin = await login(), editor = await login('editor');
   await submitInquiryForTest({});

@@ -54,10 +54,21 @@ function mountCRM(app, { db }) {
     try { const row = await crm.saveContact(db, req.user, null, req.body); res.redirect(303, `/admin/contacts/${row.id}`); }
     catch (error) { if (![400, 409].includes(error.status)) throw error; await form(res, { contact: req.body, error: error.message }, error.status); }
   });
-  app.get('/admin/contacts/:id', allStaff, async (req, res) => {
+  // The contact page. extra carries an inline error (pageError) and the staff member's typed note, so a failed
+  // action shows on the page they were using instead of a separate error page.
+  async function contactPage(req, res, extra = {}, status = 200) {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
-    res.render('admin/contact', { ...detail, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
-  });
+    res.status(status).render('admin/contact', { ...extra, ...detail, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+  }
+  // Expected problems (invalid input, someone else changed the record) are shown inline on the contact page.
+  const inline = action => async (req, res) => {
+    try { await action(req, res); }
+    catch (error) {
+      if (![400, 409].includes(error.status)) throw error;
+      await contactPage(req, res, { pageError: error.message, noteBody: req.path.endsWith('/notes') ? String(req.body.body || '').slice(0, 2000) : '' }, error.status);
+    }
+  };
+  app.get('/admin/contacts/:id', allStaff, async (req, res) => contactPage(req, res));
   app.get('/admin/contacts/:id/edit', editors, async (req, res) => {
     const { contact } = await crm.contactDetail(db, req.params.id, req.user);
     await access.contactAccess(db,req.user,contact.id,true);
@@ -73,18 +84,18 @@ function mountCRM(app, { db }) {
     const contact = await crm.moveContact(db, req.user, req.params.id, req.body.status, req.body.version);
     res.json({ id: contact.id, status: contact.status, version: contact.version });
   });
-  app.post('/admin/contacts/:id/draft-preferences', access.requirePermission('crm.contact'), async (req, res) => {
+  app.post('/admin/contacts/:id/draft-preferences', access.requirePermission('crm.contact'), inline(async (req, res) => {
     await crm.saveDraftPreferences(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}#message-drafts`);
-  });
-  app.post('/admin/contacts/:id/stage', editors, async (req, res) => {
+  }));
+  app.post('/admin/contacts/:id/stage', editors, inline(async (req, res) => {
     await crm.moveContact(db, req.user, req.params.id, req.body.status, req.body.version);
     res.redirect(303, '/admin/contacts');
-  });
-  for (const [action, archived] of [['archive', true], ['restore', false]]) app.post(`/admin/contacts/:id/${action}`, access.requirePermission('crm.archive'), async (req, res) => {
+  }));
+  for (const [action, archived] of [['archive', true], ['restore', false]]) app.post(`/admin/contacts/:id/${action}`, access.requirePermission('crm.archive'), inline(async (req, res) => {
     const row = await crm.setArchived(db, req.user, req.params.id, req.body.version, archived);
     res.redirect(303, `/admin/contacts/${row.id}`);
-  });
+  }));
   app.get('/admin/contacts/:id/delete', requireRole('admin'), async (req, res) => {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
     if (!detail.contact.archived_at) return res.redirect(303, `/admin/contacts/${detail.contact.id}`);
@@ -124,13 +135,20 @@ function mountCRM(app, { db }) {
     await crm.removePerson(db, req.user, req.params.id, req.params.personId, req.body);
     res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}`);
   });
-  app.post('/admin/contacts/:id/notes', editors, async (req, res) => {
+  app.post('/admin/contacts/:id/notes', editors, inline(async (req, res) => {
     await crm.addNote(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}`);
-  });
+  }));
   app.post('/admin/inquiries/:id/responded', access.requirePermission('crm.contact'), async (req, res) => {
-    const contactId = await crm.recordResponse(db, req.user, req.params.id, req.body.version);
-    res.redirect(303, `/admin/contacts/${contactId}`);
+    try {
+      const contactId = await crm.recordResponse(db, req.user, req.params.id, req.body.version);
+      res.redirect(303, `/admin/contacts/${contactId}`);
+    } catch (error) {
+      const inquiry = [400, 409].includes(error.status) && await db('inquiries').where({ id: v.uuid(req.params.id) }).first();
+      if (!inquiry) throw error;
+      req.params.id = inquiry.contact_id;
+      await contactPage(req, res, { pageError: error.message }, error.status);
+    }
   });
 }
 module.exports = { mountCRM, csvCell };
