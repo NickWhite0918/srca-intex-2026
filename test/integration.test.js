@@ -118,7 +118,13 @@ test('public page shells render, escape content, and stay under the first-load b
   const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
   assert.ok(cssLink, 'staff pages link a versioned site.css');
   await request(app).get(`/assets/site.css?v=${cssLink[1]}`).expect(200).expect('Content-Type', /css/);
-  assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
+  // Tab icons carry a content version so browsers drop a cached old logo. The static field page and its manifest
+  // hard-code the version: if a logo file changes, this fails until their ?v= values are updated.
+  const iconVersion = file => require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync(path.join(__dirname, '../public', file))).digest('hex').slice(0, 10);
+  assert.match((await request(app).get('/').expect(200)).text, new RegExp(`rel="icon" href="/assets/srca-icon\\.png\\?v=${iconVersion('srca-icon.png')}"`));
+  assert.match((await request(app).get('/field/offline.html').expect(200)).text, new RegExp(`/assets/srca-icon\\.png\\?v=${iconVersion('srca-icon.png')}"`));
+  const manifest = await fs.readFile(path.join(__dirname, '../public/field/manifest.webmanifest'), 'utf8');
+  for (const file of ['icon-192.png', 'icon-512.png']) assert.ok(manifest.includes(`/assets/${file}?v=${iconVersion(file)}`), file);
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
