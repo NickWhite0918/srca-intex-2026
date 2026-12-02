@@ -30,3 +30,10 @@ Focused unit/API tests use synthetic fixtures and a dedicated `_test` database. 
 At handoff, transfer the GitHub App/repository to SRCA, rotate its key, update installation IDs, secret injection and OIDC repository trust, and verify an approved release. Keep two trusted GitHub/AWS operators. Every editor still pays their own provider account.
 
 Sources: [GitHub installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app), [workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event), [SHA-pinned merge](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request), [AWS Actions/OIDC](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/deploying-github-actions.html).
+
+
+## Owner connection record — December 2, 2026
+
+SRCA Site Editor Nick0918 (App 6031484, installation 188394429) is installed only on this repository with the permissions above. The owner stored its plaintext PEM privately in Secrets Manager at srca-intex/site-github-app-key; successful installation authentication and repository scope were verified without printing credentials. The srca-eb-app role has an exact-secret GetSecretValue grant and EB injects the signing key through environment secrets. Nonsecret App/installation IDs and SITE_DEPLOY_ENABLED are configured.
+
+The srca-site-deploy stack created the main-only GitHub OIDC trust and scoped deployment role; saved trust/policy and AWS validation were verified. SITE_DEPLOY_ROLE_ARN is set in repository Actions variables. This initial release exercises the real approved deployment workflow without a paid model call. Live rollout and OIDC acceptance are pending until the release workflow succeeds; check Actions and the deployment record before claiming completion. The previous working version is ai-errors-d122916-20261202. No additional application migration was authored for this setup; the release preserves current main, including Tanner’s merged database work.
