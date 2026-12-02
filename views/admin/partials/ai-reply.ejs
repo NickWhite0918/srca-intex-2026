@@ -1,0 +1,16 @@
+<%# AI first-reply draft (src/routes/reply-drafts.js). Shown for staff who can contact this lead. %>
+<% if (can('crm.contact') && canEditContact && !contact.archived_at && inquiries.length && locals.aiReplyAccounts) { const connected = aiReplyAccounts.filter(a => a.connected); %>
+<section class="card ai-reply" id="ai-reply"><h3><%- ui('ui-admin-partials-ai-reply.s-3be65d97fd65', "Draft a first reply with AI") %></h3>
+<% if (locals.aiReply && aiReply.error) { %><p class="error" role="alert"><%= aiReply.error %></p><% } %>
+<% if (locals.aiReply && aiReply.body) { %><div class="ai-reply-result" role="status"><p class="muted"><%- ui('ui-admin-partials-ai-reply.s-70201b777c0b', "AI draft. Check every word before you use it. Nothing has been sent.") %></p>
+<label><%- ui('ui-admin-partials-ai-reply.s-68971283841a', "Subject") %><input value="<%= aiReply.subject %>" maxlength="200"></label><label><%- ui('ui-admin-partials-ai-reply.s-c253f451bdd5', "Reply") %><textarea rows="9" maxlength="4000"><%= aiReply.body %></textarea></label></div><% } %>
+<% if (connected.length) { %><form method="post" action="/admin/contacts/<%= contact.id %>/ai-reply"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label><%- ui('ui-admin-partials-ai-reply.s-4d2e74abb828', "AI model") %><select name="choice"><% for (const a of connected) { for (const [id, name] of a.models) { %><option value="<%= a.id %>:<%= id %>"><%= a.label %>: <%= name %></option><% } } %></select></label>
+<button class="button small secondary"><%= locals.aiReply && aiReply.body ? 'Draft again' : 'Draft a reply' %></button></form>
+<% } else { %><details><summary><%- ui('ui-admin-partials-ai-reply.s-4f7aa750564d', "Connect your own AI account for this sign-in") %></summary><form method="post" action="/admin/ai/reply-account"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="contact_id" value="<%= contact.id %>">
+<label><%- ui('ui-admin-partials-ai-reply.s-472590ae974d', "Provider") %><select name="provider"><% for (const a of aiReplyAccounts) { %><option value="<%= a.id %>"><%= a.label %></option><% } %></select></label>
+<label><%- ui('ui-admin-partials-ai-reply.s-ae563693e963', "Your API key") %> <small><%- ui('ui-admin-partials-ai-reply.s-27d9a949344d', "Encrypted with your sign-in session and removed after 8 hours or when you sign out. Never shown again.") %></small><input type="password" name="key" autocomplete="off" required></label>
+<label class="check"><input type="checkbox" name="billing_consent" value="yes" required> <%- ui('ui-admin-partials-ai-reply.s-10f9b8ab717b', "I understand drafts are charged to my own AI account.") %></label>
+<button class="button small secondary"><%- ui('ui-admin-partials-ai-reply.s-1a2303ede074', "Connect") %></button></form></details><% } %>
+<p class="muted"><%- ui('ui-admin-partials-ai-reply.s-5beef0bab399', "Only the inquiry type, focus areas, support types and message are sent to your AI provider, with email addresses, phone numbers and locations removed. Names, contact details, notes, field records and photos are never sent. The template drafts on this page always work without AI.") %></p></section>
+<% } %>

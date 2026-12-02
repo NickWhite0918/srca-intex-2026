@@ -748,6 +748,61 @@ ALTER TABLE ai_run ADD FOREIGN KEY (message_key) REFERENCES outbound_email (mess
 CREATE INDEX ON ai_run (message_key);
 RESET lock_timeout;
 
+    SET LOCAL lock_timeout = '2s';
+    CREATE TABLE donor_updates (
+      id uuid PRIMARY KEY,
+      title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 160),
+      body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 8000),
+      pillar_id text REFERENCES pillars(id),
+      period_start date NOT NULL, period_end date NOT NULL CHECK (period_end >= period_start),
+      status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved')),
+      version integer NOT NULL DEFAULT 1,
+      created_by uuid NOT NULL REFERENCES staff_users(id), updated_by uuid REFERENCES staff_users(id),
+      approved_by uuid REFERENCES staff_users(id), approved_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+      CHECK ((status = 'approved') = (approved_at IS NOT NULL))
+    );
+    CREATE INDEX donor_updates_created_idx ON donor_updates (created_at DESC);
+    -- The approved field entries each update was drafted from (its supporting records).
+    CREATE TABLE donor_update_sources (
+      donor_update_id uuid NOT NULL REFERENCES donor_updates(id) ON DELETE CASCADE,
+      field_entry_id uuid NOT NULL REFERENCES field_entries(id),
+      PRIMARY KEY (donor_update_id, field_entry_id)
+    );
+
+    ALTER TABLE opportunity
+      ADD COLUMN id uuid UNIQUE,
+      ADD COLUMN title text CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 140),
+      ADD COLUMN summary text NOT NULL DEFAULT '' CHECK (char_length(summary) <= 2000),
+      ADD COLUMN skills text NOT NULL DEFAULT '' CHECK (char_length(skills) <= 300),
+      ADD COLUMN board_status text NOT NULL DEFAULT 'draft' CHECK (board_status IN ('draft','open','closed')),
+      ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE application
+      ADD COLUMN id uuid UNIQUE;
+    ALTER TABLE application ADD CONSTRAINT application_status_check
+      CHECK (application_status IS NULL OR application_status IN ('submitted','reviewing','accepted','declined','withdrawn'));
+    ALTER TABLE application_review
+      ADD COLUMN score_fit smallint CHECK (score_fit BETWEEN 1 AND 5),
+      ADD COLUMN score_feasibility smallint CHECK (score_feasibility BETWEEN 1 AND 5),
+      ADD COLUMN score_impact smallint CHECK (score_impact BETWEEN 1 AND 5),
+      ADD COLUMN score_team smallint CHECK (score_team BETWEEN 1 AND 5),
+      ADD COLUMN review_note text NOT NULL DEFAULT '' CHECK (char_length(review_note) <= 2000),
+      ADD COLUMN reviewed_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE university_project
+      ADD COLUMN id uuid UNIQUE,
+      ADD COLUMN started_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE project_milestone
+      ADD COLUMN id uuid UNIQUE,
+      ADD COLUMN funding_cents bigint CHECK (funding_cents IS NULL OR funding_cents >= 0),
+      ADD COLUMN completed_at timestamptz;
+    ALTER TABLE project_milestone ADD CONSTRAINT project_milestone_status_check
+      CHECK (university_milestone_status IS NULL OR university_milestone_status IN ('planned','funded','done'));
+    ALTER TABLE project_report
+      ADD COLUMN id uuid UNIQUE,
+      ADD COLUMN submitted_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE project_report ADD CONSTRAINT project_report_status_check
+      CHECK (university_report_status IS NULL OR university_report_status IN ('received','accepted','needs_changes'));
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

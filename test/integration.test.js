@@ -1075,6 +1075,50 @@ test('CRM permanent deletion is confirmed, admin-only, transactional and leaves 
   await admin.agent.get('/admin/contacts/'+contact.id).expect(404);
 });
 
+test('AI reply drafts use the staff member’s own account, send no personal details, and are shown once for review', async () => {
+  const sent = []; let reply = { subject: 'Thank you for reaching out', body: 'Dear [Name],\n\nThank you for your message about school supplies. A member of our team will follow up soon.\n\n[Your name]' };
+  const { app: aiApp, sessionStore: aiSessions } = createApp({ config, db, external: offline(), editorAi: { structured: async args => { sent.push(args); return reply; } } });
+  try {
+    const contactId = crypto.randomUUID();
+    await db('contacts').insert({ id: contactId, email: 'secret.person@example.test', display_name: 'Secret Person', country: 'Fiji', type: 'donor', status: 'New', phone: '+677 555 0199', organization: 'Hidden Org' });
+    const inquiryId = crypto.randomUUID();
+    await db('inquiries').insert({ id: inquiryId, contact_id: contactId, inquiry_type: 'donor', message: 'Can we fund school supplies? Email me at secret.person@example.test or call +677 555 0199. We are at -9.43120, 159.95540.', source_page: '/contact', consented_at: db.fn.now() });
+    await db('inquiry_pillars').insert({ inquiry_id: inquiryId, pillar_id: 'education' });
+    await db('inquiry_support_types').insert({ inquiry_id: inquiryId, support_type: 'funding' });
+    const user = users.admin, agent = request.agent(aiApp);
+    const page = await agent.get('/login').expect(200);
+    await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
+    const mfa = await agent.get('/login/mfa').expect(200);
+    await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
+    let contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    const token = csrf(contact);
+    assert.match(contact, /Connect your own AI account for this sign-in/);
+    await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl' }).expect(303);
+    assert.match((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /Confirm that drafts are charged to your own AI account/);
+    await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl', billing_consent: 'yes' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /value="openai:gpt-5\.4-mini"/); assert.doesNotMatch(contact, /sk-test-0123456789/);
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /value="Thank you for reaching out"/); assert.match(contact, /Nothing has been sent/);
+    assert.doesNotMatch((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /value="Thank you for reaching out"/, 'shown once');
+    // What left the server: the inquiry essentials only, with contact details and coordinates replaced.
+    assert.equal(sent.length, 1); assert.equal(sent[0].key, 'sk-test-0123456789abcdefghijkl'); assert.equal(sent[0].provider, 'openai');
+    const payload = JSON.stringify(sent[0].input);
+    for (const secret of ['Secret Person', 'secret.person@example.test', '555 0199', 'Hidden Org', '159.95540']) assert.ok(!payload.includes(secret), secret);
+    assert.match(payload, /\[email\]/); assert.match(payload, /\[phone\]/); assert.match(payload, /\[location\]/); assert.match(payload, /Education/);
+    // A draft that contains contact details is refused and shown as an error, not as a draft.
+    reply = { subject: 'Hi', body: 'Write to me at someone@example.test' };
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /<p class="error" role="alert">/); assert.doesNotMatch(contact, /someone@example\.test/);
+    assert.equal(await db('audit_events').where({ action: 'reply_ai.requested', entity_id: contactId }).count('* as n').first().then(r => Number(r.n)), 2);
+    // A viewer cannot ask for drafts.
+    const { agent: viewer, token: viewerToken } = await login('viewer');
+    await viewer.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: viewerToken, choice: 'openai:gpt-5.4-mini' }).expect(403);
+  } finally { await aiSessions.close(); }
+});
+
 test('CRM board and list paginate beyond 200 with accurate filters, escaped fragments and admin CSV', async () => {
   const admin = await login();
   const rows = Array.from({ length: 221 }, (_, i) => ({ id: crypto.randomUUID(), email: 'page-'+i+'@example.test',
@@ -1175,6 +1219,76 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
     assert.equal(outcomes[0].reason.status,409); assert.equal(survivor.id,current.id); assert.equal(survivor.owner_id,users.editor.id);
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
+});
+
+test('donor updates are drafted only from approved field data, link their sources and need approval', async () => {
+  const { agent: admin, token } = await login('admin');
+  const initiative = await db('initiatives').where({ pillar_id: 'education' }).first();
+  const entry = (status, date, people) => ({ id: crypto.randomUUID(), initiative_id: initiative.id, recorded_by: users.admin.id, occurred_on: date, entry_type: 'people_served', people_served: people, location_unavailable_reason: 'Office', status, submission_hash: crypto.randomBytes(16).toString('hex') });
+  const inPeriod = [entry('approved', '2026-10-05', 12), entry('approved', '2026-10-20', 8)];
+  await db('field_entries').insert([...inPeriod, entry('pending', '2026-10-06', 99), entry('approved', '2026-09-30', 50)]);
+  await (await login('viewer')).agent.get('/admin/updates').expect(403);
+  const empty = await admin.post('/admin/updates').type('form').send({ _csrf: token, period_start: '2025-01-01', period_end: '2025-01-31', pillar: 'education' }).expect(400);
+  assert.match(empty.text, /no approved field entries in that period/);
+  const made = await admin.post('/admin/updates').type('form').send({ _csrf: token, period_start: '2026-10-01', period_end: '2026-10-31', pillar: 'education' }).expect(303);
+  const id = made.headers.location.split('/').pop();
+  const sources = await db('donor_update_sources').where({ donor_update_id: id }).pluck('field_entry_id');
+  assert.deepEqual(sources.sort(), inPeriod.map(e => e.id).sort(), 'only approved entries inside the period');
+  let page = (await admin.get(`/admin/updates/${id}`).expect(200)).text;
+  assert.match(page, /served 20 people/); assert.match(page, /Draft: not approved yet/);
+  for (const e of inPeriod) assert.match(page, new RegExp(`href="/admin/entries/${e.id}"`));
+  // Approve, then editing sends it back to draft; a stale save keeps the typed text.
+  await admin.post(`/admin/updates/${id}/approve`).type('form').send({ _csrf: token, version: '1' }).expect(303);
+  assert.equal((await db('donor_updates').where({ id }).first()).status, 'approved');
+  const stale = await admin.post(`/admin/updates/${id}`).type('form').send({ _csrf: token, version: '1', title: 'October', body: 'My edited text' }).expect(409);
+  assert.match(stale.text, />My edited text<\/textarea>/);
+  await admin.post(`/admin/updates/${id}`).type('form').send({ _csrf: token, version: '2', title: 'October', body: 'My edited text' }).expect(303);
+  const edited = await db('donor_updates').where({ id }).first();
+  assert.equal(edited.status, 'draft'); assert.equal(edited.approved_at, null); assert.equal(edited.body, 'My edited text');
+  // A supporting entry that is no longer approved blocks approval.
+  await db('field_entries').where({ id: inPeriod[0].id }).update({ status: 'rejected' });
+  page = (await admin.get(`/admin/updates/${id}`).expect(200)).text; assert.match(page, /no longer approved/);
+  await admin.post(`/admin/updates/${id}/approve`).type('form').send({ _csrf: token, version: '3' }).expect(409);
+  assert.ok(await db('audit_events').where({ action: 'donor-update.approved', entity_id: id }).first());
+});
+
+test('university board: open problems, applications from the contact form, rubric scoring and funded milestones', async () => {
+  const { agent: admin, token } = await login('admin');
+  const initiative = await db('initiatives').first();
+  const save = (title, board_status) => admin.post('/admin/university/opportunities').type('form').send({ _csrf: token, title, summary: 'Design a rainwater tank monitor.', skills: 'Engineering', initiative_id: initiative.id, board_status, deadline: '2099-01-01' }).expect(303);
+  await save('Rainwater tank monitor', 'open'); await save('Hidden draft problem', 'draft');
+  const board = (await request(app).get('/university-projects').expect(200)).text;
+  assert.match(board, /Rainwater tank monitor/); assert.doesNotMatch(board, /Hidden draft problem/);
+  const opp = await db('opportunity').where({ title: 'Rainwater tank monitor' }).first();
+  assert.match(opp.opportunity_ref, /^OPP-\d{4}-\d{4}$/);
+  // A university team applies through the contact form.
+  const visitor = request.agent(app);
+  const form = (await visitor.get(`/contact?type=university&support=student-projects&opportunity=${opp.id}`).expect(200)).text;
+  assert.match(form, /Applying for the university project <strong>Rainwater tank monitor<\/strong>/);
+  await visitor.post('/inquiries').type('form').send({ _csrf: csrf(form), email: 'team@uni.example.test', name: 'Capstone Team', type: 'university', country: 'United States', university_program: 'BYU Engineering', message: 'We would love to help.', consent: 'yes', pillars: ['basic-needs'], support_types: ['student-projects'], source_page: '/contact', opportunity: opp.id }).expect(303);
+  const application = await db('application').where({ opportunity_key: opp.opportunity_key }).first();
+  assert.equal(application.application_status, 'submitted'); assert.equal(application.applicant_consent, true);
+  // Viewers can read but not score.
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  await viewer.get(`/admin/university/applications/${application.id}`).expect(200);
+  await viewer.post(`/admin/university/applications/${application.id}/score`).type('form').send({ _csrf: viewerToken, score_fit: '5', score_feasibility: '5', score_impact: '5', score_team: '5' }).expect(403);
+  // Deciding before scoring is refused on the page; scoring then accepting creates the project.
+  const early = await admin.post(`/admin/university/applications/${application.id}/decision`).type('form').send({ _csrf: token, decision: 'accepted' }).expect(409);
+  assert.match(early.text, /Score the application with the rubric before deciding/);
+  await admin.post(`/admin/university/applications/${application.id}/score`).type('form').send({ _csrf: token, score_fit: '9', score_feasibility: '4', score_impact: '5', score_team: '3' }).expect(400);
+  await admin.post(`/admin/university/applications/${application.id}/score`).type('form').send({ _csrf: token, score_fit: '5', score_feasibility: '4', score_impact: '5', score_team: '3', review_note: 'Strong fit' }).expect(303);
+  assert.match((await admin.get('/admin/university?tab=applications').expect(200)).text, /4\.3 \/ 5 \(1 review\)/);
+  const accepted = await admin.post(`/admin/university/applications/${application.id}/decision`).type('form').send({ _csrf: token, decision: 'accepted' }).expect(303);
+  const projectId = accepted.headers.location.split('/').pop();
+  await admin.post(`/admin/university/projects/${projectId}/milestones`).type('form').send({ _csrf: token, title: 'Prototype tested in Honiara', due: '2099-03-01', funding: '1500' }).expect(303);
+  const milestone = await db('project_milestone').where({ id: (await db('project_milestone').first()).id }).first();
+  assert.equal(Number(milestone.funding_cents), 150000); assert.equal(milestone.university_milestone_status, 'funded');
+  await admin.post(`/admin/university/projects/${projectId}/milestones/${milestone.id}/done`).type('form').send({ _csrf: token }).expect(303);
+  await admin.post(`/admin/university/projects/${projectId}/reports`).type('form').send({ _csrf: token, report: 'Week 4: sensors installed.', status: 'accepted' }).expect(303);
+  const projects = (await admin.get('/admin/university?tab=projects').expect(200)).text;
+  assert.match(projects, /1 of 1/); assert.match(projects, /\$1,500/);
+  assert.match((await admin.get(`/admin/university/projects/${projectId}`).expect(200)).text, /Week 4: sensors installed\./);
+  await admin.post(`/admin/university/applications/${application.id}/decision`).type('form').send({ _csrf: token, decision: 'declined' }).expect(409);
 });
 
 test('a page section and a page photo that share a key can both be saved and published', async () => {

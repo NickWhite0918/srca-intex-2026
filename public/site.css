@@ -736,6 +736,15 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 .conditions-flag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:20px;background:#f6bd16;color:#0b2a5b;font-size:11px}
 @media(max-width:700px){.conditions{padding:22px 18px}}
 
+/* University project board (public /university-projects and staff /admin/university). */
+.uni-board{display:grid;gap:18px;margin:0 0 28px}.uni-opportunity h2{margin:4px 0 10px}.uni-opportunity .button{margin-top:12px}
+.uni-facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:12px 0 0}.uni-facts dt{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#4e5a6e}.uni-facts dd{margin:2px 0 0}
+.uni-how ol{padding-left:1.2em}.uni-how li{margin:6px 0}
+.uni-applying{background:#eaf0f8;border-left:4px solid #1650b0;padding:10px 14px;border-radius:6px}
+.uni-rubric,.donor-update-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+/* Donor updates (/admin/updates). */
+.donor-update-approved{background:#e3f1e6;color:#174f24;border-left:4px solid #1e7b34;padding:10px 14px;border-radius:6px}
+.donor-update-source ul{padding-left:1.2em;margin:8px 0 0}.donor-update-source li{margin:4px 0}
 /* Online gifts (Stripe Checkout). */
 .give-lock{font-size:12px}
 .give-test{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fff4d6;color:#5a4410;font-size:12px;line-height:1.45}

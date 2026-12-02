@@ -1,3 +1,4 @@
+const university = require('../university');
 const { submitInquiry, inquiryErrors, publicMetrics, publicSites, publicMapSites, publicPhotos } = require('../services');
 const islandMap = require('../island-map');
 const { rateLimit } = require('../security');
@@ -42,8 +43,8 @@ function formValues(body) {
   values.support_types = listOf(body.support_types, v.supportTypes);
   return values;
 }
-const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage = '/contact' }) => ({
-  title: 'Contact', content, type, values, errors, gift, sourcePage, contactKey: contactKeyFor(type),
+const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage = '/contact', opportunity = null }) => ({
+  title: 'Contact', content, type, values, errors, gift, sourcePage, opportunity, contactKey: contactKeyFor(type),
   pillars: v.pillars, types: v.types, supportTypes: v.supportTypes, privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
 });
 // Map markers for the home preview and the impact map: the Honiara team base plus approved sites,
@@ -175,8 +176,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp'), giftAmounts,
     donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' },
     sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'sponsor-cancelled' } }));
-  app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
-  app.get('/contact', (req, res) => {
+  app.get('/contact', async (req, res) => {
     // Get involved paths and the home donate box link here with ?type=, &support=, &pillar= and gift details.
     const type = v.types.includes(req.query.type) ? req.query.type : 'other';
     const gift = giftFrom(req.query);
@@ -186,7 +186,10 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
       giving_range: givingRangeFor(gift),
       message: gift ? `I'd like to give $${gift.amount.toLocaleString('en-US')}${gift.frequency === 'monthly' ? ' every month.' : ' as a one-time gift.'}` : '',
     };
-    res.render('contact', contactView({ type, values, gift }));
+    // A university team applying for a problem on the board (/university-projects).
+    const opportunity = type === 'university' && /^[0-9a-f-]{36}$/i.test(req.query.opportunity || '') ? (await university.openOpportunities(db)).find(o => o.id === req.query.opportunity) || null : null;
+    if (opportunity && !values.message) values.message = `We'd like to apply to work on "${opportunity.title}".`;
+    res.render('contact', contactView({ type, values, gift, opportunity }));
   });
   app.post('/inquiries', rateLimit(db, config, 'inquiry', 10), async (req, res) => {
     const body = req.body || {};
@@ -195,10 +198,12 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
       const errors = inquiryErrors(body);
       if (Object.keys(errors).length) {
         const source = typeof body.source_page === 'string' && body.source_page.startsWith('/') && !body.source_page.startsWith('//') ? body.source_page.slice(0, 200) : '/contact';
-        return res.status(400).render('contact', contactView({ type, values: formValues(body), errors, sourcePage: source }));
+        const opportunity = type === 'university' && /^[0-9a-f-]{36}$/i.test(body.opportunity || '') ? (await university.openOpportunities(db)).find(o => o.id === body.opportunity) || null : null;
+        return res.status(400).render('contact', contactView({ type, values: formValues(body), errors, sourcePage: source, opportunity }));
       }
     }
-    await submitInquiry(db, body);
+    const saved = await submitInquiry(db, body);
+    if (saved.id && body.opportunity) await university.applyFromInquiry(db, saved.id, String(body.opportunity));
     res.redirect(303, `/contact/thank-you?type=${type}`);
   });
   app.get('/contact/thank-you', (req, res) => {
