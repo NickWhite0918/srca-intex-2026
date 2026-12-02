@@ -4,6 +4,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 
 **Core path:** public inquiry → CRM → field record/photos → review → approved public results. Add features in small branches through these shared modules.
 
+Admin usability: related tools are consolidated into [permission-aware sections and tabs](ADMIN-NAVIGATION.md). Existing roles, individual exceptions, record scope and action checks are unchanged. Public pages and the installable field shell are unchanged; no migration is required. Physical-device acceptance remains separate from local desktop/iPhone WebKit checks.
+
 | # | Feature | Foundation status / next work |
 |---|---|---|
 | 1 | Logo variants | Team logo in use: compact mark (header, favicon, app icons) and full logo (footer, About), built by scripts/build-logos.js; one-color black/white versions, editable source files and client approval still needed |

@@ -1,10 +1,8 @@
 <%- include('../partials/header') %>
-<div class="section-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1>CRM pipeline</h1><p>From first contact to lasting partnership.</p></div><div class="crm-toolbar">
+<div class="section-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1><%= view === 'list' ? 'All contacts' : 'CRM pipeline' %></h1><p>From first contact to lasting partnership.</p></div><div class="crm-toolbar">
 <% if(can('crm.create')){ %><a class="button small" href="/admin/contacts/new">New contact</a><% } %>
 <% if(user.role==='admin'){ %><a class="button small secondary" href="/admin/contacts/export">Export all records · CSV</a><% } %></div></div>
 <% if(can('crm.contact')){ %><p><a href="/admin/team-chat">Join / open the lead team Slack channel →</a></p><% } %><nav class="crm-toolbar" aria-label="CRM views">
-<a class="button small secondary" href="<%= queryLink({view:'board',page:1}) %>" <%- view==='board'?'aria-current="page"':'' %>>Board</a>
-<a class="button small secondary" href="<%= queryLink({view:'list',page:1}) %>" <%- view==='list'?'aria-current="page"':'' %>>List</a>
 <a href="<%= queryLink({archive:filters.archive==='active'?'archived':'active',page:1}) %>"><%= filters.archive==='active'?'View archived records':'Back to active records' %></a></nav>
 <form method="get" class="filter-row" aria-label="Filter CRM records">
 <input type="hidden" name="view" value="<%= view %>"><input type="hidden" name="archive" value="<%= filters.archive %>">

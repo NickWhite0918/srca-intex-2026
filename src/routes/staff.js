@@ -6,7 +6,7 @@ const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountStaff(app, { db, config }) {
   async function manage(res, values = {}, status = 200) {
-    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, input: {}, ...values });
+    res.status(status).render('admin/staff', { title: 'Manage staff', staffSection: res.locals.adminQuery?.section === 'invitations' || res.locals.path.startsWith('/admin/staff/invitations') ? 'invitations' : 'people', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, input: {}, ...values });
   }
   async function handle(res, action, values = {}) {
     try { await action(); }

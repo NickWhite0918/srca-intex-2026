@@ -36,7 +36,7 @@ async function main() {
         await page.goto('/login'); await page.getByLabel('Email', { exact: true }).fill(admin.email); await page.getByLabel('Password', { exact: true }).fill(password);
         await page.getByRole('button', { name: 'Continue' }).click(); await page.getByLabel('Authenticator code').fill(totp(admin.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click(); await page.waitForURL('**/admin');
-        await page.getByRole('link', { name: 'Manage staff', exact: true }).click(); await page.getByRole('heading', { name: 'Manage staff', exact: true }).waitFor();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Team & access', exact: true }).click(); await page.getByRole('heading', { name: 'Staff accounts', exact: true }).waitFor();
         if (profile.name === 'desktop') {
           const lighthouse = (await import('lighthouse')).default, cookies = await context.cookies();
           const result = await lighthouse(config.origin + '/admin/staff', { port: 9223, onlyCategories: ['accessibility'], output: 'json', logLevel: 'error', disableStorageReset: true, extraHeaders: { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') } });
@@ -46,6 +46,7 @@ async function main() {
           report.push({ check: 'Manage staff Lighthouse accessibility', score: Math.round(result.lhr.categories.accessibility.score * 100) });
           assert.ok(result.lhr.categories.accessibility.score >= 0.9);
         }
+        await page.getByRole('navigation', { name: 'Team & access pages', exact: true }).getByRole('link', { name: 'Invitations', exact: true }).click();
         const email = crypto.randomUUID() + '@example.test';
         await page.getByLabel('Name', { exact: true }).fill('Synthetic teammate'); await page.getByLabel('Email', { exact: true }).fill(email);
         // Keyboard activation verifies the plain-form invitation path.
@@ -59,7 +60,7 @@ async function main() {
         await invited.getByRole('button', { name: 'Set password & continue to MFA' }).click(); await invited.waitForURL('**/login/mfa');
         const mfaSecret = await invited.locator('.secret').textContent();
         await invited.getByLabel('Authenticator code').fill(totp(email, mfaSecret).generate()); await invited.getByRole('button', { name: 'Verify & sign in' }).click(); await invited.waitForURL('**/admin');
-        assert.equal(await invited.getByRole('link', { name: 'Manage staff', exact: true }).count(), 0);
+        assert.equal(await invited.getByRole('link', { name: 'Team & access', exact: true }).count(), 0);
         const user = await db('staff_users').where({ email }).first(); assert.equal(user.role, 'viewer'); assert.ok(user.mfa_secret);
         await page.goto('/admin/staff');
         assert.ok(page.url().endsWith('/admin/staff'), 'Administrator session must remain signed in: ' + page.url());

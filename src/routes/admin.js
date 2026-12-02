@@ -30,8 +30,11 @@ function mountAdmin(app, { db, external, storage }) {
     res.render('admin/dashboard', { title: 'Staff workspace', counts: { pending: pending.count, contacts: contacts.count, approved: approved.count, pitches: newPitches.count }, gifts, rate, weather });
   });
   app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) => {
-    const entries = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
-    res.render('admin/entries', { title: 'Field review', entries });
+    const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : null;
+    const query = access.scopeEntries(db('field_entries as e'),req.user);
+    if (status) query.where('e.status', status);
+    const entries = await query.join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
+    res.render('admin/entries', { title: 'Field review', entries, status });
   });
   app.get('/admin/entries/:id', access.requirePermission('field.view'), async (req, res) => {
     const id = v.uuid(req.params.id);

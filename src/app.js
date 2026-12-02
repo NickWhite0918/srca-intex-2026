@@ -7,6 +7,7 @@ const { Pool } = require('pg');
 const PgStore = require('connect-pg-simple')(session);
 const { safeEqual } = require('./security');
 const access = require('./access');
+const { navigation } = require('./admin-navigation');
 const { mountRelationships }=require('./routes/relationships');
 const { mountRoles } = require('./routes/roles');
 const { mountAuth } = require('./routes/auth');
@@ -43,6 +44,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.set('views', path.join(__dirname, '../views'));
   app.use((req, res, next) => {
     res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path; res.locals.edit = () => ''; res.locals.editMode = false; res.locals.t = (key, text) => text;
+    res.locals.adminNavigation = navigation; res.locals.adminQuery = req.query;
     res.locals.asset = file => assetUrl(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();

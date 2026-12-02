@@ -82,6 +82,8 @@ Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, repl
 
 [Roles and record access](ROLES.md) describes the incremental permission schema, fixed Admin bypass, custom roles/personal exceptions, read-only role preview, SQL-scoped CRM/donor/field reads, transactional authorization, named lead collaborators, internal donor directory and contact-permission-gated Slack onboarding. Server guards and queries enforce access independently of navigation. No new identity provider or framework is introduced.
 
+[Admin navigation](ADMIN-NAVIGATION.md) groups related staff tools into permission-filtered sections and tabs. It reuses existing routes and access checks, preserves public/field navigation and requires no migration. Navigation visibility never grants record or action access.
+
 ## December 1 integration
 
 Teammate PRs #20/#21/#22 are adapted to capability-based access. New migrations 008 (page photos), 009 (resumable uploads/conflict decisions), and 010 (role deletion metadata) run after the existing 007 permissions migration. Original unapplied PR timestamps were renumbered; do not run the old files. PR #24 privacy/consent work is consolidated into migration 006 and the existing content_items/content_revisions/story_consents(content_item_id) workflow, with optional approved field-entry linkage. No parallel stories table is installed. Existing stories can remain unlinked. Historical consent versions stay unchanged.

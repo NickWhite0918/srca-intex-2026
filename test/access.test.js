@@ -20,6 +20,27 @@ beforeEach(async()=>{
 });
 after(async()=>{await store?.close();await db?.destroy();});
 
+test('consolidated admin pages preserve direct access guards and isolate content/settings tabs',async()=>{
+ const admin=await login('admin'),field=await login('field'),alice=await login('alice'),content=await login('content');
+ const settings=await admin.agent.get('/admin/communications?section=settings').expect(200);
+ assert.match(settings.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(settings.text,/class="message-template"/);
+ const templates=await admin.agent.get('/admin/communications?section=templates').expect(200);
+ assert.match(templates.text,/class="message-template"/);assert.doesNotMatch(templates.text,/Private Slack incoming webhook URL/);
+ assert.match((await admin.agent.get('/admin/staff?section=invitations')).text,/Create invitation link/);
+ assert.doesNotMatch((await admin.agent.get('/admin/staff')).text,/Create invitation link/);
+ for(const section of ['pages','photos','businesses','stories']){
+  const page=await content.agent.get('/admin/content?section='+section).expect(200);
+  assert.match(page.text,new RegExp('aria-labelledby="'+section+'-heading"'));
+  for(const other of ['pages','photos','businesses','stories'].filter(s=>s!==section))assert.doesNotMatch(page.text,new RegExp('aria-labelledby="'+other+'-heading"'));
+ }
+ for(const session of [field,alice,content])for(const url of ['/admin/staff?section=invitations','/admin/roles','/admin/audit','/admin/communications?section=settings','/admin/communications?section=templates'])await session.agent.get(url).expect(403);
+ for(const status of ['pending','approved','rejected'])await field.agent.get('/admin/entries?status='+status).expect(200);
+ await field.agent.get('/admin/conflicts').expect(403);await alice.agent.get('/admin/team-chat').expect(200);
+ await content.agent.get('/admin/team-chat').expect(403);
+ const save=await admin.agent.post('/admin/communications/templates/donor').type('form').send({_csrf:admin.token,version:0,subject:'',email_body:'',sms_body:''}).expect(400);
+ assert.match(save.text,/class="message-template"/);assert.doesNotMatch(save.text,/Private Slack incoming webhook URL/);
+});
+
 test('role deletion reviews reassignment, rejects races and protects Admin; restore does not revive invitations',async()=>{
  const admin=await login('admin'),alice=await login('alice'),viewer=await login('viewer');
  await viewer.agent.get('/admin/roles/relationship-staff/delete').expect(403);

@@ -8,6 +8,7 @@ const { createSitePhotos, readAdjustments } = require('../site-photos');
 const v = require('../validation');
 const content = require('../content');
 const access=require('../access');
+const { contentSection } = require('../admin-navigation');
 const allStaff=access.requirePermission('content.view');
 const editors=access.requirePermission('content.edit');
 const publishers=access.requirePermission('content.publish');
@@ -72,7 +73,7 @@ function mountContent(app, { db, storage }) {
   }
 
   app.get('/admin/content', allStaff, async (req, res) => {
-    res.render('admin/content', { title: 'Site content', ...(await publishing.listContent(db)), states: publishing.STATE_LABELS });
+    res.render('admin/content', { title: 'Site content', contentSection: contentSection(req.query.section), ...(await publishing.listContent(db)), states: publishing.STATE_LABELS });
   });
   app.get('/admin/content/page/:key/edit', allStaff, async (req, res) => {
     const section = publishing.PAGE_SECTIONS[req.params.key];
