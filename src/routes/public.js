@@ -87,7 +87,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
-    res.render('initiatives', { title: pillar.name, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
+    res.render('initiatives', { title: pillar.name, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], pillarId: pillar.id, initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
   });
   app.get('/businesses', async (req, res) => {
     const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');

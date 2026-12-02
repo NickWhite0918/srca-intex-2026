@@ -1,6 +1,6 @@
 <%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow"><%= t('initiatives.our-work', 'OUR WORK') %></p><h1><%= locals.pillarContent ? pillarContent.name : title %></h1><p class="lead"><%= locals.pillarContent ? pillarContent.intro : description %></p></section>
 <% if (locals.pillarContent) { const p = pillarContent; %>
-<section class="pillar-detail" aria-label="What this focus area includes">
+<section class="pillar-detail focus-<%= locals.pillarId %>" aria-label="What this focus area includes">
   <div class="pillar-detail-head"><div><span class="card-number"><%= p.number %> / WHAT WE DO</span><h2><%= p.heading %></h2></div><div class="pillar-big-stat"><span class="stat-value"><%= p.stat.value %></span><span class="stat-label"><%= p.stat.label %></span></div></div>
   <div class="item-grid"><% p.items.forEach(i => { %><article><h3><%= i.title %></h3><p><%= i.text %></p></article><% }) %></div>
   <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
