@@ -822,3 +822,12 @@ body.embed h1{font-size:1.8rem}
 .conflict-choice input{width:18px;height:18px;min-height:0;margin-top:3px;flex:none}
 .conflict-choice strong{display:block;margin-bottom:2px}
 .conflict-choice:has(input:checked){border-color:#0b2a5b;box-shadow:0 0 0 2px #0b2a5b inset}
+
+/* Accountability documents: the founders' foundation filings (links to the public IRS returns). */
+.ac-docs .ac-doc-foundation{align-items:flex-start}
+.ac-doc-text{flex:1 1 420px;max-width:760px}
+.ac-doc-text p{margin:6px 0 0;font-size:14px;color:#4e5a6e}
+.ac-doc-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ac-docs .tag.link{background:#e8eff9;color:#0b2a5b;font-weight:700;text-decoration:none}
+.ac-docs .tag.link:hover,.ac-docs .tag.link:focus-visible{background:#0b2a5b;color:#fff}
+.ac-doc-source{font-size:13px;font-weight:650;color:#0b2a5b;margin-left:4px}

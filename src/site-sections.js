@@ -57,6 +57,11 @@ definitions.push(['contact-teams', 'About and contacts', 'Contact teams', '/cont
   text(`${key}_helps`, `${content.contacts[key].role}: helps with`, 200, { path: ['contacts', key, 'helpsWith'] }),
 ])]);
 
+definitions.push(['accountability-foundation', 'Accountability', 'Accountability · Founders’ foundation filings', '/accountability#docs-heading', [
+  text('title', 'Title', 120, { path: ['accountability', 'foundation', 'title'] }),
+  long('text', 'What the filings show', 500, { path: ['accountability', 'foundation', 'text'], hint: 'Say only what the filings show. They are the Lindleys’ foundation’s returns, not SRCA’s accounts.' }),
+]]);
+
 definitions.push(['about-founders', 'About and contacts', 'About · Founders', '/about', [
   text('names', 'Names', 120, { path: ['founders', 'names'] }),
   long('summary', 'Summary', 600, { path: ['founders', 'summary'] }),

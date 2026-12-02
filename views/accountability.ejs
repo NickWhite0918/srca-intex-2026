@@ -151,6 +151,11 @@
       <li data-appear style="--k:1"><span><%= t('accountability.annual-report-and-where-the', 'Annual report and where the money goes') %></span><span class="tag"><%= t('accountability.coming-soon', 'Coming soon') %></span></li>
       <li data-appear style="--k:2"><span><%= t('accountability.financial-statements', 'Financial statements') %></span><span class="tag"><%= t('accountability.coming-soon-2', 'Coming soon') %></span></li>
       <li data-appear style="--k:3"><span><%= t('accountability.board-and-leadership', 'Board and leadership') %></span><span class="tag"><%= t('accountability.coming-soon-3', 'Coming soon') %></span></li>
+      <% const f = a.foundation; %>
+      <li data-appear style="--k:4" class="ac-doc-foundation"<%- edit('page:accountability-foundation', 'Founders’ foundation filings') %>>
+        <div class="ac-doc-text"><span><%= f.title %></span><p><%= f.text %></p></div>
+        <span class="ac-doc-links"><% f.filings.forEach(filing => { %><a class="tag link" href="<%= filing.url %>" rel="noopener" aria-label="<%= filing.year %> Form 990-PF on ProPublica Nonprofit Explorer"><%= filing.year %> ↗</a><% }) %><a class="ac-doc-source" href="<%= f.profile %>" rel="noopener"><%= t('accountability.all-filings-on-propublica', 'All filings on ProPublica') %> ↗</a></span>
+      </li>
     </ul>
   </section>
 

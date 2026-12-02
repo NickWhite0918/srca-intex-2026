@@ -957,3 +957,14 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
 });
+
+test('Accountability links the founders’ foundation IRS filings with honest, staff-editable wording', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const page = (await request(app).get('/accountability').expect(200)).text;
+  assert.match(page, /Orchard Charities \(IRS Form 990-PF\)/);
+  assert.match(page, /They are not SRCA’s own accounts/);
+  for (const id of ['202523219349108607', '202412139349100231', '202303139349101890']) assert.match(page, new RegExp(`href="https://projects\\.propublica\\.org/nonprofits/organizations/871167341/${id}/full"`));
+  const { agent: admin, token } = await login('admin');
+  await admin.post('/admin/content/page/accountability-foundation').type('form').send({ _csrf: token, version: '1', title: 'Founders’ foundation filings', text: 'Public returns for the Lindleys’ foundation.', publish_now: 'yes' }).expect(303);
+  assert.match((await request(app).get('/accountability').expect(200)).text, /Public returns for the Lindleys’ foundation\./);
+});

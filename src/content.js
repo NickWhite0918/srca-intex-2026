@@ -223,6 +223,18 @@ const accountability = {
   priorities: ['Widows', 'Elderly people', 'Single parents', 'Families living with disability', 'Families with no income'],
   values: ['Faith in action', 'Compassion', 'Integrity', 'Self-reliance', 'Family-centred support'],
   source: 'SRCA Company Profile, 2026',
+  // The founders' U.S. private foundation. Its IRS returns are public. They show the Lindleys' giving through
+  // Orchard Charities; they are not SRCA's own accounts (its 2022-2024 grant lists don't name SRCA).
+  foundation: {
+    title: 'Founders’ foundation: Orchard Charities (IRS Form 990-PF)',
+    text: 'Corey and Janis Lindley, who fund SRCA, also direct Orchard Charities, a U.S. private foundation (EIN 87-1167341). Its tax returns are public and show their charitable giving through that foundation. They are not SRCA’s own accounts, which will be listed here once SRCA publishes them.',
+    profile: 'https://projects.propublica.org/nonprofits/organizations/871167341',
+    filings: [
+      { year: '2024', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202523219349108607/full' },
+      { year: '2023', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202412139349100231/full' },
+      { year: '2022', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202303139349101890/full' },
+    ],
+  },
 };
 
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
