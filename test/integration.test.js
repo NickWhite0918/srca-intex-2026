@@ -489,6 +489,9 @@ test('all fixed page wording and content figures are editable, and unedited word
   const { SECTIONS } = require('../src/site-sections');
   // Every public page's fixed wording is registered from its t() calls.
   for (const page of ['home', 'about', 'work', 'impact', 'businesses', 'pitch', 'involved', 'contact', 'accountability', 'shared']) assert.ok(SECTIONS[`copy-${page}`]?.fields.length > 0, page);
+  // Form consent sentences are editable too (the privacy notice version stays fixed in code).
+  assert.ok(SECTIONS['copy-contact'].fields.some(f => f.default.startsWith('I agree that SRCA may store these details')), 'contact consent is editable');
+  assert.ok(SECTIONS['copy-pitch'].fields.some(f => f.default.startsWith('I agree that SRCA may store my idea')), 'pitch consent is editable');
   const homeWords = SECTIONS['copy-home'].fields;
   const heading = homeWords.find(f => f.default === 'Find your way to help.');
   assert.ok(heading, 'home paths heading is editable');
