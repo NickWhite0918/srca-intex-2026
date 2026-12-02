@@ -1,5 +1,7 @@
 # Personal AI accounts in edit mode
 
+The instructions below describe **wording mode**. The new **Code, design & features** section can propose application code in GitHub and, after explicit approval by an edit-mode user, deploy through AWS. It needs separate owner integration setup and has broader access/cost limits: see [SITE-CHANGES.md](SITE-CHANGES.md). Wording mode retains its existing record, publication and Admin-interface restrictions.
+
 Editors can open **Ask AI** in edit mode, choose OpenAI, Claude or Gemini, and connect their own API key. This is API access, not chat-subscription login. Each request can charge that editor's provider account, including retries they choose to send. SRCA supplies no fallback project key. Subscription-included credits and provider free tiers depend on the editor's account and billing settings.
 
 ## Demo path

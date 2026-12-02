@@ -6,7 +6,30 @@
   <form method="post" action="/admin/edit-mode"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="return_to" value="<%= path %>"><button>Exit edit mode</button></form>
 </div>
 <aside class="editor-ai-panel" id="editor-ai-panel" data-inline-controls aria-label="AI wording assistant" hidden>
-  <div class="editor-ai-heading"><strong>AI wording assistant</strong><button type="button" data-ai-close aria-label="Close AI assistant">Close</button></div>
+  <div class="editor-ai-heading"><strong>AI site assistant</strong><button type="button" data-ai-close aria-label="Close AI assistant">Close</button></div>
+  <details data-code-panel>
+    <summary>Code, design & features</summary>
+    <p class="editor-ai-hint">Describe changes to layouts, styling, pages or features. AI reads tracked source, creates a GitHub proposal, and waits for your approval. Anyone with edit-mode access can approve code and deploy; this grants developer-level control of the site.</p>
+    <p data-code-setup role="status">Loading repository connection…</p>
+    <form data-code-form>
+      <label for="site-code-prompt">What should change?</label><textarea id="site-code-prompt" data-code-prompt maxlength="1500" rows="4" required></textarea>
+      <label class="editor-ai-consent"><input type="checkbox" data-code-consent required> Send tracked source and this request to my selected AI provider below. Each proposal can charge up to two requests, each up to 16,384 output tokens. This is not a dollar cap.</label>
+      <button data-code-generate>Generate GitHub proposal</button>
+    </form>
+    <p data-code-status role="status" aria-live="polite"></p>
+    <button type="button" data-code-refresh>Refresh proposals / deployment</button>
+    <div data-code-list></div>
+    <div data-code-review hidden>
+      <h3 data-code-title></h3><a data-code-link target="_blank" rel="noopener noreferrer">Review in GitHub ↗</a>
+      <p data-code-check></p><div data-code-files></div>
+      <form data-code-deploy>
+        <p>Review every changed file. This merges the proposal and deploys to the live site, including any reviewed database migrations. GitHub checks must pass first.</p>
+        <label for="site-code-confirm">Type DEPLOY LIVE to approve</label><input id="site-code-confirm" data-code-confirm autocomplete="off" required>
+        <button data-code-approve>Approve and deploy</button>
+      </form>
+    </div>
+  </details>
+  <hr>
   <p class="editor-ai-hint">Choose wording on the page, then describe your change. Suggestions never publish automatically.</p>
   <p data-ai-selection role="status">Select wording on the page first.</p>
   <label for="editor-ai-provider">Your AI provider</label><select id="editor-ai-provider" data-ai-provider><option value="">Loading connections…</option></select>

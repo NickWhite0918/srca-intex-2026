@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SRCA approved site deployments; no new compute or database capacity
+Parameters:
+  ExistingGitHubOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: Existing token.actions.githubusercontent.com provider ARN, or empty to create one
+Conditions:
+  CreateProvider: !Equals [!Ref ExistingGitHubOidcProviderArn, '']
+Resources:
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: srca-site-deploy
+      MaxSessionDuration: 3600
+      Tags: [{Key: Project, Value: srca-intex}]
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateProvider, !Ref GitHubOidc, !Ref ExistingGitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:NickWhite0918/srca-intex-2026:ref:refs/heads/main
+      Policies:
+        - PolicyName: ApprovedSrcaDeployment
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - elasticbeanstalk:DescribeEnvironments
+                  - elasticbeanstalk:DescribeEnvironmentResources
+                  - elasticbeanstalk:DescribeApplicationVersions
+                  - ec2:DescribeInstanceCreditSpecifications
+                  - rds:DescribeDBSnapshots
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': us-east-2}}
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: arn:aws:cloudformation:us-east-2:024505387065:stack/srca-intex-core/*
+              - Effect: Allow
+                Action: s3:GetBucketLocation
+                Resource: arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/srca/*
+              - Effect: Allow
+                Action: [elasticbeanstalk:CreateApplicationVersion, elasticbeanstalk:UpdateEnvironment]
+                Resource:
+                  - arn:aws:elasticbeanstalk:us-east-2:024505387065:application/srca-intex
+                  - arn:aws:elasticbeanstalk:us-east-2:024505387065:applicationversion/srca-intex/*
+                  - arn:aws:elasticbeanstalk:us-east-2:024505387065:environment/srca-intex/srca-intex-web
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: arn:aws:secretsmanager:us-east-2:024505387065:secret:OwnerPassword-j0j7I6JUmN7B-qS8ZCc
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource:
+                  - arn:aws:ec2:us-east-2:024505387065:instance/i-021c819f8e6e51003
+                  - arn:aws:ssm:us-east-2::document/AWS-StartPortForwardingSessionToRemoteHost
+              - Effect: Allow
+                Action: [ssm:TerminateSession, ssmmessages:OpenDataChannel]
+                Resource: arn:aws:ssm:us-east-2:024505387065:session/*
+              - Effect: Allow
+                Action: rds:CreateDBSnapshot
+                Resource:
+                  - arn:aws:rds:us-east-2:024505387065:db:srca-intex-core-database-pabofhkbdvvi
+                  - arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-site-*
+Outputs:
+  RoleArn: {Value: !GetAtt DeployRole.Arn}
