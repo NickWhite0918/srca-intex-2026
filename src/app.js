@@ -23,6 +23,8 @@ const { compressAssets, compressResponses } = require('./compression');
 const inlineCopy = require('./inline-copy');
 const publishing = require('./publishing');
 const { mountInlineCopy } = require('./routes/inline-copy');
+const { mountEditorAi } = require('./routes/editor-ai');
+const { createEditorAi } = require('./editor-ai');
 
 // Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
 // so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
@@ -51,7 +53,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -147,6 +149,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   });
   const storage = createStorage(config);
   mountInlineCopy(app,{db});
+  mountEditorAi(app,{db,config,editorAi});
   mountAuth(app, { db, config });
   mountRoles(app, { db });
   mountRelationships(app, { db });

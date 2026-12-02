@@ -1,9 +1,39 @@
 <div class="edit-mode-banner" data-inline-controls data-csrf="<%= csrf %>" data-can-publish="<%= user.role==='admin' %>">
   <strong>EDIT MODE IS ON</strong><span>Click wording to edit it.</span>
   <button type="button" data-inline-browse aria-pressed="false">Browse / use forms</button>
+  <button type="button" data-ai-toggle aria-expanded="false" aria-controls="editor-ai-panel">Ask AI</button>
   <% if(locals.wordingPage){ %><button type="button" class="edit-all" data-edit-all="page:copy-<%= wordingPage %>" data-edit-label="All wording on this page">All page wording</button><% } %>
   <form method="post" action="/admin/edit-mode"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="return_to" value="<%= path %>"><button>Exit edit mode</button></form>
 </div>
+<aside class="editor-ai-panel" id="editor-ai-panel" data-inline-controls aria-label="AI wording assistant" hidden>
+  <div class="editor-ai-heading"><strong>AI wording assistant</strong><button type="button" data-ai-close aria-label="Close AI assistant">Close</button></div>
+  <p class="editor-ai-hint">Choose wording on the page, then describe your change. Suggestions never publish automatically.</p>
+  <p data-ai-selection role="status">Select wording on the page first.</p>
+  <label for="editor-ai-provider">Your AI provider</label><select id="editor-ai-provider" data-ai-provider><option value="">Loading connections…</option></select>
+  <label for="editor-ai-model">Model</label><select id="editor-ai-model" data-ai-model></select>
+  <p class="editor-ai-hint" data-ai-connection></p>
+  <details data-ai-settings><summary>Connect or disconnect your account</summary>
+    <p class="editor-ai-hint">Use an API key, not your chat password. Keys are encrypted for this sign-in only, for up to eight hours. A new sign-in needs a new connection.</p>
+    <a data-ai-key-link href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key ↗</a>
+    <form data-ai-connect autocomplete="off">
+      <label for="editor-ai-key">API key</label><input id="editor-ai-key" data-ai-key type="password" autocomplete="off" spellcheck="false" maxlength="512" required>
+      <label class="editor-ai-consent"><input type="checkbox" data-ai-consent required> I understand requests may charge my personal API account. My chat subscription may not cover them.</label>
+      <button>Connect for this sign-in</button><button type="button" data-ai-disconnect>Disconnect</button>
+    </form>
+  </details>
+  <p class="editor-ai-hint">Only selected wording and this chat are sent to your provider. Do not include personal records or secrets. Set spending limits with your provider. Limits here are 20 requests per 15 minutes and 4,096 output tokens per request, not a dollar cap.</p>
+  <div class="editor-ai-chat" data-ai-chat aria-label="Conversation" role="log" aria-live="polite"></div>
+  <form data-ai-ask>
+    <label for="editor-ai-prompt">What would you like to change?</label><textarea id="editor-ai-prompt" data-ai-prompt maxlength="1500" rows="3" placeholder="Make this shorter and more welcoming" required></textarea>
+    <button data-ai-send>Ask AI · uses your API account</button><button type="button" data-ai-clear>New chat</button>
+  </form>
+  <p data-ai-status role="status" aria-live="polite"></p>
+  <div data-ai-proposal hidden>
+    <strong>Before</strong><p data-ai-before class="editor-ai-before"></p>
+    <label for="editor-ai-after">Suggested wording · you can edit it</label><textarea id="editor-ai-after" data-ai-after rows="4"></textarea>
+    <button type="button" data-ai-apply>Apply to draft</button><button type="button" data-ai-dismiss>Discard suggestion</button>
+  </div>
+</aside>
 <div class="inline-editor-bar" data-inline-controls hidden aria-label="Text editing controls">
   <span data-inline-description></span><span data-inline-status role="status" aria-live="polite"></span>
   <button type="button" data-inline-save>Save draft</button>
