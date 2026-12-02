@@ -1265,3 +1265,23 @@ test('errors use plain wording, link back, and keep a reviewer’s note on the e
   for (let i = 0; i < 22; i++) last = await visitor.post('/login').type('form').send({ _csrf: loginToken, email: 'nobody@example.test', password: 'not the password' });
   assert.equal(last.status, 429); assert.match(last.text, /Please wait a moment/); assert.match(last.text, /<html lang="en">/);
 });
+
+test('usability fixes: staff-only preview banner, jump links, waiting times oldest first, folded CRM filters', async () => {
+  const visitor = (await request(app).get('/').expect(200)).text;
+  assert.doesNotMatch(visitor, /class="preview-banner"/); assert.match(visitor, /class="site-header"/);
+  const { agent: admin } = await login('admin');
+  assert.match((await admin.get('/about').expect(200)).text, /class="preview-banner"/);
+  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#sponsor"/);
+
+  // Open work comes first, oldest first, with how long it has waited.
+  const initiative = await db('initiatives').first();
+  const add = (days, status, note) => db('field_entries').insert({ id: crypto.randomUUID(), initiative_id: initiative.id, recorded_by: users.admin.id, occurred_on: db.raw('current_date'), entry_type: 'visit', location_unavailable_reason: note, status, submission_hash: crypto.randomBytes(16).toString('hex'), created_at: db.raw(`now() - interval '${days} days'`) });
+  await add(2, 'pending', 'newer'); await add(9, 'pending', 'older'); await add(1, 'approved', 'done');
+  const review = (await admin.get('/admin/review?status=pending').expect(200)).text;
+  assert.match(review, /<th>Waiting<\/th>/); assert.match(review, /class="waiting-long">9 days</);
+  assert.ok(review.indexOf('9 days') < review.indexOf('2 days'), 'oldest first');
+
+  const crm = (await admin.get('/admin/contacts?view=list').expect(200)).text;
+  assert.match(crm, /<details class="more-filters" ><summary>More filters<\/summary>/);
+  assert.match((await admin.get('/admin/contacts?view=list&owner=unassigned').expect(200)).text, /<details class="more-filters" open>/);
+});
