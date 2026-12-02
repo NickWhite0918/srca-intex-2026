@@ -119,6 +119,7 @@ function mountContent(app, { db, storage }) {
       }
       return json ? res.json({ redirect: keep(res, target) }) : res.redirect(303, keep(res, target));
     } catch (error) {
+      if (!error.status) console.error(JSON.stringify({ event: 'content.photo_save_failed', slot: slot.key, message: error.message }));
       if (json) return res.status(error.status || 500).json({ error: error.status ? error.message : 'We couldn’t save the photo. Please try again.' });
       if (!error.fieldErrors) throw error;
       return editorView(req, { item, kind: 'photo', key: slot.key, label: slot.label, values: { ...(latest?.fields || {}), ...readAdjustments(body), alt: String(body.alt || '').slice(0, 300) }, errors: error.fieldErrors, status: 400, res });

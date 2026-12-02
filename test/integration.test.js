@@ -957,3 +957,18 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
 });
+
+test('a page section and a page photo that share a key can both be saved and published', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { agent: admin, token } = await login('admin');
+  // Home opening text first, then the Home banner photo (both use the key home-hero).
+  await admin.post('/admin/content/page/home-hero').type('form').send({ _csrf: token, version: '1', heading: 'Opportunity starts with neighbours.', lead: 'Shared key check.', publish_now: 'yes' }).expect(303);
+  const png = await sharp({ create: { width: 1800, height: 1200, channels: 3, background: { r: 200, g: 120, b: 40 } } }).png().toBuffer();
+  const upload = await admin.post('/admin/content/photo/home-hero/upload?alt=Shared%20key%20banner&version=1&publish_now=yes').set('x-csrf-token', token).set('content-type', 'image/png').send(png).expect(200);
+  assert.match(upload.body.redirect, /published=1/);
+  const items = await db('content_items').where({ key: 'home-hero' }).orderBy('kind');
+  assert.deepEqual(items.map(i => i.kind), ['page', 'photo']);
+  assert.ok(items.every(i => i.published_revision_id));
+  const home = (await request(app).get('/').expect(200)).text;
+  assert.match(home, /Opportunity starts with neighbours\./); assert.match(home, /class="home-hero-photo" src="\/site-photo\//);
+});

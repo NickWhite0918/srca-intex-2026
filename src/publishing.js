@@ -139,7 +139,7 @@ async function itemFor(tx, user, kind, key) {
     label = PHOTO_SLOTS[key].label;
   } else throw fail('Content not found.', 404);
   const item = { id: randomUUID(), kind, key, label, initiative_id: initiativeId, created_by: user.id };
-  await tx('content_items').insert(item).onConflict('key').ignore();
+  await tx('content_items').insert(item).onConflict(['kind', 'key']).ignore();
   return tx('content_items').where({ kind, key }).first();
 }
 
@@ -154,7 +154,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
         const { errors } = readFields('story', null, body);
         if (errors.title) throw fail(errors.title);
         key = slugify(body.title);
-        if (await tx('content_items').where({ key }).first()) key = `${key}-${randomUUID().slice(0, 6)}`;
+        if (await tx('content_items').where({ kind: 'story', key }).first()) key = `${key}-${randomUUID().slice(0, 6)}`;
         item = { id: randomUUID(), kind, key, label: body.title.trim().slice(0, 120), created_by: user.id };
         await tx('content_items').insert(item);
         item = await tx('content_items').where({ id: item.id }).forUpdate().first();
