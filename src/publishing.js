@@ -9,6 +9,8 @@
 //   Admins may publish their own work (recorded in the audit log like every other step).
 // - Stories need recorded consent to publish, and their photo must pass the same approval and consent
 //   checks as every other public photo (publicPhotos), both when publishing and every time it is shown.
+const access=require('./access');
+async function authorized(tx,user,key){const current=await access.current(tx,user);if(!access.can(current,key))throw fail('Your role does not allow this content action.',403);}
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
@@ -75,6 +77,7 @@ async function storyHasActiveConsent(db, itemId) {
 async function addStoryConsent(db, user, itemId, body) {
   const consent = readStoryConsent(body);
   await db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     const item = await tx('content_items').where({ id: itemId, kind: 'story' }).forUpdate().first();
     if (!item) throw fail('Story not found.', 404);
     await tx('story_consents').insert({ id: randomUUID(), content_item_id: item.id, person_name: consent.personName,
@@ -87,6 +90,7 @@ async function addStoryConsent(db, user, itemId, body) {
 async function withdrawStoryConsent(db, user, consentId) {
   v.uuid(consentId);
   await db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     const consent = await tx('story_consents').where({ id: consentId }).forUpdate().first();
     if (!consent) throw fail('Story consent not found.', 404);
     if (!consent.withdrawn_at) await tx('story_consents').where({ id: consent.id }).update({ withdrawn_at: tx.fn.now(), withdrawn_by: user.id });
@@ -128,6 +132,7 @@ async function itemFor(tx, user, kind, key) {
 // Saves a new draft revision. `version` is the item version the editor started from (0 for a new item).
 async function saveDraft(db, user, { itemId, kind, key }, body) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     let item;
     if (itemId) item = await lockItem(tx, itemId, body.version);
     else {
@@ -162,6 +167,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body) {
 // draft can never be published over newer work.
 async function changeState(db, user, itemId, body, action) {
   return db.transaction(async tx => {
+    await authorized(tx,user,action==='submit'?'content.edit':'content.publish');
     const item = await lockItem(tx, itemId, body.version);
     const revision = await latestRevision(tx, item.id);
     const number = Number.parseInt(body.number, 10);
@@ -174,7 +180,7 @@ async function changeState(db, user, itemId, body, action) {
       await tx('content_revisions').where({ id: revision.id }).update({ state: 'draft', submitted_by: null, submitted_at: null });
     } else if (action === 'publish') {
       if (revision.state !== 'in_review') throw fail('Send this draft for review before publishing it.', 409);
-      if (user.role === 'editor' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
+      if (user.role !== 'admin' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
       if (item.kind === 'story') {
         if (!(await storyHasActiveConsent(tx, item.id))) throw fail('Active recorded consent is required before publishing this story.', 409);
         if (revision.fields.photo_id && !(await publicPhotos(tx, revision.fields.photo_id)).length) throw fail('This photo is not approved for public use, or its consent was withdrawn. Choose another photo or no photo.', 409);
@@ -192,6 +198,7 @@ async function changeState(db, user, itemId, body, action) {
 // profile changes stop showing. The revision stays in the history.
 async function unpublish(db, user, itemId, body) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.publish");
     const item = await lockItem(tx, itemId, body.version);
     if (!item.published_revision_id) throw fail('This content is not published.', 409);
     await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
@@ -204,6 +211,7 @@ async function unpublish(db, user, itemId, body) {
 // Restores an earlier version by copying it into a new draft. History is never rewritten.
 async function restore(db, user, itemId, body) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     const item = await lockItem(tx, itemId, body.version);
     const number = Number.parseInt(body.number, 10);
     const source = await tx('content_revisions').where({ item_id: item.id, number }).first();
@@ -291,7 +299,7 @@ async function publishedStory(db, key, preview) {
 
 // Loads a revision for a signed-in staff preview (?preview=<revision id>). Never used for signed-out visitors.
 async function previewRevision(db, user, id) {
-  if (!user || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
+  if (!access.can(user,'content.view') || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
   return db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where('r.id', id)
     .select('r.id', 'r.number', 'r.fields', 'r.state', 'c.id as item_id', 'c.kind', 'c.key', 'c.label', 'c.initiative_id').first();
 }

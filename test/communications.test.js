@@ -27,7 +27,7 @@ async function login(role) {
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa');
   await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
-  return { agent, token: (await agent.get('/api/field/bootstrap')).body.csrf };
+  return { agent, token: csrf((await agent.get('/admin').expect(200)).text) };
 }
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-comms-'));
@@ -42,7 +42,7 @@ beforeEach(async () => {
   users = {};
   for (const role of ['admin', 'editor', 'viewer']) {
     const secret = newMfaSecret();
-    const [row] = await db('staff_users').insert({ id: crypto.randomUUID(), display_name: 'Synthetic ' + role, email: role + '@example.test', role, password_hash: encoded, mfa_secret: encrypt(secret, config.encryptionKey) }).returning('*');
+    const [row] = await db('staff_users').insert({ id: crypto.randomUUID(), display_name: 'Synthetic ' + role, permission_override:role==='viewer'?JSON.stringify({'crm.view':true,'crm.all':true}):null, email: role + '@example.test', role, password_hash: encoded, mfa_secret: encrypt(secret, config.encryptionKey) }).returning('*');
     users[role] = { ...row, secret };
   }
 });

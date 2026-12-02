@@ -1,8 +1,8 @@
 <%- include('../partials/header') %>
 <div class="section-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1>CRM pipeline</h1><p>From first contact to lasting partnership.</p></div><div class="crm-toolbar">
-<% if(user.role!=='viewer'){ %><a class="button small" href="/admin/contacts/new">New contact</a><% } %>
+<% if(can('crm.create')){ %><a class="button small" href="/admin/contacts/new">New contact</a><% } %>
 <% if(user.role==='admin'){ %><a class="button small secondary" href="/admin/contacts/export">Export all records · CSV</a><% } %></div></div>
-<nav class="crm-toolbar" aria-label="CRM views">
+<% if(can('crm.contact')){ %><p><a href="/admin/team-chat">Join / open the lead team Slack channel →</a></p><% } %><nav class="crm-toolbar" aria-label="CRM views">
 <a class="button small secondary" href="<%= queryLink({view:'board',page:1}) %>" <%- view==='board'?'aria-current="page"':'' %>>Board</a>
 <a class="button small secondary" href="<%= queryLink({view:'list',page:1}) %>" <%- view==='list'?'aria-current="page"':'' %>>List</a>
 <a href="<%= queryLink({archive:filters.archive==='active'?'archived':'active',page:1}) %>"><%= filters.archive==='active'?'View archived records':'Back to active records' %></a></nav>
@@ -14,7 +14,7 @@
 <label>Pillar<select name="pillar" aria-label="Pillar"><option value="">All pillars</option><% ['education','basic-needs','job-creation'].forEach(p=>{ %><option value="<%= p %>" <%= filters.pillar===p?'selected':'' %>><%= p.replaceAll('-',' ') %></option><% }) %></select></label>
 <label>Owner<select name="owner" aria-label="Owner"><option value="">All owners</option><option value="unassigned" <%= filters.owner==='unassigned'?'selected':'' %>>Unassigned</option><% staff.forEach(s=>{ %><option value="<%= s.id %>" <%= filters.owner===s.id?'selected':'' %>><%= s.display_name %></option><% }) %></select></label>
 <button class="button small">Apply filters</button><a href="/admin/contacts?view=<%= view %>&archive=<%= filters.archive %>">Clear filters</a></form>
-<p class="muted"><strong id="crm-total"><%= total %></strong> matching <%= filters.archive==='archived'?'archived':'active' %> records. <% if(view==='board'&&user.role!=='viewer'&&filters.archive==='active'){ %>Drag a card or use its Move to control.<% } %> CSV includes all active and archived primary records.</p>
+<p class="muted"><strong id="crm-total"><%= total %></strong> matching <%= filters.archive==='archived'?'archived':'active' %> records. <% if(view==='board'&&can('crm.edit')&&filters.archive==='active'){ %>Drag a card or use its Move to control.<% } %> CSV includes all active and archived primary records.</p>
 <div id="crm-feedback" class="crm-feedback" role="status" aria-live="polite" aria-atomic="true"></div><p id="crm-error" class="error" role="alert" hidden></p>
 <% if(view==='board'){ %><div id="crm-board-region" tabindex="-1"><%- include('partials/crm-board') %></div><% } else { %>
 <div class="table-wrap"><table><caption>Page <%= page %> · up to <%= pageSize %> matching records per page</caption><thead><tr><th scope="col">Name / organization</th><th scope="col">Email</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Recent inquiry</th></tr></thead><tbody>

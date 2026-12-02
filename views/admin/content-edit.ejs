@@ -1,12 +1,13 @@
 <%- include('../partials/header') %>
 <%
-  const canEdit = user.role !== 'viewer';
+  const canEdit = can('content.edit');
+  const canPublish = can('content.publish');
   const item = record ? record.item : null;
   const latest = record ? record.latest : null;
   const published = record ? record.published : null;
   const waiting = latest && latest.id !== (item && item.published_revision_id) && ['draft', 'in_review'].includes(latest.state);
   const action = item ? `/admin/content/${item.id}` : kind === 'page' ? `/admin/content/page/${key}` : kind === 'business' ? `/admin/content/business/${key}` : '/admin/content/stories';
-  const ownDraft = latest && latest.created_by === user.id && user.role === 'editor';
+  const ownDraft = latest && latest.created_by === user.id && user.role !== 'admin';
   const err = name => errors[name] ? `<p class="field-error" id="${name}-error">${errors[name]}</p>` : '';
   const describedBy = name => errors[name] ? `aria-describedby="${name}-error" aria-invalid="true"` : '';
   const stateLabel = r => (r.id === (item && item.published_revision_id)) ? 'Published' : (['draft', 'in_review'].includes(r.state) && latest && r.number !== latest.number) ? 'Older draft' : states[r.state];
@@ -60,7 +61,7 @@
       <% } %>
       <% if (waiting && latest.state === 'in_review') { %>
         <p class="content-step-note">Sent for review<%= latest.submitter ? ` by ${latest.submitter}` : '' %> on <%= formatDate(latest.submitted_at) %>.</p>
-        <% if (canEdit) { %>
+        <% if (canPublish) { %>
           <% if (ownDraft) { %><p class="muted">You wrote this version, so another editor or an admin needs to publish it.</p><% } else { %>
           <form method="post" action="/admin/content/<%= item.id %>/publish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
             <% if (kind === 'story' && !latest.fields.consent_confirmed) { %><p class="field-error">Consent isn’t recorded for this story, so it can’t be published yet.</p><% } %>
@@ -69,7 +70,7 @@
           <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button">Send back to draft</button></form>
         <% } %>
       <% } %>
-      <% if (canEdit && published) { %>
+      <% if (canPublish && published) { %>
         <form method="post" action="/admin/content/<%= item.id %>/unpublish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>">
           <button class="text-button"><%= kind === 'page' ? 'Go back to the default text' : 'Take offline' %></button></form>
       <% } %>

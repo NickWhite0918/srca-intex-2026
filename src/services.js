@@ -113,6 +113,7 @@ async function submitEntry(db, actor, body) {
   const entry = validateEntry(body);
   const hash = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,actor);if(!access.can(current,'field.submit'))throw fail('Your role cannot submit field entries.',403);
     // Serialize a UUID's retries across app instances, including simultaneous first submissions.
     await tx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [entry.id]);
     const existing = await tx('field_entries').where({ id: entry.id }).first();
@@ -144,6 +145,7 @@ async function reviewEntry(db, actor, id, status, version, note = '') {
   v.uuid(id); v.choice(status, ['approved', 'rejected'], 'review decision');
   const expectedVersion = v.number(version, 'record version', { integer: true });
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,actor);if(!access.can(current,'field.review'))throw fail('Your role cannot review field entries.',403);
     const entry = await tx('field_entries').where({ id }).forUpdate().first();
     if (!entry) throw fail('Entry not found.', 404);
     if (entry.version !== expectedVersion) throw fail('Someone changed this entry. Reload and review the current version.', 409);

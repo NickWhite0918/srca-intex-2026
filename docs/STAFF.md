@@ -53,3 +53,8 @@ Use a dedicated `_test` database only. `npm run check`, `npm test` and `npm run 
 Demo: admin → Manage staff → invite viewer → send the private link → recipient sets password and MFA → admin reviews/changes role → recipient signs in again → disable/restore. Do not use real teammates as automated test fixtures or publish invitation links as evidence.
 
 Local verification on December 1, 2026: five staff integration groups passed; desktop Chromium and iPhone WebKit invitation/password/MFA/access flows passed; authenticated Manage staff Lighthouse accessibility scored **100**. These checks used synthetic local accounts, not production invitations.
+
+
+## Custom roles and personal exceptions
+
+The former fixed role list is superseded by [Roles & access](ROLES.md). Manage staff uses current reusable roles. Viewer now defaults to content/history and roadmap only; explicit grants add other pages. Editor preserves existing broad access. Admin is fixed and cannot be edited/restricted. A person can inherit their role or use a confirmed exact personal permission set; their lead ownership/sharing still applies. Roles & access provides a read-only preview. No live teammate account is created or reassigned automatically by this feature.

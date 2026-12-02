@@ -38,8 +38,8 @@ async function login(role = 'admin') {
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
   await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
-  const bootstrap = await agent.get('/api/field/bootstrap').expect(200);
-  return { agent, token: bootstrap.body.csrf, user };
+  const home = await agent.get('/admin').expect(200);
+  return { agent, token: csrf(home.text), user };
 }
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-tests-'));
@@ -54,7 +54,7 @@ beforeEach(async () => {
   const encodedPassword = await hashPassword(password);
   for (const role of ['admin', 'editor', 'viewer']) {
     const secret = newMfaSecret();
-    users[role] = { id: crypto.randomUUID(), email: `${role}@example.test`, display_name: role, role, password_hash: encodedPassword, mfa_secret: encrypt(secret, config.encryptionKey), secret };
+    users[role] = { id: crypto.randomUUID(), email: `${role}@example.test`, display_name: role, role, permission_override:role==='viewer'?JSON.stringify({'crm.view':true,'crm.all':true,'field.view':true,'field.all':true,'pitches.view':true,'donations.view':true,'content.view':true,'roadmap.view':true}):null, password_hash: encodedPassword, mfa_secret: encrypt(secret, config.encryptionKey), secret };
     const { secret: omitted, ...row } = users[role];
     await db('staff_users').insert(row);
   }
@@ -364,7 +364,7 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
     const list = (await staff.get('/admin/donations').expect(200)).text;
     assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
-    assert.match((await staff.get('/admin').expect(200)).text, /Online gifts, last 30 days/);
+    assert.match((await staff.get('/admin').expect(200)).text, /Permitted gifts, last 30 days/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 

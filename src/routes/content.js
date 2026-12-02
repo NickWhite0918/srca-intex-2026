@@ -5,8 +5,10 @@ const { publicPhotos } = require('../services');
 const publishing = require('../publishing');
 const v = require('../validation');
 const content = require('../content');
-const allStaff = requireRole('admin', 'editor', 'viewer');
-const editors = requireRole('admin', 'editor');
+const access=require('../access');
+const allStaff=access.requirePermission('content.view');
+const editors=access.requirePermission('content.edit');
+const publishers=access.requirePermission('content.publish');
 
 function mountContent(app, { db }) {
   // Everything the editor page needs, for a saved item or one that has not been edited yet.
@@ -100,9 +102,9 @@ function mountContent(app, { db }) {
     res.redirect(303, `/admin/content/${req.params.id}`);
   };
   app.post('/admin/content/:id/submit', editors, step('submit'));
-  app.post('/admin/content/:id/send-back', editors, step('send_back'));
-  app.post('/admin/content/:id/publish', editors, step('publish'));
-  app.post('/admin/content/:id/unpublish', editors, async (req, res) => {
+  app.post('/admin/content/:id/send-back', publishers, step('send_back'));
+  app.post('/admin/content/:id/publish', publishers, step('publish'));
+  app.post('/admin/content/:id/unpublish', publishers, async (req, res) => {
     await publishing.unpublish(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/content/${req.params.id}`);
   });

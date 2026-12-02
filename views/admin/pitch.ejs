@@ -28,7 +28,7 @@
         <div><dt>Village or community</dt><dd><%= pitch.community || 'Not given' %></dd></div>
       </dl>
     </article>
-    <% if (user.role !== 'viewer') { %>
+    <% if (can('pitches.edit')) { %>
     <form method="post" class="card" action="/admin/pitches/<%= pitch.id %>/review">
       <h2>Review</h2>
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= pitch.version %>">

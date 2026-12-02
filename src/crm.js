@@ -2,6 +2,9 @@ const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
+const access=require('./access');
+async function authorize(tx,actor,id,key='crm.edit',write=true){const current=await access.current(tx,actor);if(!access.can(current,key))throw fail('Your role does not allow this action.',403);if(id)await access.contactAccess(tx,current,id,write,key);return current;}
+async function decorate(db,rows,actor){if(!actor)return rows;const grants=await db('contact_access').where({staff_id:actor.id,access:'edit'}).whereIn('contact_id',rows.map(r=>r.id)).pluck('contact_id');return rows.map(r=>({...r,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id))}));}
 const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
 const PAGE_SIZE = 50;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -28,8 +31,9 @@ function pageFrom(value) {
   if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 1000000) throw fail('Choose a valid page.');
   return Number(value);
 }
-function filtered(db, filters) {
+function filtered(db, filters, actor) {
   let query = db('contacts as c');
+  if(actor)access.scopeContacts(query,db,actor);
   query = filters.archive === 'archived' ? query.whereNotNull('c.archived_at') : query.whereNull('c.archived_at');
   if (filters.type) query.where('c.type', filters.type);
   if (filters.status) query.where('c.status', filters.status);
@@ -49,24 +53,25 @@ function contactRows(db, query) {
     .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').max('iq.created_at').as('last_inquiry_at'))
     .orderBy('c.updated_at', 'desc').orderBy('c.id');
 }
-async function contactPage(db, filters, page = 1) {
+async function contactPage(db, filters, page = 1, actor) {
   const [count, contacts] = await Promise.all([
-    filtered(db, filters).count('* as total').first(),
-    contactRows(db, filtered(db, filters)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
+    filtered(db, filters, actor).count('* as total').first(),
+    contactRows(db, filtered(db, filters, actor)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
   ]);
   const total = Number(count.total);
-  return { contacts, page, total, hasMore: page * PAGE_SIZE < total };
+  return { contacts:await decorate(db,contacts,actor), page, total, hasMore: page * PAGE_SIZE < total };
 }
-async function boardData(db, filters) {
-  const counts = await filtered(db, filters).select('c.status').count('* as total').groupBy('c.status');
+async function boardData(db, filters, actor) {
+  const counts = await filtered(db, filters, actor).select('c.status').count('* as total').groupBy('c.status');
   const stages = await Promise.all(STAGES.map(async status => {
     const total = Number(counts.find(row => row.status === status)?.total || 0);
-    const contacts = total ? await contactRows(db, filtered(db, filters).where('c.status', status)).limit(PAGE_SIZE) : [];
-    return { status, total, contacts, hasMore: total > PAGE_SIZE };
+    const contacts = total ? await contactRows(db, filtered(db, filters, actor).where('c.status', status)).limit(PAGE_SIZE) : [];
+    return { status, total, contacts:await decorate(db,contacts,actor), hasMore: total > PAGE_SIZE };
   }));
   return { columns: stages, total: stages.reduce((sum, stage) => sum + stage.total, 0) };
 }
-async function contactDetail(db, id) {
+async function contactDetail(db, id, actor) {
+  if(actor)await access.contactAccess(db,actor,id);
   const contact = await db('contacts').where({ id: v.uuid(id) }).first();
   if (!contact) throw fail('Contact not found.', 404);
   const [inquiries, notes, people] = await Promise.all([
@@ -90,7 +95,7 @@ async function touch(tx, id, updates = {}) {
 async function owner(tx, value, existingOwnerId = null) {
   if (!value) return null;
   const id = v.uuid(value);
-  if (id !== existingOwnerId && !await tx('staff_users').where({ id, active: true }).first()) throw fail('Choose an active owner.');
+  if(id!==existingOwnerId){const person=await tx('staff_users').where({id,active:true}).first();if(!person||!access.can(await access.load(tx,person),'crm.contact'))throw fail('Choose an active staff member allowed to contact leads.');}
   return id;
 }
 function contactFields(body) {
@@ -106,8 +111,10 @@ async function duplicateMessage(operation) {
 async function saveContact(db, actor, id, body) {
   const fields = contactFields(body), status = v.choice(body.status || 'New', STAGES, 'status');
   return duplicateMessage(() => db.transaction(async tx => {
+    const current=await authorize(tx,actor,id,id?'crm.edit':'crm.create');
     const existing = id ? await lockedContact(tx, id, body.version) : null;
-    const ownerId = await owner(tx, body.owner_id, existing?.owner_id);
+    if(!access.can(current,'crm.assign')&&body.owner_id!==undefined&&(body.owner_id||null)!==(existing?existing.owner_id:current.id))throw fail('Only a CRM manager or admin can assign leads.',403);
+    const ownerId = !id&&!access.can(current,'crm.assign')?current.id:await owner(tx, access.can(current,'crm.assign')?body.owner_id:existing.owner_id, existing?.owner_id);
     if (!id) {
       const [contact] = await tx('contacts').insert({ id: randomUUID(), ...fields, status, owner_id: ownerId }).returning('*');
       await audit(tx, actor.id, 'crm.created', 'contact', contact.id);
@@ -124,6 +131,7 @@ async function saveContact(db, actor, id, body) {
 async function moveContact(db, actor, id, status, expected) {
   v.choice(status, STAGES, 'status');
   return db.transaction(async tx => {
+    await authorize(tx,actor,id);
     const contact = await lockedContact(tx, id, expected);
     const result = await touch(tx, id, { status });
     await audit(tx, actor.id, 'crm.stage-changed', 'contact', id, { from: contact.status, to: status });
@@ -132,6 +140,7 @@ async function moveContact(db, actor, id, status, expected) {
 }
 async function saveDraftPreferences(db, actor, id, input) {
   return db.transaction(async tx => {
+    await authorize(tx,actor,id,'crm.contact');
     await lockedContact(tx, id, input.version);
     const row = await touch(tx, id, { email_drafts_enabled: input.email_drafts_enabled === 'yes', sms_drafts_enabled: input.sms_drafts_enabled === 'yes' });
     await audit(tx, actor.id, 'crm.draft_preferences_changed', 'contact', id);
@@ -140,6 +149,7 @@ async function saveDraftPreferences(db, actor, id, input) {
 }
 async function setArchived(db, actor, id, expected, archived) {
   return db.transaction(async tx => {
+    await authorize(tx,actor,id,'crm.archive');
     const contact = await lockedContact(tx, id, expected, true);
     if (Boolean(contact.archived_at) === archived) throw fail('The archive state changed. Refresh this record.', 409);
     const result = await touch(tx, id, { archived_at: archived ? tx.fn.now() : null, archived_by: archived ? actor.id : null });
@@ -152,6 +162,7 @@ async function savePerson(db, actor, contactId, personId, body) {
     phone: v.text(body.phone || '', 'phone', 60, false), organization_role: v.text(body.organization_role || '', 'role', 150, false) };
   if (!fields.email && !fields.phone) throw fail('Provide an email address or phone number for this person.');
   return duplicateMessage(() => db.transaction(async tx => {
+    await authorize(tx,actor,contactId);
     await lockedContact(tx, contactId, body.version);
     const id = personId ? v.uuid(personId) : randomUUID();
     if (personId) {
@@ -165,6 +176,8 @@ async function savePerson(db, actor, contactId, personId, body) {
 async function removePerson(db, actor, contactId, personId, body) {
   if (actor.role !== 'admin') throw fail('Only admins can permanently remove records.', 403);
   return db.transaction(async tx => {
+    if((await access.current(tx,actor)).role!=='admin')throw fail('Admin access required.',403);
+    await authorize(tx,actor,contactId);
     await lockedContact(tx, contactId, body.version);
     if (body.confirm !== 'remove') throw fail('Confirm removal of this related person.');
     if (!await tx('contact_people').where({ id: v.uuid(personId), contact_id: contactId }).delete()) throw fail('Related person not found.', 404);
@@ -175,6 +188,7 @@ async function removePerson(db, actor, contactId, personId, body) {
 async function addNote(db, actor, id, body) {
   const text = v.text(body.body, 'note', 2000);
   return db.transaction(async tx => {
+    await authorize(tx,actor,id);
     await lockedContact(tx, id, body.version);
     await tx('contact_notes').insert({ id: randomUUID(), contact_id: id, author_id: actor.id, body: text });
     await touch(tx, id);
@@ -185,6 +199,7 @@ async function recordResponse(db, actor, inquiryId, expected) {
   return db.transaction(async tx => {
     const inquiry = await tx('inquiries').where({ id: v.uuid(inquiryId) }).first();
     if (!inquiry) throw fail('Inquiry not found.', 404);
+    await authorize(tx,actor,inquiry.contact_id,'crm.contact');
     await lockedContact(tx, inquiry.contact_id, expected);
     await tx('inquiries').where({ id: inquiryId }).update({ staff_responded_at: tx.fn.now() });
     await touch(tx, inquiry.contact_id);
@@ -195,6 +210,7 @@ async function recordResponse(db, actor, inquiryId, expected) {
 async function deleteContact(db, actor, id, body) {
   if (actor.role !== 'admin') throw fail('Only admins can permanently delete records.', 403);
   return db.transaction(async tx => {
+    const current=await access.current(tx,actor);if(current.role!=='admin')throw fail('Admin access required.',403);
     const contact = await lockedContact(tx, id, body.version, true);
     if (!contact.archived_at) throw fail('Archive this record before permanently deleting it.', 409);
     if (body.confirm_email !== contact.email) throw fail('Type the exact primary email address to confirm deletion.');
@@ -207,4 +223,4 @@ async function deleteContact(db, actor, id, body) {
   });
 }
 module.exports = { STAGES, PAGE_SIZE, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
-  saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };
+  decorate, saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };

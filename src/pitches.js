@@ -75,6 +75,7 @@ async function reviewPitch(db, user, id, body) {
   const note = v.text(body.staff_note || '', 'staff note', 2000, false);
   const version = Number.parseInt(body.version, 10);
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,user);if(!access.can(current,'pitches.edit'))throw access.fail('Your role cannot review pitches.');
     const pitch = await tx('business_pitches').where({ id }).forUpdate().first();
     if (!pitch) throw fail('Pitch not found.', 404);
     if (pitch.version !== version) throw fail('Someone else updated this pitch. Refresh it and review the latest version.', 409);

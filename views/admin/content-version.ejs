@@ -18,7 +18,7 @@
     <% }) %>
   </dl>
 </article>
-<% if (user.role !== 'viewer' && revision.id !== record.latest.id) { %>
+<% if (can('content.edit') && revision.id !== record.latest.id) { %>
 <form method="post" action="/admin/content/<%= item.id %>/restore" class="card content-restore">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= revision.number %>">
   <div><h2>Restore this version</h2><p class="muted">Copies version <%= revision.number %> into a new draft. Nothing in the history is deleted, and the live page doesn’t change until the draft is reviewed and published.</p></div>

@@ -1,0 +1,95 @@
+const {test,before,beforeEach,after}=require('node:test');
+const assert=require('node:assert/strict'),crypto=require('node:crypto'),request=require('supertest');
+const {loadConfig}=require('../src/config'),{createDatabase}=require('../src/db'),{createApp}=require('../src/app');
+const {hashPassword,encrypt,newMfaSecret,totp}=require('../src/security');
+const crm=require('../src/crm'),access=require('../src/access'),roles=require('../src/roles'),staff=require('../src/staff');
+const rel=require('../src/relationships');
+const connection=process.env.TEST_DATABASE_URL;if(!connection||!new URL(connection).pathname.endsWith('_test'))throw Error('Use a dedicated _test database.');
+let db,app,store,config,users,encoded;
+const password=crypto.randomBytes(24).toString('hex');
+const csrf=html=>html.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
+async function login(key){const u=users[key],agent=request.agent(app);await db('staff_users').where({id:u.id}).update({mfa_last_counter:null});const p=await agent.get('/login');await agent.post('/login').type('form').send({_csrf:csrf(p.text),email:u.email,password}).expect(302);const m=await agent.get('/login/mfa');await agent.post('/login/mfa').type('form').send({_csrf:csrf(m.text),token:totp(u.email,u.secret).generate()}).expect(302);const home=await agent.get('/admin').expect(200);return {agent,token:csrf(home.text)};}
+const lead=(name,owner)=>({display_name:name,email:name.toLowerCase()+'@example.test',country:'Test country',type:'donor',owner_id:owner,status:'New'});
+before(async()=>{config=loadConfig({DATABASE_URL:connection,DB_SSL:'false',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),MFA_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex')});db=createDatabase(config);await db.migrate.latest();encoded=await hashPassword(password);const runtime=createApp({config,db,external:{rate:async()=>null,weather:async()=>null}});app=runtime.app;store=runtime.sessionStore;});
+beforeEach(async()=>{
+ await db.raw('TRUNCATE staff_users, audit_events, sessions, request_limits RESTART IDENTITY CASCADE');
+ for(const [slug,p]of Object.entries(access.PRESETS))if(slug!=='admin')await db('staff_roles').where({slug}).update({permissions:JSON.stringify(p.permissions),name:p.name,version:1,updated_by:null});
+ await db('communication_settings').insert({id:1}).onConflict('id').merge({slack_enabled:false,webhook_encrypted:null,slack_join_url:null});
+ await require('../db/migrations/202612010005_communications').seedTemplates(db);
+ users={};for(const [key,role]of Object.entries({admin:'admin',manager:'crm-manager',alice:'relationship-staff',bob:'relationship-staff',field:'field-worker',reviewer:'field-reviewer',content:'content-editor',viewer:'viewer'})){const secret=newMfaSecret();const [u]=await db('staff_users').insert({id:crypto.randomUUID(),email:key+'@example.test',display_name:key,role,password_hash:encoded,mfa_secret:encrypt(secret,config.encryptionKey)}).returning('*');users[key]={...u,secret};}
+});
+after(async()=>{await store?.close();await db?.destroy();});
+
+test('assigned/shared CRM scope applies to board/list counts, APIs, direct URLs, writes and donor history',async()=>{
+ const a=await crm.saveContact(db,users.admin,null,lead('AliceLead',users.alice.id));const b=await crm.saveContact(db,users.admin,null,lead('BobLead',users.bob.id));
+ const alice=await login('alice'),manager=await login('manager');
+ const board=await alice.agent.get('/admin/contacts').expect(200);assert.match(board.text,/AliceLead/);assert.doesNotMatch(board.text,/BobLead/);
+ assert.equal((await alice.agent.get('/api/crm/contacts')).body.total,1);assert.equal((await alice.agent.get('/api/crm/board?q=BobLead')).body.total,0);
+ assert.doesNotMatch((await alice.agent.get('/admin/contacts?view=list')).text,/BobLead/);
+ await alice.agent.get('/admin/contacts/'+b.id).expect(404);await alice.agent.get('/admin/contacts/'+b.id+'/edit').expect(404);
+ await alice.agent.post('/api/crm/contacts/'+b.id+'/stage').send({status:'Contacted',version:1}).set('X-CSRF-Token',alice.token).expect(404);
+ await alice.agent.post('/admin/contacts/'+a.id).type('form').send({_csrf:alice.token,...lead('AliceLead',users.bob.id),version:1}).expect(403);
+ await alice.agent.post('/admin/contacts/'+a.id+'/sharing').type('form').send({_csrf:alice.token,version:1,staff_id:users.bob.id,access:'edit'}).expect(403);
+ await manager.agent.post('/admin/contacts/'+b.id+'/sharing').type('form').send({_csrf:manager.token,version:1,staff_id:users.alice.id,access:'view'}).expect(303);
+ const read=await alice.agent.get('/admin/contacts/'+b.id).expect(200);assert.doesNotMatch(read.text,/id="draft-composer"|>Edit contact</);
+ await alice.agent.post('/api/crm/contacts/'+b.id+'/stage').send({status:'Contacted',version:2}).set('X-CSRF-Token',alice.token).expect(404);
+ await manager.agent.post('/admin/contacts/'+b.id+'/sharing').type('form').send({_csrf:manager.token,version:1,staff_id:users.alice.id,access:'edit'}).expect(409);
+ await manager.agent.post('/admin/contacts/'+b.id+'/sharing').type('form').send({_csrf:manager.token,version:2,staff_id:users.alice.id,access:'edit'}).expect(303);
+ await alice.agent.post('/api/crm/contacts/'+b.id+'/stage').send({status:'Contacted',version:3}).set('X-CSRF-Token',alice.token).expect(200);
+ for(const [c,n]of [[a,2],[b,1]])for(let i=0;i<n;i++)await db('donations').insert({id:crypto.randomUUID(),stripe_session_id:'cs_test_'+crypto.randomBytes(8).toString('hex'),frequency:'once',amount_cents:1500,currency:'usd',contact_id:c.id,livemode:true});
+ const directory=await alice.agent.get('/admin/donors?repeat=yes').expect(200);assert.match(directory.text,/AliceLead/);assert.doesNotMatch(directory.text,/BobLead/);
+ assert.match((await alice.agent.get('/admin/contacts/'+a.id)).text,/Giving history/);
+ await manager.agent.post('/admin/contacts/'+b.id+'/sharing').type('form').send({_csrf:manager.token,version:4,staff_id:users.alice.id,access:'remove'}).expect(303);
+ await alice.agent.get('/admin/contacts/'+b.id).expect(404);assert.equal((await rel.donationQuery(db,await access.load(db,users.alice))).length,2);
+ await manager.agent.get('/admin/staff').expect(403);await alice.agent.get('/admin/contacts/export').expect(403);
+ const unassigned=await crm.saveContact(db,users.admin,null,lead('UnassignedLead',''));
+ await rel.share(db,users.manager,unassigned.id,{version:1,staff_id:users.alice.id,access:'edit'});
+ await alice.agent.post('/admin/contacts/'+unassigned.id).type('form').send({_csrf:alice.token,...lead('UnassignedLead',''),version:2}).expect(303);
+ assert.equal((await db('contacts').where({id:unassigned.id}).first()).owner_id,null,'editing a shared unassigned lead must not claim it');
+});
+
+test('only lead-contact roles receive Slack guidance; field, content and viewer access stay separate',async()=>{
+ const alice=await login('alice'),field=await login('field'),content=await login('content'),viewer=await login('viewer');
+ await alice.agent.get('/admin/team-chat').expect(200);
+ for(const s of [field,content,viewer]){await s.agent.get('/admin/team-chat').expect(403);assert.doesNotMatch((await s.agent.get('/admin')).text,/Lead team Slack|Join SRCA Slack/);await s.agent.get('/admin/contacts').expect(403);await s.agent.get('/admin/donors').expect(403);}
+ assert.equal((await field.agent.get('/api/field/bootstrap')).body.canSubmit,true);await viewer.agent.get('/api/field/bootstrap').expect(403);
+ await content.agent.get('/admin/content').expect(200);await content.agent.post('/admin/content/'+crypto.randomUUID()+'/publish').type('form').send({_csrf:content.token}).expect(403);
+ await field.agent.post('/admin/entries/'+crypto.randomUUID()+'/review').type('form').send({_csrf:field.token,status:'approved',version:1}).expect(403);
+ const initiative={id:crypto.randomUUID(),slug:'test-'+crypto.randomUUID(),name:'Synthetic site',kind:'project',pillar_id:'education'};await db('pillars').insert({id:'education',name:'Education'}).onConflict('id').ignore();await db('initiatives').insert(initiative);
+ const own=crypto.randomUUID(),other=crypto.randomUUID();for(const [id,who]of [[own,'field'],[other,'reviewer']])await db('field_entries').insert({id,initiative_id:initiative.id,recorded_by:users[who].id,occurred_on:'2026-12-01',entry_type:'visit',location_unavailable_reason:'Synthetic test',submission_hash:'test'});
+ await field.agent.get('/admin/entries/'+own).expect(200);await field.agent.get('/admin/entries/'+other).expect(404);
+ const photo=crypto.randomUUID();await db('entry_assets').insert({id:photo,entry_id:other,alt_text:'Synthetic',has_people:false,object_key:'not-read.webp',uploaded_at:new Date()});await field.agent.get('/admin/media/'+photo).expect(404);
+});
+
+test('custom roles are reusable, versioned, confirmed and immediately revoke old sessions; Admin is immutable',async()=>{
+ const admin=await login('admin'),alice=await login('alice');
+ await admin.agent.get('/admin/roles').expect(200);await admin.agent.get('/admin/roles/new').expect(200);await admin.agent.get('/admin/roles/admin/edit').expect(403);
+ await admin.agent.post('/admin/roles/save').type('form').send({name:'No CSRF',confirm:'yes'}).expect(403);
+ await admin.agent.post('/admin/roles/save').type('form').send({_csrf:admin.token,name:'No confirmation'}).expect(400);
+ const review=await admin.agent.post('/admin/roles/review').type('form').send({_csrf:admin.token,name:'Lead reader',permissions:['crm.view']}).expect(200);assert.match(review.text,/Confirm role permissions/);
+ const slug=await roles.save(db,users.admin,null,{name:'Reusable lead reader',permissions:['crm.view'],confirm:'yes'});assert.match(slug,/^custom-/);
+ await roles.save(db,users.admin,'relationship-staff',{name:'Relationship staff',permissions:['crm.view','crm.edit'],version:1,confirm:'yes',impact:(await roles.review(db,'relationship-staff',{name:'Relationship staff',version:1})).impact});
+ await alice.agent.get('/admin').expect(302);await assert.rejects(roles.save(db,users.admin,'relationship-staff',{name:'Stale',version:1,confirm:'yes'}),e=>e.status===409);
+ await assert.rejects(roles.save(db,users.admin,'admin',{name:'Restricted',version:1,confirm:'yes'}),/cannot be edited/);
+ await assert.rejects(db('staff_roles').where({slug:'admin'}).update({permissions:'{}'}),/permanently protected/);
+ assert.equal(access.can({role:'admin',permissions:{},permission_override:{}},'crm.contact'),true);
+ await assert.rejects(staff.changeAccess(db,users.admin,users.admin.id,{role:'viewer',active:'true',version:1}),/another administrator/);
+});
+
+test('personal exceptions do not alter reusable roles, and role preview blocks every write without changing Admin',async()=>{
+ const admin=await login('admin');const original=await db('staff_roles').where({slug:'viewer'}).first();
+ await staff.changeAccess(db,users.admin,users.viewer.id,{role:'viewer',active:'true',version:1,permission_mode:'custom',permissions:['crm.view','crm.contact']});
+ assert.deepEqual((await db('staff_roles').where({slug:'viewer'}).first()).permissions,original.permissions);
+ const viewer=await login('viewer');await viewer.agent.get('/admin/team-chat').expect(200);
+ await staff.changeAccess(db,users.admin,users.viewer.id,{role:'viewer',active:'true',version:2,permission_mode:'custom',permissions:['crm.create']});
+ const intake=await login('viewer');await intake.agent.get('/admin/team-chat').expect(403);
+ await intake.agent.post('/admin/contacts').type('form').send({_csrf:intake.token,...lead('IntakeLead',users.viewer.id)}).expect(303);
+ assert.equal((await db('contacts').where({email:'intakelead@example.test'}).first()).owner_id,users.viewer.id);
+ await admin.agent.get('/admin/staff').expect(200);
+ await admin.agent.post('/admin/roles/preview').type('form').send({_csrf:admin.token,role:'field-worker'}).expect(303);
+ const preview=await admin.agent.get('/admin').expect(200);assert.match(preview.text,/Read-only role preview/);assert.doesNotMatch(preview.text,/>Lead team Slack</);
+ await admin.agent.get('/admin/team-chat').expect(403);await admin.agent.post('/api/field/entries').set('X-CSRF-Token',admin.token).send({}).expect(403);
+ assert.equal((await admin.agent.get('/api/field/bootstrap')).body.canSubmit,false);
+ await admin.agent.post('/admin/roles/preview/stop').type('form').send({_csrf:admin.token}).expect(303);await admin.agent.get('/admin/roles').expect(200);
+ assert.equal((await db('staff_users').where({id:users.admin.id}).first()).role,'admin');
+});
