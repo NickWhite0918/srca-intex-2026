@@ -188,3 +188,14 @@ Public content and Admin interface wording now support direct click-to-edit, fie
 At 18:01 UTC, AWS reported **Ready / Green / Ok** on the matching release, with standard CPU credits. HTTPS readiness, Home, current edit-mode JavaScript and unchanged v9 field worker returned 200. Anonymous admin access redirected to login; the inline API rejected anonymous access with 401. The actual public Home rendered without editor controls or editable bindings. The staff website session expired, so no fresh signed-in live editor acceptance is claimed. Reused the completed local syntax/template checks, seven focused test groups and signed-in Chromium desktop/iPhone WebKit flows; no broad suite was repeated for deployment, and physical-device acceptance remains separate.
 
 Application rollback version: **compact-da76cd3-20261202**. No production copy, business records, messages, role assignments or Trello cards were changed for verification. This follow-up records deployment only and does not require another rollout.
+
+
+## Personal AI editor deployed — December 2, 2026
+
+[PR #42](https://github.com/NickWhite0918/srca-intex-2026/pull/42) is merged as `558b46dd1f26db6722ee419028b0d38d49719a66`, tree `abc5c7449579054c365358facc5e8cf9c6fc4739`, and deployed as **ai-558b46d-20261202**. Source key `srca/ai-558b46d-20261202.zip` in the existing EB source bucket; 2,937,027 bytes; SHA-256 `4510ab590740813ad9a5120e3846322d153e9430a69c934cb88c0c52e486955b`. CloudShell upload and S3 readback matched. No migration, dependency, IAM or infrastructure change was required.
+
+At 18:56 UTC, AWS reported **Ready / Green / Ok** on the matching version with standard CPU credits. Readiness, Home, updated edit-mode JavaScript and unchanged v9 field worker returned 200. Anonymous admin access redirected to login and the personal-AI accounts API returned 401; public HTML contained no editor panel. The refreshed browser sign-in page rendered without AI controls. The staff session was signed out, so no fresh signed-in live acceptance is claimed. No real API key, paid provider request, production wording/record mutation, message or Trello update was used for verification.
+
+Reused nine focused local checks and signed-in desktop/iPhone WebKit feature flows with mocked providers. GitHub syntax, all 63 unit/integration tests and dependency audit passed; its broader CRM browser job timed out during navigation. Current main also had a browser-job timeout during sign-in. The broader browser job is not claimed as passing. Real provider/model/billing acceptance and physical-phone acceptance remain with the team. See [setup and billing limits](EDITOR-AI.md).
+
+Rollback application version: **inline-79fbe0a-20261202**. ChatGPT subscription sharing remains pending hosted-app eligibility; this panel uses personal API keys. This documentation follow-up needs no rollout.
