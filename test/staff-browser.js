@@ -33,8 +33,16 @@ async function main() {
       const page = await context.newPage(), invited = await recipient.newPage(), errors = [];
       page.on('pageerror', error => errors.push(error.message)); invited.on('pageerror', error => errors.push(error.message));
       try {
-        await page.goto('/login'); await page.getByLabel('Email', { exact: true }).fill(admin.email); await page.getByLabel('Password', { exact: true }).fill(password);
-        await page.getByRole('button', { name: 'Continue' }).click(); await page.getByLabel('Authenticator code').fill(totp(admin.email, secret).generate());
+        await page.goto('/login');
+        const loginToken = await page.locator('input[name="_csrf"]').inputValue();
+        const loginResponse = await page.request.post('/login', {
+          form: { _csrf: loginToken, email: admin.email, password },
+          maxRedirects: 0
+        });
+        assert.equal(loginResponse.status(), 302, 'Password sign-in must redirect to MFA.');
+        assert.equal(loginResponse.headers().location, '/login/mfa');
+        await page.goto('/login/mfa');
+        await page.getByLabel('Authenticator code').fill(totp(admin.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click(); await page.waitForURL('**/admin');
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Team', exact: true }).click(); await page.getByRole('heading', { name: 'Team', exact: true }).waitFor();
         if (profile.name === 'desktop') {
