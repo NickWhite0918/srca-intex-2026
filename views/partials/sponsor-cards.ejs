@@ -12,7 +12,7 @@
     <% if (o.basis) { %><p class="sponsor-basis"><%= o.basis %></p><% } %>
     <% if (sponsorDonate.enabled) { %>
     <form method="post" action="/donate"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="sponsor" value="<%= o.id %>">
-      <button class="button sponsor-button" type="submit"><%- ui('sponsor.sponsor-for', 'Sponsor for') %> $<%= amount %> <span aria-hidden="true">→</span></button></form>
+      <button class="button sponsor-button" type="submit"><%- ui('sponsor.sponsor-for', 'Sponsor for') %> $<%= amount %> <span aria-hidden="true">→</span></button><p class="sponsor-secure"><span aria-hidden="true">🔒</span> <%- ui('sponsor.secure-checkout', 'Secure checkout with Stripe') %></p></form>
     <% } else { %>
     <a class="button sponsor-button" href="/contact?type=donor&amount=<%= encodeURIComponent(o.amount) %>&frequency=once"><%- ui('sponsor.sponsor-for', 'Sponsor for') %> $<%= amount %> <span aria-hidden="true">→</span></a>
     <% } %>

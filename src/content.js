@@ -49,7 +49,7 @@ const pillars = {
     heading: 'A stronger foundation.',
     summary: 'Clean water, safe homes and food for the families who need them most.',
     stat: { value: '105', label: 'W.A.S.H. stations built, serving 450+ people' },
-    intro: 'Each W.A.S.H. station built at a member’s home includes a water tank, toilet, shower and sink, giving families safe water and sanitation.',
+    intro: 'Each W.A.S.H. (water, sanitation and hygiene) station built at a member’s home includes a water tank, toilet, shower and sink, giving families safe water and sanitation.',
     items: [
       { title: 'Clean water', text: '105 W.A.S.H. stations built at members’ homes, serving 450+ people with safe water and sanitation.' },
       { title: 'Home repairs', text: 'Fixing and rebuilding homes for widows, the elderly and single parents.' },

@@ -32,13 +32,20 @@ function mountAdmin(app, { db, external, storage }) {
   });
   app.get('/admin/guide',pages.anyPermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
   app.get('/admin/entries',access.requirePermission('field.view'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
-  app.get('/admin/entries/:id', access.requirePermission('field.view'), async (req, res) => {
+  async function entryPage(req, res, extra = {}, status = 200) {
     const id = v.uuid(req.params.id);
     const entry = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
-    if (!entry) return res.sendStatus(404);
-    res.render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
+    if (!entry) return res.status(404).render('message', { title: 'Entry not found', message: 'This field entry doesn’t exist or isn’t shared with you.', back: '/admin/review' });
+    res.status(status).render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id), reviewError: '', reviewNote: '', ...extra });
+  }
+  app.get('/admin/entries/:id', access.requirePermission('field.view'), (req, res) => entryPage(req, res));
+  // Review problems (changed entry, photos still syncing, consent, missing reason) show on the entry itself,
+  // keeping the typed note, instead of a separate error page.
+  app.post('/admin/entries/:id/review', access.requirePermission('field.review'), async (req, res) => {
+    try { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); }
+    catch (error) { if (![400, 403, 404, 409].includes(error.status)) throw error; return entryPage(req, res, { reviewError: error.message, reviewNote: String(req.body.review_note || '').slice(0, 1000) }, error.status); }
+    res.redirect(303, `/admin/entries/${req.params.id}`);
   });
-  app.post('/admin/entries/:id/review', access.requirePermission('field.review'), async (req, res) => { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); res.redirect(303, `/admin/entries/${req.params.id}`); });
   app.post('/admin/consents/:id/withdraw', access.requirePermission('field.consent'), async (req, res) => {
     const id = v.uuid(req.params.id);
     const consent = await db('consents').where({ id }).first();

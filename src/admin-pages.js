@@ -62,7 +62,7 @@ async function reviewPage(db, user, query = {}) {
     if (selected) builder.where('status', selected);
     if (q) builder.whereILike('project', '%' + q.replace(/[\\%_]/g, '\\$&') + '%');
   });
-  const [count, items] = await Promise.all([base().count('* as n').first(), base().select('*').orderBy('received_at', 'desc').orderBy('id').limit(50).offset((page - 1) * 50)]);
+  const [count, items] = await Promise.all([base().count('* as n').first(), base().select('*').orderByRaw("CASE WHEN status IN ('pending','conflict') THEN 0 ELSE 1 END, CASE WHEN status IN ('pending','conflict') THEN received_at END ASC, received_at DESC").orderBy('id').limit(50).offset((page - 1) * 50)]);
   return { title: 'Review', selected, q, page, items, total: Number(count.n), hasMore: page * 50 < Number(count.n) };
 }
 module.exports = { anyPermission, donorPage, teamPage, guidePage, reviewPage };

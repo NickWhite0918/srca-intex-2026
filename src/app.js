@@ -161,14 +161,32 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
   mountAdmin(app, { db, config, external, storage });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
+  // Messages people see: our own errors (fail(), validation) carry a written message. Database constraint and
+  // request-parsing errors get plain wording instead of their raw text, which can include SQL or internals.
+  const DATABASE_MESSAGES = {
+    23505: 'That already exists. Refresh the page to see the current version.',
+    23503: 'That record changed or was removed. Refresh the page and try again.',
+    23514: 'One of the values isn’t allowed. Check the form and try again.',
+    '22P02': 'That link or value isn’t valid. Go back and try again.',
+  };
+  const BODY_MESSAGES = {
+    'entity.parse.failed': 'We couldn’t read what was sent. Refresh the page and try again.',
+    'entity.too.large': 'That was too large to send. Try a smaller file or shorter text.',
+  };
+  // A same-site page to return to (the Referer), so an error never strands someone.
+  const backLink = req => {
+    try { const from = new URL(req.get('Referer') || '', config.origin); if ((from.host === req.get('host') || from.origin === new URL(config.origin).origin) && from.pathname !== req.path) return from.pathname + from.search; } catch { /* no usable Referer */ }
+    return req.path.startsWith('/admin') ? '/admin' : null;
+  };
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
-    const status = error.status || (['23503', '23505', '23514', '22P02'].includes(error.code) ? 400 : 500);
-    const safeAiError=(req.path==='/api/content/ai/suggest'||req.path.startsWith('/api/content/ai/code/'))&&error instanceof EditorAiError;
-    const message = status < 500 || safeAiError ? error.message : 'We could not complete this request. Please try again.';
+    const known = DATABASE_MESSAGES[error.code] || BODY_MESSAGES[error.type];
+    const status = (BODY_MESSAGES[error.type] && error.status) || (DATABASE_MESSAGES[error.code] ? 400 : error.status) || 500;
+    const safeAiError = (req.path === '/api/content/ai/suggest' || req.path.startsWith('/api/content/ai/code/')) && error instanceof EditorAiError;
+    const message = known || (status < 500 || safeAiError ? error.message : 'We could not complete this request. Please try again.');
     if (status >= 500) console.error(JSON.stringify({ event: 'request.failed', code: error.code || error.name }));
-    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message, ...(safeAiError?{code:error.reason}:{}) });
-    res.status(status).render('message', { title: status === 409 ? 'Review needed' : 'Please check your request', message });
+    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message, ...(safeAiError ? { code: error.reason } : {}) });
+    res.status(status).render('message', { title: status === 409 ? 'Review needed' : 'Please check your request', message, back: backLink(req) });
   });
   return { app, sessionStore: { close: async () => { await sessionStore.close(); await sessionPool.end(); } } };
 }

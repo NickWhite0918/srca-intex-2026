@@ -15,7 +15,7 @@
   <label class="other-input"><%- ui('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
   <button class="button give-button" type="submit"><span data-give-label><%- ui('home.give-50', 'Give $50') %></span> <span aria-hidden="true">→</span></button>
   <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%- ui('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
-  <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> <%- ui('home.secure-payment-by-stripe-card', 'Secure payment by Stripe. Card details go straight to Stripe and never reach SRCA’s servers. Monthly gifts can be cancelled anytime.') %></p>
+  <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> <%- ui('home.secure-payment-by-stripe-card', 'Secure checkout by Stripe. Monthly gifts can be cancelled anytime.') %></p>
   <% if (donate.testMode) { %><p class="give-test"><%- ui('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
   <% if (locals.from !== 'get-involved') { %><p class="give-sponsor"><a href="/get-involved#sponsor"><%- ui('home.or-sponsor-something-specific', 'Or sponsor something specific, like a year of school') %> →</a></p><% } %>
   <% } else { %><p class="give-note"><%- ui('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>

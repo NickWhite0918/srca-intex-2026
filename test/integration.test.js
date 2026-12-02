@@ -119,7 +119,13 @@ test('public page shells render, escape content, and stay under the first-load b
   const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
   assert.ok(cssLink, 'staff pages link a versioned site.css');
   await request(app).get(`/assets/site.css?v=${cssLink[1]}`).expect(200).expect('Content-Type', /css/);
-  assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
+  // Tab icons carry a content version so browsers drop a cached old logo. The static field page and its manifest
+  // hard-code the version: if a logo file changes, this fails until their ?v= values are updated.
+  const iconVersion = file => require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync(path.join(__dirname, '../public', file))).digest('hex').slice(0, 10);
+  assert.match((await request(app).get('/').expect(200)).text, new RegExp(`rel="icon" href="/assets/srca-icon\\.png\\?v=${iconVersion('srca-icon.png')}"`));
+  assert.match((await request(app).get('/field/offline.html').expect(200)).text, new RegExp(`/assets/srca-icon\\.png\\?v=${iconVersion('srca-icon.png')}"`));
+  const manifest = await fs.readFile(path.join(__dirname, '../public/field/manifest.webmanifest'), 'utf8');
+  for (const file of ['icon-192.png', 'icon-512.png']) assert.ok(manifest.includes(`/assets/${file}?v=${iconVersion(file)}`), file);
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
@@ -726,6 +732,60 @@ test('database recovery is visible only to signed-in administrators', async () =
   assert.match(recovery.text, /Open RDS snapshots in AWS/);
   assert.match(recovery.text, /metric_observation/);
 });
+test('errors use plain wording, link back, and keep a reviewer’s note on the entry', async () => {
+  const { agent: admin, token } = await login('admin');
+  // A database constraint error (note on a contact that doesn't exist) never shows SQL or internals.
+  const missing = await admin.post(`/admin/contacts/${crypto.randomUUID()}/notes`).set('Referer', `${config.origin}/admin/contacts`).type('form').send({ _csrf: token, body: 'Hello' });
+  assert.ok([400, 404].includes(missing.status), `status ${missing.status}`);
+  assert.doesNotMatch(missing.text, /insert into|violates|constraint|syntax|relation "/i);
+  assert.match(missing.text, /href="\/admin\/contacts">← Go back</);
+  // Unreadable JSON gets plain wording.
+  const parse = await admin.post('/api/crm/contacts/00000000-0000-4000-8000-000000000000/stage').set('X-CSRF-Token', token).set('content-type', 'application/json').send('{bad json');
+  assert.equal(parse.status, 400); assert.doesNotMatch(parse.text, /Unexpected token|JSON at position/);
+
+  // Review: a stale version or a rejection without a reason shows on the entry page, keeping the typed note.
+  const initiative = await db('initiatives').first();
+  const entryId = crypto.randomUUID();
+  await db('field_entries').insert({ id: entryId, initiative_id: initiative.id, recorded_by: users.admin.id, occurred_on: db.raw('current_date'), entry_type: 'visit', location_unavailable_reason: 'Test', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
+  const page = (await admin.get(`/admin/entries/${entryId}`).expect(200)).text;
+  assert.match(page, /Required when rejecting/);
+  const noReason = await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '1', status: 'rejected', review_note: '  ' }).expect(400);
+  assert.match(noReason.text, /Add a short review note/); assert.match(noReason.text, /Review field entry/);
+  const stale = await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '7', status: 'approved', review_note: 'Looks good to me' }).expect(409);
+  assert.match(stale.text, /Someone changed this entry/); assert.match(stale.text, />Looks good to me<\/textarea>/);
+  await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '1', status: 'rejected', review_note: 'Missing the photo' }).expect(303);
+  assert.equal((await db('field_entries').where({ id: entryId }).first()).status, 'rejected');
+  // A missing entry gets a page with a way back, not a bare "Not Found".
+  assert.match((await admin.get(`/admin/entries/${crypto.randomUUID()}`).expect(404)).text, /Entry not found[\s\S]*href="\/admin\/review">← Go back/);
+
+  // Going over a rate limit shows a readable page.
+  const visitor = request.agent(app);
+  const loginToken = csrf((await visitor.get('/login').expect(200)).text);
+  let last;
+  for (let i = 0; i < 22; i++) last = await visitor.post('/login').type('form').send({ _csrf: loginToken, email: 'nobody@example.test', password: 'not the password' });
+  assert.equal(last.status, 429); assert.match(last.text, /Please wait a moment/); assert.match(last.text, /<html lang="en">/);
+});
+
+test('usability fixes: staff-only preview banner, jump links, waiting times oldest first, folded CRM filters', async () => {
+  const visitor = (await request(app).get('/').expect(200)).text;
+  assert.doesNotMatch(visitor, /class="preview-banner"/); assert.match(visitor, /class="site-header"/);
+  const { agent: admin } = await login('admin');
+  assert.match((await admin.get('/about').expect(200)).text, /class="preview-banner"/);
+  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#sponsor"/);
+
+  // Open work comes first, oldest first, with how long it has waited.
+  const initiative = await db('initiatives').first();
+  const add = (days, status, note) => db('field_entries').insert({ id: crypto.randomUUID(), initiative_id: initiative.id, recorded_by: users.admin.id, occurred_on: db.raw('current_date'), entry_type: 'visit', location_unavailable_reason: note, status, submission_hash: crypto.randomBytes(16).toString('hex'), created_at: db.raw(`now() - interval '${days} days'`) });
+  await add(2, 'pending', 'newer'); await add(9, 'pending', 'older'); await add(1, 'approved', 'done');
+  const review = (await admin.get('/admin/review?status=pending').expect(200)).text;
+  assert.match(review, /<th>Waiting<\/th>/); assert.match(review, /class="waiting-long">9 days</);
+  assert.ok(review.indexOf('9 days') < review.indexOf('2 days'), 'oldest first');
+
+  const crm = (await admin.get('/admin/contacts?view=list').expect(200)).text;
+  assert.match(crm, /<details class="more-filters" ><summary>More filters<\/summary>/);
+  assert.match((await admin.get('/admin/contacts?view=list&owner=unassigned').expect(200)).text, /<details class="more-filters" open>/);
+});
+
 test('CSRF, anonymous access, and viewer/editor export permissions are enforced on the server', async () => {
   await request(app).post('/inquiries').send({}).expect(403);
   await request(app).get('/api/field/bootstrap').expect(401);

@@ -24,7 +24,7 @@
   async function bootstrap() {
     const response = await fetch('/api/field/bootstrap', { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) throw new Error(response.status === 401 ? 'Sign in online again before syncing. Saved entries have been kept.' : 'Staff access is unavailable. Saved entries have been kept.');
-    const data = await response.json();
+    const data = await response.json().catch(() => { throw new Error('The server didn’t answer properly. Saved entries have been kept.'); });
     // canSubmit is kept so the form still opens when the app is reopened offline (the server checks again on sync).
     await set('bootstrap', { user: data.user, initiatives: data.initiatives, canSubmit: data.canSubmit });
     return data;
@@ -61,7 +61,7 @@
       if (row.userId !== data.user.id) continue;
       try {
         const response = await fetch('/api/field/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': data.csrf }, body: JSON.stringify(row.body) });
-        const receipt = await response.json();
+        const receipt = await response.json().catch(() => ({ error: response.status === 429 ? 'Too many sync attempts right now. Your entry is saved and will try again in a few minutes.' : 'The server didn’t answer properly. Your entry is saved and will try again.' }));
         if (!response.ok) {
           // Staff kept the server's version: this device's version is saved on the server for the record,
           // so it no longer needs to be resent.
