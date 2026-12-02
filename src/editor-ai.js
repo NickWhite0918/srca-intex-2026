@@ -1,7 +1,8 @@
 // Personal, session-only API credentials. No shared project key or arbitrary provider URL.
 const crypto=require('node:crypto');
 const {encrypt,decrypt}=require('./security');
-const fail=(message,status=400)=>Object.assign(Error(message),{status});
+class EditorAiError extends Error{constructor(message,status=400,reason='editor_ai_error'){super(message);this.name='EditorAiError';this.status=status;this.reason=reason;}}
+const fail=(message,status=400,reason)=>new EditorAiError(message,status,reason);
 const PROVIDERS=Object.freeze({
  openai:{label:'OpenAI',keyUrl:'https://platform.openai.com/api-keys',models:[['gpt-5.4-mini','GPT-5.4 mini'],['gpt-6.2-sol','GPT-6.2 Sol']]},
  claude:{label:'Claude',keyUrl:'https://platform.claude.com/settings/keys',models:[['claude-haiku-5-5','Claude Haiku 5.5'],['claude-sonnet-5-5','Claude Sonnet 5.5']]},
@@ -37,6 +38,7 @@ function checkPrivateText(text){
  if(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text)||/\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{15,})\b/.test(text)||/\+?\d[\d ().-]{7,}\d/.test(text)||/-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}/.test(text))throw fail('Remove contact details, credentials and precise coordinates before asking AI.');
 }
 function validateAnswer(answer,max){
+ if(typeof answer?.value==='string'&&answer.value.length>max)throw fail('The AI suggestion has '+answer.value.length+' characters; this field allows '+max+'. Ask for shorter wording. Nothing was changed.',502,'suggestion_too_long');
  if(!answer||typeof answer!=='object'||Array.isArray(answer)||Object.keys(answer).some(k=>!['reply','value'].includes(k))||typeof answer.reply!=='string'||answer.reply.length>3000||!(answer.value===null||typeof answer.value==='string')||typeof answer.value==='string'&&(!answer.value.trim()||answer.value.length>max))throw fail('The provider returned an unusable suggestion. Nothing was changed.',502);
  checkPrivateText(answer.reply+'\n'+(answer.value||''));return {reply:answer.reply,value:answer.value};
 }
@@ -61,9 +63,19 @@ function createEditorAi({fetch:fetcher=globalThis.fetch}={}){
    body={systemInstruction:{parts:[{text:instructions}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:MAX_OUTPUT,responseMimeType:'application/json',responseJsonSchema:schema}};
   }else throw fail('Choose a supported provider.');
   let response,data;
-  try{response=await fetcher(url,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(45000),redirect:'error'});if(response.ok)data=await boundedJson(response);}
+  try{response=await fetcher(url,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(45000),redirect:'error'});data=await boundedJson(response).catch(error=>{if(response.ok)throw error;return null;});}
   catch(error){if(error.status)throw error;throw fail('The provider could not finish in time. Nothing was changed. A request may still count toward your provider bill; there is no automatic retry.',502);}
-  if(!response.ok){const message=[401,403].includes(response.status)?'Check your API key and access to this model.':response.status===429?'Your provider rate limit or credit allowance was reached. Check its billing and limits.':response.status===400||response.status===404?'This model or request is unavailable for your account. Try another listed model.':'The provider is unavailable. Try again later.';throw fail(message+' Nothing was changed.',502);}
+  if(!response.ok){
+   const code=data?.error?.code||data?.error?.type,providerName=PROVIDERS[provider].label;
+   let reason='provider_unavailable',message=providerName+' is unavailable. Try again later.';
+   if(response.status===401){reason='invalid_key';message=providerName+' rejected this API key. Reconnect a valid API key for the selected provider.';}
+   else if(response.status===402||['insufficient_quota','billing_hard_limit_reached','credit_balance_too_low'].includes(code)){reason='billing';message=providerName+' reports no available API credit or billing quota. Check the API account balance and spending limit; a chat subscription alone may not cover this request.';}
+   else if(response.status===403){reason='access';message=providerName+' denied access. Check this API key’s project permissions and access to the selected model.';}
+   else if(response.status===404||code==='model_not_found'){reason='model';message='The selected model is unavailable to this '+providerName+' API account. Try another listed model.';}
+   else if(response.status===429){reason='rate_limit';message=providerName+' reports a rate limit or quota limit. Check its usage/billing page before retrying.';}
+   else if(response.status===400){reason='request_format';message=providerName+' rejected the request format. This may be an integration problem; report this error with the selected provider and model.';}
+   throw fail(message+' Nothing was changed.',502,reason);
+  }
   let result;
   try{
    if(provider==='openai'){if(data.status!=='completed')throw Error();result=data.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('');}
@@ -73,4 +85,4 @@ function createEditorAi({fetch:fetcher=globalThis.fetch}={}){
   }catch(error){if(error.status)throw error;throw fail('The provider did not return a complete suggestion. Nothing was changed.',502);}
  }};
 }
-module.exports={PROVIDERS,connect,connection,accounts,validateInput,permittedField,checkPrivateText,validateAnswer,createEditorAi};
+module.exports={EditorAiError,PROVIDERS,connect,connection,accounts,validateInput,permittedField,checkPrivateText,validateAnswer,createEditorAi};

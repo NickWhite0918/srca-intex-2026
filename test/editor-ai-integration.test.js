@@ -65,3 +65,10 @@ test('personal AI caps billed requests and rejects malformed responses without m
  reply=async()=>({reply:'Please clarify.',value:null});for(let i=0;i<19;i++)await post(admin,'suggest',query).expect(200);
  await post(admin,'suggest',query).expect(429);assert.equal(calls.length,20);
 });
+test('personal AI exposes sanitized billing and length guidance but keeps unexpected errors private',async()=>{
+ const admin=await login();await connect(admin);
+ reply=input=>require('../src/editor-ai').createEditorAi({fetch:async()=>Response.json({error:{code:'insufficient_quota',message:apiKey}},{status:429})}).suggest(input);
+ let response=await post(admin,'suggest',query).expect(502);assert.match(response.body.error,/no available API credit/);assert.equal(response.body.code,'billing');assert.ok(!JSON.stringify(response.body).includes(apiKey));
+ reply=async()=>({reply:'OK',value:'x'.repeat(121)});response=await post(admin,'suggest',query).expect(502);assert.match(response.body.error,/121 characters.*120/);assert.equal(response.body.code,'suggestion_too_long');
+ reply=async()=>{throw Error(apiKey);};response=await post(admin,'suggest',query).expect(500);assert.equal(response.body.error,'We could not complete this request. Please try again.');assert.ok(!JSON.stringify(response.body).includes(apiKey));
+});
