@@ -37,9 +37,10 @@ async function login(role = 'admin') {
   const page = await agent.get('/login').expect(200);
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
-  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
+  const mfaToken = totp(user.email, user.secret).generate();
+  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: mfaToken }).expect(302);
   const home = await agent.get('/admin').expect(200);
-  return { agent, token: csrf(home.text), user };
+  return { agent, token: csrf(home.text), user, mfaToken };
 }
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-tests-'));
@@ -708,6 +709,23 @@ test('field app canonical URL redirects once and serves the signed-in field work
   assert.match(page.text, /id="entry-form"/);
   await agent.get('/field').redirects(2).expect(200);
 });
+test('database recovery is visible only to signed-in administrators', async () => {
+  await request(app).get('/admin/database-recovery').expect(302);
+  const viewer = await login('viewer');
+  const guide = await viewer.agent.get('/admin/guide').expect(200);
+  assert.doesNotMatch(guide.text, /href="\/admin\/database-recovery"/);
+  await viewer.agent.get('/admin/database-recovery').expect(403);
+  const editor = await login('editor');
+  await editor.agent.get('/admin/database-recovery').expect(403);
+  const admin = await login('admin');
+  // The test reset cascades from staff_users to communication_settings.
+  await db('communication_settings').insert({ id: 1 }).onConflict('id').ignore();
+  const adminGuide = await admin.agent.get('/admin/guide').expect(200);
+  assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
+  const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
+  assert.match(recovery.text, /Open RDS snapshots in AWS/);
+  assert.match(recovery.text, /metric_observation/);
+});
 test('CSRF, anonymous access, and viewer/editor export permissions are enforced on the server', async () => {
   await request(app).post('/inquiries').send({}).expect(403);
   await request(app).get('/api/field/bootstrap').expect(401);
@@ -721,12 +739,49 @@ test('CSRF, anonymous access, and viewer/editor export permissions are enforced 
   assert.match(csvCell('  =HYPERLINK("x")'), /^"'/);
 });
 test('MFA is required and a previously used authenticator code cannot be replayed', async () => {
-  const { agent } = await login(); await agent.get('/admin').expect(200);
+  const { agent, mfaToken } = await login(); await agent.get('/admin').expect(200);
   const second = request.agent(app), page = await second.get('/login');
   await second.post('/login').type('form').send({ _csrf: csrf(page.text), email: users.admin.email, password }).expect(302);
   await second.get('/admin').expect(302);
   const mfa = await second.get('/login/mfa');
-  await second.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.admin.email, users.admin.secret).generate() }).expect(401);
+  await second.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: mfaToken }).expect(401);
+});
+test('worksheet relations reference existing field entries through their new keys', async () => {
+  const body = entry();
+  const receipt = await submitEntry(db, users.editor, body);
+  assert.equal(receipt.id, body.id);
+  const field = await db('field_entries').where({ id: body.id }).first();
+  assert.match(String(field.field_entry_key), /^[1-9][0-9]*$/);
+  const [metric] = await db('metric_definition').insert({ metric_name: 'People served' }).returning('metric_key');
+  await db('metric_observation').insert({
+    field_entry_key: field.field_entry_key, metric_key: metric.metric_key, metric_value: 7
+  });
+  await assert.rejects(db('metric_observation').insert({
+    field_entry_key: -1, metric_key: metric.metric_key, metric_value: 7
+  }), { code: '23503' });
+  await db('metric_observation').where({ metric_key: metric.metric_key }).delete();
+  await db('metric_definition').where({ metric_key: metric.metric_key }).delete();
+});
+test('field location accepts complete coordinates or a nonblank reason', async () => {
+  const withCoordinates = entry();
+  const withoutCoordinates = entry({ latitude: null, longitude: null, locationUnavailableReason: 'GPS unavailable indoors' });
+  await submitEntry(db, users.editor, withCoordinates);
+  await submitEntry(db, users.editor, withoutCoordinates);
+  const row = await db('field_entries').where({ id: withoutCoordinates.id }).first();
+  assert.equal(row.location_unavailable_reason, 'GPS unavailable indoors');
+  assert.equal(row.latitude, null);
+  assert.equal(row.longitude, null);
+
+  for (const values of [
+    { latitude: null, longitude: null, location_unavailable_reason: null },
+    { latitude: null, longitude: null, location_unavailable_reason: '   ' },
+    { latitude: -9.43, longitude: null, location_unavailable_reason: 'Partial fix' }
+  ]) {
+    await assert.rejects(
+      db('field_entries').where({ id: withCoordinates.id }).update(values),
+      { code: '23514', constraint: 'field_entries_location_pair_or_reason_check' }
+    );
+  }
 });
 test('simultaneous retries create one entry; conflicting payloads preserve both versions', async () => {
   const body = entry();

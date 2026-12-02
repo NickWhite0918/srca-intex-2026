@@ -1,4 +1,10 @@
-# Tanner: AWS deployment and database access
+# Teammate AWS deployment and database access
+
+## Jackson access — December 2, 2026
+
+After Nick confirmed the final grant, `srca-jackson-operator` was created for verified external identity `arn:aws:iam::966837226084:user/student-admin`, pinned UserId `AIDA6CG75JJSGWKSOPR5O`. MFA is required; sessions last at most one hour. Its inline `SrcaJacksonOperator` policy exactly matches Tanner's current expanded policy below (23 statements; canonical sorted JSON SHA-256 `a657f9a25123f7e5be9da7a5db5261760b412e6d0152513e680eb7204fb0ede6`). AWS validation returned no findings. Saved trust, inline policy and session duration were read back and matched. No managed policies were attached. Live EB health remained Green. Jackson's successful source-account assumption is still pending his acceptance.
+
+Jackson signs into his own account as `student-admin` with MFA, then opens [SRCA-Jackson](https://signin.aws.amazon.com/switchrole?account=024505387065&roleName=srca-jackson-operator&displayName=SRCA-Jackson). His source account must permit the exact role ARN in [jackson-source-account-permission.json](../infra/jackson-source-account-permission.json). The saved trust is [jackson-role-trust.json](../infra/jackson-role-trust.json). This does not enable the old direct IAM login or the disabled `srca_jackson` database login. The expanded project role can privately retrieve the owner secret for administration; never paste it into chat, Git or Notion. Normal web runtime remains `srca_app`.
 
 ## Expanded project access — December 1, 2026
 

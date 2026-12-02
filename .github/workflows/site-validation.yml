@@ -1,0 +1,35 @@
+name: Site proposal validation
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  site-change-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: srca_test
+          POSTGRES_PASSWORD: ci-disposable-only
+          POSTGRES_DB: srca_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U srca_test -d srca_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://srca_test:ci-disposable-only@localhost:5432/srca_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:aws
