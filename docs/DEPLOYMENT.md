@@ -177,3 +177,14 @@ Focused local checks passed on isolated `srca_compact_test`: syntax, 69 EJS temp
 At 07:46 UTC, AWS reported **Ready / Green / Ok** on the matching release, with standard CPU credits. HTTPS readiness, Home, the new workspace script and unchanged v9 field worker returned 200; signed-out admin access went to login. Actual signed-in Donor & Partners, Review, Site content's photo selector, Team's unsent invitation dialog and Guide & settings opened successfully. The signed-in tab remains on Donor & Partners for Nick's review.
 
 Application rollback version: **teamrelease-0d1a721-20261202**. Retain the migration when rolling back the application; do not force NOT NULL or delete unidentified donor leads. Prefer a forward correction or deliberate recovery from the matching backup. Technical recovery procedure remains in [AWS.md](AWS.md). No unrelated teammate branches or Tye's separate UI/logo work were merged, and Trello was untouched.
+
+
+## Direct text editing deployed — December 2, 2026
+
+[PR #40](https://github.com/NickWhite0918/srca-intex-2026/pull/40) is deployed from merged commit `79fbe0a5aea11e3c234987afce5d3d1b24f13e8d`, tree `8e2ae32ad043d2ac887ddd4cbeae963117afd652`, as **inline-79fbe0a-20261202**. Source key `srca/inline-79fbe0a-20261202.zip` in the existing EB source bucket; 2,928,377 bytes; SHA-256 `0b3747546fc1cdc9fb6f43e43a71829591ae0bf8898f54165bbd32b7e8fdb2a9`. CloudShell upload and S3 readback matched the local bundle. No database migration, dependency, infrastructure or IAM change was needed.
+
+Public content and Admin interface wording now support direct click-to-edit, field-level drafts, publication and history through the existing content services. Admin wording remains Admin-only; public editing retains existing content permissions. Business records retain their forms. See [CONTENT.md](CONTENT.md) for operation and maintenance.
+
+At 18:01 UTC, AWS reported **Ready / Green / Ok** on the matching release, with standard CPU credits. HTTPS readiness, Home, current edit-mode JavaScript and unchanged v9 field worker returned 200. Anonymous admin access redirected to login; the inline API rejected anonymous access with 401. The actual public Home rendered without editor controls or editable bindings. The staff website session expired, so no fresh signed-in live editor acceptance is claimed. Reused the completed local syntax/template checks, seven focused test groups and signed-in Chromium desktop/iPhone WebKit flows; no broad suite was repeated for deployment, and physical-device acceptance remains separate.
+
+Application rollback version: **compact-da76cd3-20261202**. No production copy, business records, messages, role assignments or Trello cards were changed for verification. This follow-up records deployment only and does not require another rollout.
