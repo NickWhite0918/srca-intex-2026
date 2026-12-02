@@ -60,7 +60,7 @@
  const aiNode=name=>aiPanel.querySelector('[data-ai-'+name+']');
  let aiProviders=[],aiHistory=[],aiProposal=null,aiWorking=false,aiGeneration=0;
  const aiTell=(message,error=false)=>{aiNode('status').textContent=message;aiNode('status').classList.toggle('error',error);};
- const aiReady=value=>{aiWorking=value;for(const control of aiPanel.querySelectorAll('button,select,input,textarea'))control.disabled=value;};
+ const aiReady=value=>{aiWorking=value;for(const control of aiPanel.querySelectorAll('button,select,input,textarea'))if(!control.closest('[data-code-panel]'))control.disabled=value;};
  const aiReset=()=>{aiGeneration++;aiHistory=[];aiProposal=null;aiNode('chat').replaceChildren();aiNode('proposal').hidden=true;aiNode('selection').textContent=active?'Selected: '+active.data.label+' · '+active.data.max+' characters maximum':'Select wording on the page first.';aiTell('');};
  document.addEventListener('srca:inline-selection',aiReset);
  const aiLine=(role,content)=>{const p=document.createElement('p'),label=document.createElement('strong');label.textContent=role==='user'?'You: ':'AI: ';p.append(label,document.createTextNode(content));aiNode('chat').append(p);while(aiNode('chat').children.length>6)aiNode('chat').firstElementChild.remove();};
@@ -108,6 +108,38 @@
   active.node.textContent=value;aiReady(true);await save(false);aiReady(false);
   if(active)aiTell('The draft was not saved. Your suggested wording is still on the page; check the editing status below.',true);else aiTell('Draft saved. Use Draft & history to review or publish it.');
  });
+ // Repository proposals use the same personal provider connection, but explicit source/billing consent.
+ const codeNode=name=>aiPanel.querySelector('[data-code-'+name+']');let codeWorking=false,codeReview=null,codeJob=null,codeTimer=null;
+ const codeTell=(message,error=false)=>{codeNode('status').textContent=message;codeNode('status').classList.toggle('error',error);};
+ const codePost=(path,body)=>api('/api/content/ai/code/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':controls.dataset.csrf},body:JSON.stringify(body)});
+ async function codeOpen(number){
+  const data=await api('/api/content/ai/code/proposals/'+number);codeReview=data;codeNode('review').hidden=false;codeNode('title').textContent=data.title;codeNode('link').href=data.url;
+  codeNode('check').textContent=data.merged?'Merged. Deployment: '+(data.deployment?.state||'not queued'):data.closed?'Closed without merge.':'Validation: '+data.check.state;
+  if(data.deployment?.url){const a=document.createElement('a');a.href=data.deployment.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' Open deployment ↗';codeNode('check').append(a);}
+  codeNode('files').replaceChildren(...data.files.map(file=>{const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent=file.path+' (+'+file.additions+' / −'+file.deletions+')';pre.textContent=file.patch;details.append(summary,pre);return details;}));
+  codeNode('approve').disabled=!data.deploymentEnabled||(!data.merged&&!data.check?.ready)||(!data.merged&&data.closed);codeNode('confirm').value='';
+ }
+ async function codeLoad(){
+  const data=await api('/api/content/ai/code/status');codeNode('setup').textContent=!data.configured?'Owner setup needed: install the repository GitHub App and configure its signing key. See docs/SITE-CHANGES.md.':data.deploymentEnabled?'GitHub connected. Approved changes can deploy to AWS.':'GitHub connected; owner AWS deployment setup is still needed.';
+  codeNode('generate').disabled=!data.configured||codeWorking;
+  codeNode('list').replaceChildren(...data.proposals.map(pr=>{const p=document.createElement('p'),button=document.createElement('button');button.type='button';button.textContent='Review proposal #'+pr.number;button.addEventListener('click',()=>codeOpen(pr.number).catch(error=>codeTell(error.message,true)));p.append(button);return p;}));
+  if(codeReview)await codeOpen(codeReview.number);
+ }
+ async function codePoll(){
+  if(!codeJob)return;try{const job=await api('/api/content/ai/code/jobs/'+codeJob);codeTell(job.message,job.state==='failed');if(job.state==='working'){codeTimer=setTimeout(codePoll,2500);return;}codeWorking=false;codeJob=null;try{sessionStorage.removeItem('srca:code-job');}catch{}await codeLoad();if(job.pr)await codeOpen(job.pr);}catch(error){codeWorking=false;codeTell(error.message+' Use Refresh to look for a saved proposal before generating again.',true);}
+ }
+ codeNode('panel').addEventListener('toggle',()=>{if(codeNode('panel').open)codeLoad().catch(error=>codeTell(error.message,true));});
+ codeNode('form').addEventListener('submit',async event=>{
+  event.preventDefault();if(codeWorking||aiWorking)return;const provider=aiProviders.find(p=>p.id===aiNode('provider').value);if(!provider?.connected){aiNode('settings').open=true;codeTell('Connect your own API account below first.',true);return;}
+  codeWorking=true;codeNode('generate').disabled=true;codeTell('Starting the repository proposal…');
+  try{const job=await codePost('proposals',{provider:provider.id,model:aiNode('model').value,prompt:codeNode('prompt').value,codeConsent:codeNode('consent').checked});codeJob=job.id;try{sessionStorage.setItem('srca:code-job',codeJob);}catch{}await codePoll();}catch(error){codeWorking=false;codeNode('generate').disabled=false;codeTell(error.message,true);}
+ });
+ codeNode('refresh').addEventListener('click',async()=>{try{if(codeJob){clearTimeout(codeTimer);await codePoll();}else await codeLoad();}catch(error){codeTell(error.message,true);}});
+ codeNode('deploy').addEventListener('submit',async event=>{
+  event.preventDefault();if(!codeReview||codeWorking)return;codeWorking=true;codeNode('approve').disabled=true;codeTell('Approving the reviewed revision and requesting deployment…');
+  try{const answer=await codePost('proposals/'+codeReview.number+'/deploy',{head:codeReview.head,confirmation:codeNode('confirm').value});codeTell(answer.message);await codeOpen(codeReview.number);}catch(error){codeTell(error.message,true);await codeOpen(codeReview.number).catch(()=>{});}finally{codeWorking=false;}
+ });
+ try{codeJob=sessionStorage.getItem('srca:code-job');if(codeJob){codeWorking=true;void codePoll();}}catch{}
 
  // Complex section/photo forms and their consent controls remain available in the existing panel.
  const panel=document.createElement('dialog');panel.className='edit-panel';panel.setAttribute('aria-label','Edit this part of the page');panel.innerHTML='<div class="edit-panel-bar"><strong class="edit-panel-title"></strong><button type="button" class="edit-panel-close">Close</button></div><iframe class="edit-panel-frame" title="Content editor"></iframe>';document.body.append(panel);const frame=panel.querySelector('iframe');

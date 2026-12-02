@@ -32,6 +32,8 @@ function loadConfig(env = process.env) {
     trustProxy: production ? Number(env.TRUST_PROXY_HOPS || 2) : false,
     // Optional online donations (src/donations.js). Without a secret key, the Give box uses the donor inquiry form.
     stripeSecretKey: env.STRIPE_SECRET_KEY || '', stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
+    githubAppId: env.SITE_GITHUB_APP_ID || '', githubInstallationId: env.SITE_GITHUB_INSTALLATION_ID || '',
+    githubAppPrivateKey: env.SITE_GITHUB_APP_PRIVATE_KEY || '', siteDeployEnabled: env.SITE_DEPLOY_ENABLED === 'true',
   };
 }
 module.exports = { loadConfig };
