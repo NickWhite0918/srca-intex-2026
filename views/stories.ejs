@@ -1,6 +1,6 @@
 <%- include('partials/header') %>
-<section class="page-intro compact"><p class="eyebrow">STORIES</p><h1>Stories from the field.</h1><p class="lead">Short stories about the families, students and workers behind our numbers, shared with their permission.</p></section>
-<% if (stories.length) { %><%- include('partials/story-cards', { stories }) %><% } else { %><p class="empty">Stories will appear here once our team publishes them.</p><% } %>
-<section class="section"><a class="quiet-link" href="/impact-map">See our approved results →</a></section>
-<script src="/assets/motion.js"></script>
+<section class="page-intro compact"><p class="eyebrow"><%= t('stories.stories', 'STORIES') %></p><h1><%= t('stories.stories-from-the-field', 'Stories from the field.') %></h1><p class="lead"><%= t('stories.short-stories-about-the-families', 'Short stories about the families, students and workers behind our numbers, shared with their permission.') %></p></section>
+<% if (stories.length) { %><%- include('partials/story-cards', { stories }) %><% } else { %><p class="empty"><%= t('stories.stories-will-appear-here-once', 'Stories will appear here once our team publishes them.') %></p><% } %>
+<section class="section"><a class="quiet-link" href="/impact-map"><%= t('stories.see-our-approved-results', 'See our approved results →') %></a></section>
+<script src="<%= asset('motion.js') %>"></script>
 <%- include('partials/footer') %>

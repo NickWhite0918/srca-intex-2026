@@ -16,6 +16,22 @@ const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+
+// Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
+// so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
+const assetDirectory = path.join(__dirname, '../public');
+const assetVersions = new Map();
+function assetUrl(file, production) {
+  if (!production || !assetVersions.has(file)) {
+    let version = '';
+    try { version = createHash('sha256').update(fs.readFileSync(path.join(assetDirectory, file))).digest('hex').slice(0, 10); } catch { /* missing file: plain link */ }
+    assetVersions.set(file, version);
+  }
+  const version = assetVersions.get(file);
+  return version ? `/assets/${file}?v=${version}` : `/assets/${file}`;
+}
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
@@ -26,7 +42,8 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '../views'));
   app.use((req, res, next) => {
-    res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
+    res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path; res.locals.edit = () => ''; res.locals.editMode = false; res.locals.t = (key, text) => text;
+    res.locals.asset = file => assetUrl(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
@@ -69,7 +86,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
       req.user = await access.load(db, req.user);
       req.realUser = req.user;
       if(req.realUser?.role==='admin' && req.session.rolePreview){
-        const role=await db('staff_roles').where({slug:req.session.rolePreview}).first();
+        const role=await db('staff_roles').where({slug:req.session.rolePreview}).whereNull('deleted_at').first();
         if(role){req.user={...req.realUser,role:role.slug,role_name:role.name,permissions:role.permissions,permission_override:null,readOnlyPreview:true};res.locals.rolePreview=role.name;}
         else delete req.session.rolePreview;
       }
@@ -79,6 +96,13 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
       res.locals.path = req.path;
       res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
       res.set('Cache-Control', 'no-store');
+      // Edit mode (editors and admins): public pages outline each editable part with an Edit button
+      // (public/edit-mode.js). edit(target, label) adds the data attributes only while edit mode is on.
+      const editMode = Boolean(req.user && access.can(req.user,'content.edit') && !req.user.readOnlyPreview && req.session.editMode);
+      const escapeAttr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      res.locals.editMode = editMode;
+      res.locals.edit = (target, label) => editMode ? ` data-edit="${escapeAttr(target)}" data-edit-label="${escapeAttr(label)}"` : '';
+      res.locals.embed = req.query.embed === '1' || req.body?.embed === '1';
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !safeEqual(req.get('X-CSRF-Token') || req.body?._csrf, req.session.csrf)) {
         return req.path.startsWith('/api/') ? res.status(403).json({ error: req.path.startsWith('/api/crm/') ? 'Refresh your CRM session and review the latest board before trying again.' : 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
       }
@@ -95,7 +119,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   mountStaff(app, { db, config });
   mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
-  mountAdmin(app, { db, config, external });
+  mountAdmin(app, { db, config, external, storage });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   app.use((error, req, res, next) => {

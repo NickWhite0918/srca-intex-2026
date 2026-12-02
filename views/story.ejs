@@ -1,6 +1,6 @@
 <%- include('partials/header') %>
-<article class="story" aria-labelledby="story-title">
-  <p class="eyebrow"><a href="/stories">← Stories</a><% if (story.pillar_id && content.pillars[story.pillar_id]) { %> · <%= content.pillars[story.pillar_id].name %><% } %></p>
+<article<%- edit(`story:${story.key}`, 'This story') %> class="story" aria-labelledby="story-title">
+  <p class="eyebrow"><a href="/stories"><%= t('story.stories', '← Stories') %></a><% if (story.pillar_id && content.pillars[story.pillar_id]) { %> · <%= content.pillars[story.pillar_id].name %><% } %></p>
   <h1 id="story-title"><%= story.title %></h1>
   <p class="lead"><%= story.summary %></p>
   <% if (story.photo) { %><img class="story-photo" src="/media/<%= story.photo.id %>" alt="<%= story.photo.alt %>" width="1000" height="667"><% } %>

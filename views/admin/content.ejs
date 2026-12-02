@@ -13,12 +13,25 @@
 <section class="page-intro compact"><p class="eyebrow">SITE CONTENT</p><h1>Content</h1><p class="lead">Edit page text, business profiles and stories as drafts. A draft goes live only after another editor or an admin reviews and publishes it. Every version is kept.</p></section>
 
 <section class="content-group" aria-labelledby="pages-heading">
-  <div class="content-group-head"><h2 id="pages-heading">Page sections</h2><p class="muted">The heading and introduction at the top of each public page.</p></div>
+  <div class="content-group-head"><h2 id="pages-heading">Page text</h2><p class="muted">Introductions, focus areas, Get involved paths, contacts, founders and the Accountability rows. Figures and their sources stay as published by SRCA.</p></div>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Section</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
-      <% pages.forEach(page => { const s = status(page.item); %>
+      <% pages.forEach((page, i) => { const s = status(page.item); %>
+      <% if (i === 0 || pages[i - 1].group !== page.group) { %><tr class="content-group-row"><th scope="rowgroup" colspan="4"><%= page.group %></th></tr><% } %>
       <tr><td><a href="<%= page.item ? `/admin/content/${page.item.id}` : `/admin/content/page/${page.key}/edit` %>"><%= page.label %></a></td><td><span class="tag <%= s.cls %>"><%= s.tag %></span></td><td class="muted"><%= s.note %></td><td><a class="quiet-link" href="<%= page.path %>">View page ↗</a></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="content-group" aria-labelledby="photos-heading">
+  <div class="content-group-head"><h2 id="photos-heading">Page photos</h2><p class="muted">Replace a photo on the site and its description. New photos go through the same review before they’re public.</p></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Photo</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      <% photos.forEach(photo => { const s = status(photo.item); %>
+      <tr><td><a class="content-photo-link" href="<%= photo.item ? `/admin/content/${photo.item.id}` : `/admin/content/photo/${photo.key}/edit` %>"><img src="/assets/images/<%= photo.file %>" alt="" width="64" height="44" loading="lazy"><%= photo.label %></a></td><td><span class="tag <%= s.cls %>"><%= photo.item ? s.tag : 'Original photo' %></span></td><td class="muted"><%= photo.item ? s.note : 'Never replaced' %></td><td><a class="quiet-link" href="<%= photo.path %>">View page ↗</a></td></tr>
       <% }) %>
     </tbody>
   </table></div>

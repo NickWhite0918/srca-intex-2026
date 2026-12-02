@@ -54,7 +54,7 @@ async function invite(db, actor, input, replaceId = null) {
       await tx('staff_invitations').where({ id: old.id }).update({ revoked_at: tx.fn.now(), revoked_by: actor.id, version: old.version + 1 });
       await audit(tx, actor.id, 'staff.invitation_replaced', 'staff_invitation', old.id);
     } else values = invitationInput(input);
-    if(!await tx('staff_roles').where({slug:values.role}).first())throw fail('Choose an available role.');
+    if(!await tx('staff_roles').where({slug:values.role}).whereNull('deleted_at').first())throw fail('Choose an available role.');
     if (await tx('staff_users').where({ email: values.email }).first()) throw fail('That email already has a staff account. Manage its access below.');
     const previous = await tx('staff_invitations').where({ email: values.email }).whereNull('accepted_at').whereNull('revoked_at').first();
     if (previous) throw fail('An invitation already exists for that email. Replace or revoke its link below.');
@@ -76,7 +76,7 @@ async function revoke(db, actor, id, expected) {
 }
 async function accessTarget(db, id, input) {
   const values = accessInput(input);
-  if(!await db('staff_roles').where({slug:values.role}).first())throw fail('Choose an available role.');
+  if(!await db('staff_roles').where({slug:values.role}).whereNull('deleted_at').first())throw fail('Choose an available role.');
   if(values.role==='admin')values.permission_override=null;
   const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
   if (!target) throw fail('Staff account not found.', 404);
@@ -102,7 +102,7 @@ const invalidInvitation = () => fail('This invitation is invalid, expired or alr
 async function lookupInvitation(db, token) {
   if (!validToken(token)) throw invalidInvitation();
   const row = await db('staff_invitations').where({ token_hash: tokenHash(token) }).whereNull('accepted_at').whereNull('revoked_at').where('expires_at', '>', db.fn.now()).first();
-  if (!row) throw invalidInvitation();
+  if (!row || !await db('staff_roles').where({slug:row.role}).whereNull('deleted_at').first()) throw invalidInvitation();
   return row;
 }
 async function accept(db, token, password, confirmation) {

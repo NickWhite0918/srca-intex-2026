@@ -43,7 +43,7 @@ function normalize(input){
 }
 async function load(db,user){
   if(!user)return null;
-  const row=await db('staff_roles').where({slug:user.role}).first();
+  const row=await db('staff_roles').where({slug:user.role}).whereNull('deleted_at').first();
   if(!row)throw fail('Your role is unavailable. Ask an administrator.',403);
   return {...user,permissions:user.role==='admin'?{}:(user.permission_override||row.permissions),role_name:row.name};
 }

@@ -13,12 +13,37 @@ const lead=(name,owner)=>({display_name:name,email:name.toLowerCase()+'@example.
 before(async()=>{config=loadConfig({DATABASE_URL:connection,DB_SSL:'false',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),MFA_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex')});db=createDatabase(config);await db.migrate.latest();encoded=await hashPassword(password);const runtime=createApp({config,db,external:{rate:async()=>null,weather:async()=>null}});app=runtime.app;store=runtime.sessionStore;});
 beforeEach(async()=>{
  await db.raw('TRUNCATE staff_users, audit_events, sessions, request_limits RESTART IDENTITY CASCADE');
- for(const [slug,p]of Object.entries(access.PRESETS))if(slug!=='admin')await db('staff_roles').where({slug}).update({permissions:JSON.stringify(p.permissions),name:p.name,version:1,updated_by:null});
+ for(const [slug,p]of Object.entries(access.PRESETS))if(slug!=='admin')await db('staff_roles').where({slug}).update({permissions:JSON.stringify(p.permissions),name:p.name,version:1,updated_by:null,deleted_at:null,deleted_by:null});
  await db('communication_settings').insert({id:1}).onConflict('id').merge({slack_enabled:false,webhook_encrypted:null,slack_join_url:null});
  await require('../db/migrations/202612010005_communications').seedTemplates(db);
  users={};for(const [key,role]of Object.entries({admin:'admin',manager:'crm-manager',alice:'relationship-staff',bob:'relationship-staff',field:'field-worker',reviewer:'field-reviewer',content:'content-editor',viewer:'viewer'})){const secret=newMfaSecret();const [u]=await db('staff_users').insert({id:crypto.randomUUID(),email:key+'@example.test',display_name:key,role,password_hash:encoded,mfa_secret:encrypt(secret,config.encryptionKey)}).returning('*');users[key]={...u,secret};}
 });
 after(async()=>{await store?.close();await db?.destroy();});
+
+test('role deletion reviews reassignment, rejects races and protects Admin; restore does not revive invitations',async()=>{
+ const admin=await login('admin'),alice=await login('alice'),viewer=await login('viewer');
+ await viewer.agent.get('/admin/roles/relationship-staff/delete').expect(403);
+ await admin.agent.get('/admin/roles/admin/delete').expect(403);
+ await admin.agent.get('/admin/roles/relationship-staff/delete').expect(200);
+ const invite=await staff.invite(db,users.admin,{email:'delete-test@example.test',display_name:'Synthetic invite',role:'relationship-staff'});
+ const input={version:1,replacement:'viewer',review:'yes'};
+ const detail=await roles.deletionReview(db,'relationship-staff',input);
+ await assert.rejects(roles.remove(db,users.admin,'relationship-staff',{...input,impact:detail.impact,confirm:'yes',confirm_name:'Wrong'}),e=>e.status===400);
+ await admin.agent.post('/admin/roles/relationship-staff/delete').type('form').send({...input,impact:detail.impact,confirm:'yes',confirm_name:'Relationship staff'}).expect(403);
+ await db('staff_users').where({id:users.bob.id}).increment('version',1);
+ await assert.rejects(roles.remove(db,users.admin,'relationship-staff',{...input,impact:detail.impact,confirm:'yes',confirm_name:'Relationship staff'}),e=>e.status===409);
+ const fresh=await roles.deletionReview(db,'relationship-staff',input);
+ await admin.agent.post('/admin/roles/relationship-staff/delete').type('form').send({_csrf:admin.token,...input,impact:fresh.impact,confirm:'yes',confirm_name:'Relationship staff'}).expect(303);
+ assert.equal((await db('staff_users').where({id:users.alice.id}).first()).role,'viewer');
+ await alice.agent.get('/admin').expect(302);
+ assert.equal((await roles.list(db)).some(r=>r.slug==='relationship-staff'),false);
+ await assert.rejects(staff.lookupInvitation(db,invite.token),/invalid/);
+ await assert.rejects(staff.invite(db,users.admin,{email:'unavailable@example.test',display_name:'Synthetic',role:'relationship-staff'}),/available role/);
+ const deleted=await db('staff_roles').where({slug:'relationship-staff'}).first();
+ await roles.restore(db,users.admin,deleted.slug,{version:deleted.version});
+ assert.equal((await db('staff_users').where({id:users.alice.id}).first()).role,'viewer');
+ await assert.rejects(staff.lookupInvitation(db,invite.token),/invalid/);
+});
 
 test('assigned/shared CRM scope applies to board/list counts, APIs, direct URLs, writes and donor history',async()=>{
  const a=await crm.saveContact(db,users.admin,null,lead('AliceLead',users.alice.id));const b=await crm.saveContact(db,users.admin,null,lead('BobLead',users.bob.id));

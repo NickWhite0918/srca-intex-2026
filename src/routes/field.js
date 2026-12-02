@@ -3,6 +3,7 @@ const path = require('node:path');
 const sharp = require('sharp');
 const { requireRole, audit, rateLimit } = require('../security');
 const { submitEntry, fail } = require('../services');
+const uploads = require('../field-uploads');
 const v = require('../validation');
 const access=require('../access');
 const staff = access.requirePermission('field.view');
@@ -20,7 +21,7 @@ function mountField(app, { db, config, storage }) {
   });
   app.post('/api/field/entries', editors, rateLimit(db, config, 'field', 100), async (req, res) => {
     const result = await submitEntry(db, req.user, req.body);
-    res.status(result.conflict ? 409 : result.duplicate ? 200 : 201).json(result.conflict ? { ...result, error: 'A different version already exists. Both versions were preserved. Ask staff to review Sync conflicts.' } : result);
+    res.status(result.conflict ? 409 : result.duplicate ? 200 : 201).json(result.conflict ? { ...result, error: result.resolution === 'kept_current' ? 'Staff kept the other version of this entry. Your version is saved on the server for the record.' : 'A different version already exists. Both versions were preserved. Ask staff to review Sync conflicts.' } : result);
   });
   app.put('/api/field/entries/:entryId/photos/:id', editors, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), async (req, res) => {
     const id = v.uuid(req.params.id), entryId = v.uuid(req.params.entryId);
@@ -43,6 +44,18 @@ function mountField(app, { db, config, storage }) {
       return { id, uploaded: true };
     });
     res.json(result);
+  });
+  // Resumable photo uploads (src/field-uploads.js): the device asks how much the server has, then sends the
+  // rest in chunks with Upload-Offset (where the chunk starts) and Upload-Length (the photo's full size).
+  app.get('/api/field/entries/:entryId/photos/:id/upload', editors, async (req, res) => {
+    res.json(await uploads.uploadStatus(db, req.user, req.params.entryId, req.params.id));
+  });
+  app.patch('/api/field/entries/:entryId/photos/:id/upload', editors, express.raw({ type: 'application/offset+octet-stream', limit: uploads.MAX_CHUNK }), async (req, res) => {
+    const result = await uploads.appendChunk(db, storage, req.user, req.params.entryId, req.params.id, {
+      offset: Number(req.get('upload-offset')), total: Number(req.get('upload-length')), chunk: req.body,
+    });
+    // 409 tells the device the server has a different number of bytes; it continues from `received`.
+    res.status(result.mismatch ? 409 : 200).set('Upload-Offset', String(result.received ?? '')).json(result);
   });
   app.get('/admin/media/:id', staff, async (req, res) => {
     const asset = await access.scopeEntries(db('entry_assets as a').join('field_entries as e','e.id','a.entry_id'),req.user).where('a.id',v.uuid(req.params.id)).whereNotNull('a.uploaded_at').select('a.*').first();

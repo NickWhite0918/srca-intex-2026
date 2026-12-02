@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<%
+  const c = conflict.candidate;
+  const kind = t => (t || '').replaceAll('_', ' ');
+  const num = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('en-US');
+  const where = (lat, reason) => lat !== null && lat !== undefined ? 'GPS location recorded' : `No GPS: ${reason || 'no reason given'}`;
+  const day = value => value ? formatDate(typeof value === 'string' && value.length === 10 ? `${value}T12:00:00Z` : value) : '—';
+  // [label, server version, field version]
+  const rows = [
+    ['Project', entry.project, incomingProject],
+    ['Date', day(entry.occurred_on), day(c.date)],
+    ['Type', kind(entry.entry_type), kind(c.type)],
+    ['People served', num(entry.people_served), num(c.peopleServed)],
+    ['Employees', num(entry.employees), num(c.employees)],
+    ['Hours worked', num(entry.hours), num(c.hours)],
+    ['Monthly revenue (SBD)', num(entry.monthly_revenue), num(c.monthlyRevenue)],
+    ['Location', where(entry.latitude, entry.location_unavailable_reason), where(c.latitude, c.locationUnavailableReason)],
+    ['Note', entry.note || '—', c.note || '—'],
+    ['Photos', `${counts.photos}`, `${(c.photos || []).length}`],
+    ['Consent records', `${counts.consents}`, `${(c.consents || []).length}`],
+  ];
+  const decided = { kept_current: 'Kept the current version', used_incoming: 'Used the field version' };
+%>
+<p class="eyebrow"><a href="/admin/conflicts">← Sync conflicts</a></p>
+<div class="section-heading content-title"><div><p class="eyebrow">COMPARE VERSIONS</p><h1><%= entry.project %></h1>
+  <p class="muted">Field version from <%= conflict.submitter || 'a staff member' %>, received <%= formatDate(conflict.received_at) %>. Current entry: version <%= entry.version %>, <%= entry.status %>.</p></div>
+  <a class="quiet-link" href="/admin/entries/<%= entry.id %>">Open the entry →</a></div>
+
+<div class="table-wrap"><table class="conflict-compare">
+  <caption>Rows that differ are highlighted.</caption>
+  <thead><tr><th scope="col">Field</th><th scope="col"><%= conflict.resolved_at ? 'The entry now' : 'Current version (on the server)' %></th><th scope="col">Field version (from the phone)</th></tr></thead>
+  <tbody>
+    <% rows.forEach(([label, current, incoming]) => { const differs = String(current) !== String(incoming); %>
+    <tr class="<%= differs ? 'is-different' : '' %>"><th scope="row"><%= label %><% if (differs) { %> <span class="content-changed-key">Different</span><% } %></th><td class="preserve-lines"><%= current %></td><td class="preserve-lines"><%= incoming %></td></tr>
+    <% }) %>
+  </tbody>
+</table></div>
+
+<% if (conflict.resolved_at) { %>
+<article class="card conflict-decision">
+  <h2><%= decided[conflict.resolution] || 'Resolved' %></h2>
+  <p>Decided by <%= conflict.resolver || 'staff' %> on <%= formatDate(conflict.resolved_at) %>.<%= conflict.resolution_note ? '' : ' No note was added.' %></p>
+  <% if (conflict.resolution_note) { %><p class="preserve-lines"><strong>Note:</strong> <%= conflict.resolution_note %></p><% } %>
+  <% if (conflict.previous) { %>
+  <h3>Replaced values (kept for the record)</h3>
+  <dl class="details-list">
+    <div><dt>Date</dt><dd><%= day(conflict.previous.occurred_on) %></dd></div>
+    <div><dt>Type</dt><dd><%= kind(conflict.previous.entry_type) %></dd></div>
+    <div><dt>People served</dt><dd><%= num(conflict.previous.people_served) %></dd></div>
+    <div><dt>Employees · hours · revenue</dt><dd><%= num(conflict.previous.employees) %> · <%= num(conflict.previous.hours) %> · <%= num(conflict.previous.monthly_revenue) %></dd></div>
+    <div><dt>Note</dt><dd class="preserve-lines"><%= conflict.previous.note || '—' %></dd></div>
+    <div><dt>Status before</dt><dd><%= conflict.previous.status %>, version <%= conflict.previous.version %></dd></div>
+  </dl>
+  <% } else { %><p class="muted">The field version is kept in this conflict record.</p><% } %>
+</article>
+<% } else if (can('field.review') && can('field.conflicts')) { %>
+<form method="post" action="/admin/conflicts/<%= conflict.id %>/resolve" class="card conflict-decision">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= entry.version %>">
+  <h2>Which version should the entry keep?</h2>
+  <fieldset class="conflict-choices"><legend class="visually-hidden">Version to keep</legend>
+    <label class="conflict-choice"><input type="radio" name="choice" value="current" required> <span><strong>Keep the current version</strong> The entry stays as it is. The field version stays saved in this record, and the phone stops sending it.</span></label>
+    <label class="conflict-choice"><input type="radio" name="choice" value="incoming"> <span><strong>Use the field version</strong> The entry takes the phone's values and any new photos. The current values are kept in this record.<% if (entry.status !== 'pending') { %> The entry goes back to review, so it leaves the public results until it’s approved again.<% } %></span></label>
+  </fieldset>
+  <label>Note <small>Optional. Why you chose this version.</small><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+  <button class="button small">Save decision</button>
+</form>
+<% } else { %><article class="card"><p class="muted">Viewers can compare versions but not choose one.</p></article><% } %>
+<%- include('../partials/footer') %>
