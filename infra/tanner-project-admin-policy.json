@@ -1,0 +1,374 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProjectConsoleDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "elasticbeanstalk:DescribeApplications",
+        "elasticbeanstalk:DescribeApplicationVersions",
+        "elasticbeanstalk:DescribeEnvironments",
+        "elasticbeanstalk:DescribeEnvironmentResources",
+        "elasticbeanstalk:DescribeEnvironmentHealth",
+        "elasticbeanstalk:DescribeInstancesHealth",
+        "elasticbeanstalk:DescribeEvents",
+        "elasticbeanstalk:DescribeConfigurationSettings",
+        "elasticbeanstalk:ListAvailableSolutionStacks",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ssm:DescribeInstanceInformation",
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSnapshots"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SourceBucketLocation",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065"
+    },
+    {
+      "Sid": "ListProjectSourcePrefix",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "srca",
+            "srca/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "CloudShellInOhio",
+      "Effect": "Allow",
+      "Action": [
+        "cloudshell:CreateEnvironment",
+        "cloudshell:CreateSession",
+        "cloudshell:GetEnvironmentStatus",
+        "cloudshell:StartEnvironment",
+        "cloudshell:StopEnvironment",
+        "cloudshell:PutCredentials",
+        "cloudshell:GetFileDownloadUrls",
+        "cloudshell:GetFileUploadUrls",
+        "cloudshell:DescribeEnvironments"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "OwnTunnelSessions",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:ResumeSession",
+        "ssm:TerminateSession",
+        "ssmmessages:OpenDataChannel"
+      ],
+      "Resource": "arn:aws:ssm:us-east-2:024505387065:session/*",
+      "Condition": {
+        "StringEquals": {
+          "ssm:resourceTag/aws:ssmmessages:session-id": "${aws:userid}"
+        }
+      }
+    },
+    {
+      "Sid": "RegionalConsoleMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:Describe*",
+        "rds:Describe*",
+        "elasticbeanstalk:Describe*",
+        "elasticbeanstalk:List*",
+        "elasticloadbalancing:Describe*",
+        "autoscaling:Describe*",
+        "cloudwatch:GetMetricData",
+        "cloudwatch:GetMetricStatistics",
+        "cloudwatch:ListMetrics",
+        "logs:DescribeLogGroups",
+        "cloudformation:ListStacks",
+        "ssm:DescribeInstanceInformation",
+        "ssm:DescribeSessions",
+        "tag:GetResources"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaApplicationAdministration",
+      "Effect": "Allow",
+      "Action": "elasticbeanstalk:*",
+      "Resource": [
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:application/srca-intex",
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:applicationversion/srca-intex/*",
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:configurationtemplate/srca-intex/*",
+        "arn:aws:elasticbeanstalk:us-east-2:024505387065:environment/srca-intex/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaDatabaseAdministration",
+      "Effect": "Allow",
+      "Action": "rds:*",
+      "Resource": [
+        "arn:aws:rds:us-east-2:024505387065:db:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:snapshot:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:subgrp:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:pg:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:og:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:cluster:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:cluster-pg:srca-*",
+        "arn:aws:rds:us-east-2:024505387065:cluster-snapshot:srca-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaSecretsAdministration",
+      "Effect": "Allow",
+      "Action": "secretsmanager:*",
+      "Resource": [
+        "arn:aws:secretsmanager:us-east-2:024505387065:secret:RuntimePassword-taepCzjYHsgN-9kJSIK",
+        "arn:aws:secretsmanager:us-east-2:024505387065:secret:MfaKey-BkBbDBMij6UR-7WAmMd",
+        "arn:aws:secretsmanager:us-east-2:024505387065:secret:SessionSecret-cehDd8YZnuDn-NExvFS",
+        "arn:aws:secretsmanager:us-east-2:024505387065:secret:OwnerPassword-j0j7I6JUmN7B-qS8ZCc",
+        "arn:aws:secretsmanager:us-east-2:024505387065:secret:srca-intex/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaPhotoStorageAdministration",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::srca-intex-core-photos-vbu38zb3xlqc",
+        "arn:aws:s3:::srca-intex-core-photos-vbu38zb3xlqc/*"
+      ]
+    },
+    {
+      "Sid": "SrcaReleaseObjects",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/srca/*"
+    },
+    {
+      "Sid": "SrcaStackAdministration",
+      "Effect": "Allow",
+      "Action": "cloudformation:*",
+      "Resource": [
+        "arn:aws:cloudformation:us-east-2:024505387065:stack/srca-*/*",
+        "arn:aws:cloudformation:us-east-2:024505387065:stack/awseb-e-wmut2e9bjw-stack/7a941eb0-ecfb-11f1-b7af-0255f6e6d449",
+        "arn:aws:cloudformation:us-east-2:024505387065:changeSet/srca-*/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "ExistingSrcaComputeAndNetwork",
+      "Effect": "Allow",
+      "Action": "ec2:*",
+      "Resource": [
+        "arn:aws:ec2:us-east-2:024505387065:instance/i-021c819f8e6e51003",
+        "arn:aws:ec2:us-east-2:024505387065:internet-gateway/igw-094537274ba6ac095",
+        "arn:aws:ec2:us-east-2:024505387065:launch-template/lt-08b39c74246b4115d",
+        "arn:aws:ec2:us-east-2:024505387065:network-interface/eni-000d615c98d02a69a",
+        "arn:aws:ec2:us-east-2:024505387065:network-interface/eni-07f02a18f7f109703",
+        "arn:aws:ec2:us-east-2:024505387065:network-interface/eni-0c11d131d27c7bcf2",
+        "arn:aws:ec2:us-east-2:024505387065:network-interface/eni-0eed27818831210f9",
+        "arn:aws:ec2:us-east-2:024505387065:route-table/rtb-0acc5612190806a45",
+        "arn:aws:ec2:us-east-2:024505387065:security-group/sg-03732d7027b2f1400",
+        "arn:aws:ec2:us-east-2:024505387065:security-group/sg-06af09903253e1eb2",
+        "arn:aws:ec2:us-east-2:024505387065:security-group/sg-08496932ab798c8e5",
+        "arn:aws:ec2:us-east-2:024505387065:security-group/sg-0950c26fa23a79b0e",
+        "arn:aws:ec2:us-east-2:024505387065:subnet/subnet-0371099dd87e5cb3e",
+        "arn:aws:ec2:us-east-2:024505387065:subnet/subnet-0ad3d1536279cdc90",
+        "arn:aws:ec2:us-east-2:024505387065:subnet/subnet-0c0d8db9ac3695821",
+        "arn:aws:ec2:us-east-2:024505387065:subnet/subnet-0d95618e140850919",
+        "arn:aws:ec2:us-east-2:024505387065:volume/vol-0ae51dc1a4c03d128",
+        "arn:aws:ec2:us-east-2:024505387065:vpc/vpc-0ea3e11df804c0c1a"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "ProjectTaggedCompute",
+      "Effect": "Allow",
+      "Action": "ec2:*",
+      "Resource": "arn:aws:ec2:us-east-2:024505387065:*/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2",
+          "ec2:ResourceTag/Project": "srca-intex"
+        }
+      }
+    },
+    {
+      "Sid": "EnvironmentTaggedCompute",
+      "Effect": "Allow",
+      "Action": "ec2:*",
+      "Resource": "arn:aws:ec2:us-east-2:024505387065:*/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2",
+          "ec2:ResourceTag/elasticbeanstalk:environment-name": "srca-intex-web"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaLoadBalancerAdministration",
+      "Effect": "Allow",
+      "Action": "elasticloadbalancing:*",
+      "Resource": [
+        "arn:aws:elasticloadbalancing:us-east-2:024505387065:listener-rule/app/awseb--AWSEB-JEdRKLwYOmS1/e5d99e56e931eb84/*/*",
+        "arn:aws:elasticloadbalancing:us-east-2:024505387065:listener/app/awseb--AWSEB-JEdRKLwYOmS1/e5d99e56e931eb84/*",
+        "arn:aws:elasticloadbalancing:us-east-2:024505387065:loadbalancer/app/awseb--AWSEB-JEdRKLwYOmS1/e5d99e56e931eb84",
+        "arn:aws:elasticloadbalancing:us-east-2:024505387065:targetgroup/awseb-AWSEB-KTYA30WEJNPX/ca5e8182a9891417"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaScalingAdministration",
+      "Effect": "Allow",
+      "Action": "autoscaling:*",
+      "Resource": "arn:aws:autoscaling:us-east-2:024505387065:autoScalingGroup:*:autoScalingGroupName/awseb-e-wmut2e9bjw-*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaCertificateAdministration",
+      "Effect": "Allow",
+      "Action": "acm:*",
+      "Resource": [
+        "arn:aws:acm:us-east-2:024505387065:certificate/a8b3d38b-57e4-4807-8f75-b7d14913bb79"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaLogsAdministration",
+      "Effect": "Allow",
+      "Action": "logs:*",
+      "Resource": "arn:aws:logs:us-east-2:024505387065:log-group:/aws/elasticbeanstalk/srca-intex-web/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "SrcaAlarmAdministration",
+      "Effect": "Allow",
+      "Action": "cloudwatch:*",
+      "Resource": [
+        "arn:aws:cloudwatch:us-east-2:024505387065:alarm:srca-*",
+        "arn:aws:cloudwatch:us-east-2:024505387065:alarm:awseb-e-wmut2e9bjw-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "ReadExistingSrcaServiceRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:GetInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::024505387065:role/srca-eb-app",
+        "arn:aws:iam::024505387065:role/srca-eb-service",
+        "arn:aws:iam::024505387065:instance-profile/srca-eb-app"
+      ]
+    },
+    {
+      "Sid": "PassExistingSrcaServiceRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::024505387065:role/srca-eb-app",
+        "arn:aws:iam::024505387065:role/srca-eb-service"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": [
+            "ec2.amazonaws.com",
+            "elasticbeanstalk.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "SrcaInstanceAdministration",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:StartSession",
+        "ssm:SendCommand"
+      ],
+      "Resource": [
+        "arn:aws:ec2:us-east-2:024505387065:instance/i-021c819f8e6e51003",
+        "arn:aws:ssm:us-east-2::document/AWS-StartPortForwardingSessionToRemoteHost",
+        "arn:aws:ssm:us-east-2::document/AWS-StartPortForwardingSession",
+        "arn:aws:ssm:us-east-2::document/AWS-StartInteractiveCommand",
+        "arn:aws:ssm:us-east-2::document/AWS-RunShellScript",
+        "arn:aws:ssm:us-east-2:024505387065:document/SSM-SessionManagerRunShell"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    }
+  ]
+}

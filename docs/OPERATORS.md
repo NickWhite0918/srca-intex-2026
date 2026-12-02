@@ -1,6 +1,20 @@
 # Tanner: AWS deployment and database access
 
-## Verified setup
+## Expanded project access — December 1, 2026
+
+Nick authorized full SRCA project operational access for Tanner, superseding the earlier operator-only scope and owner-secret exclusion. The policy in [tanner-project-admin-policy.json](../infra/tanner-project-admin-policy.json) is prepared and validated; final AWS application is pending owner confirmation. The existing role name and verified external identity stay the same, with MFA and a one-hour session maximum.
+
+The expansion manages SRCA application versions/configuration/deployment, its RDS resources and backups, private photo storage, the shared source bucket's `srca/` objects, project stacks, current project compute/network/load-balancer/scaling/certificate resources, project logs/alarms and project secrets. This includes the OwnerPasswordArn credential for database-administration work such as creating a separate candidate database. It permits destructive operations on project resources and private data access. It does not grant account-wide AdministratorAccess, IAM permission/trust administration, billing administration or write access to unrelated lab resources. Newly replaced resources may need the exact ARN inventory updated; project-tagged EC2 resources are also covered.
+
+AWS Access Analyzer returned zero findings after removing redundant resource ARNs; 15 allow/deny simulations passed, including owner-secret read, deployment/database administration, project deletion permissions, unrelated-resource denial and IAM self-escalation denial. These are permission checks, not an actual database redesign, secret retrieval or teammate deployment test. Compact policy SHA256: `90abe6fd362668a66d24ba5ce170575085726564c7f96905a6f637742586c88f`.
+
+Tanner should switch back to his source identity and assume the same role again after the grant. Retrieve credentials privately in Ohio; never print passwords, access keys or session tokens. Normal reviewed app migrations can still use `srca_tanner` with `SET ROLE srca_migrators`. The owner login is `srca_owner`; use it only when the operation needs database-administration privileges, and discard it from the process environment afterward. Keep the app runtime on `srca_app`.
+
+A separate `srca_normalized` database is a candidate replacement, not an automatic production cutover. Preserve current data, staff/MFA, consent/history and offline receipts; prepare the application changes, data mapping/migration, focused workflow verification, backup and recovery plan. Coordinate with Nick before switching the live app. The $35 first-week budget and current stack remain the project constraints. This access expansion itself does not create a database, change production data, rotate credentials, deploy code or provision capacity.
+
+For recovery, the prior limited policy remains in [tanner-operator-policy.json](../infra/tanner-operator-policy.json); it is historical after the expansion. An owner can restore that policy deliberately. Removing IAM access cannot undo secrets already retrieved: coordinate database sessions and any required credential rotation on revocation. Existing role trust and source-account permissions are unchanged. Other direct IAM users remain blocked.
+
+## Original verified setup (historical limited scope)
 
 Nick approved Tanner-only cross-account access on November 30, 2026. The destination role `arn:aws:iam::024505387065:role/srca-tanner-operator` exists with the `SrcaTannerOperator` inline policy. Its trust and permissions were read back and compared with the approved policies. Maximum session duration is 3,600 seconds. No new AWS password or access key was created.
 
@@ -23,7 +37,7 @@ First verify the exact source account/user and sign in again with MFA. The sourc
 
 Nick's destination account cannot change Tanner's source-account policy. Do not work around a denial by trusting the entire source account, removing MFA, enabling the old direct IAM users, creating long-term access keys or sharing Nick's credentials. Report the error text and `get-caller-identity` output, never session tokens, passwords or MFA seeds.
 
-## What the role permits
+## Original limited policy permissions (historical after expansion)
 
 - Upload/read release ZIPs under the existing EB source bucket's `srca/` prefix, create SRCA application versions and deploy versions to **srca-intex-web**.
 - Read deployment diagnostics and selected infrastructure metadata; use CloudShell in Ohio.
