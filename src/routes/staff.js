@@ -1,10 +1,12 @@
 const { requireRole, rateLimit } = require('../security');
 const staff = require('../staff');
+const roles = require('../roles');
+const { CATALOG } = require('../access');
 const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountStaff(app, { db, config }) {
   async function manage(res, values = {}, status = 200) {
-    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: staff.ROLES, error: '', notice: '', created: null, input: {}, ...values });
+    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, input: {}, ...values });
   }
   async function handle(res, action, values = {}) {
     try { await action(); }
@@ -25,7 +27,7 @@ function mountStaff(app, { db, config }) {
   }));
   app.post('/admin/staff/:id/review', admin, (req, res) => handle(res, async () => {
     const detail = await staff.accessTarget(db, req.params.id, req.body);
-    res.render('admin/staff-confirm', { title: 'Confirm staff access', ...detail });
+    res.render('admin/staff-confirm', { title: 'Confirm staff access', ...detail, catalog: CATALOG });
   }));
   app.post('/admin/staff/:id/access', admin, (req, res) => handle(res, async () => {
     if (req.body.confirm !== 'yes') throw Object.assign(new Error('Review and confirm the access change before saving.'), { status: 400 });

@@ -6,8 +6,11 @@ const { usdFor } = require('../external');
 const v = require('../validation');
 const pitches = require('../pitches');
 const content = require('../content');
-const allStaff = requireRole('admin', 'editor', 'viewer');
-const editors = requireRole('admin', 'editor');
+const { fieldMap } = require('../maps');
+const allStaff = (req,res,next)=>req.user?next():res.redirect('/login');
+const access=require('../access');
+const { donationQuery }=require('../relationships');
+const crm=require('../crm');
 function mountAdmin(app, { db, external }) {
   mountCRM(app, { db });
   mountContent(app, { db });
@@ -17,42 +20,42 @@ function mountAdmin(app, { db, external }) {
     const sites = await publicMapSites(db);
     const [rate, weather] = await Promise.all([external.rate({ wait: true }), external.weather(sites)]);
     const [pending, contacts, approved, newPitches, gifts] = await Promise.all([
-      db('field_entries').where('status', 'pending').count('* as count').first(),
-      db('contacts').count('* as count').first(),
-      db('field_entries').where('status', 'approved').count('* as count').first(),
-      db('business_pitches').where('status', 'New').count('* as count').first(),
-      db('donations').where('received_at', '>=', db.raw("now() - interval '30 days'")).select(db.raw('count(*)::int as count'), db.raw('coalesce(sum(amount_cents),0)::bigint as cents'), db.raw('bool_and(NOT livemode) as test_only')).first(),
+      access.can(req.user,'field.view')?access.scopeEntries(db('field_entries as e'),req.user).where('e.status','pending').count('* as count').first():{count:null},
+      access.can(req.user,'crm.view')?crm.filtered(db,{archive:'active'},req.user).count('* as count').first():{count:null},
+      access.can(req.user,'field.view')?access.scopeEntries(db('field_entries as e'),req.user).where('e.status','approved').count('* as count').first():{count:null},
+      access.can(req.user,'pitches.view')?db('business_pitches').where('status','New').count('* as count').first():{count:null},
+      access.can(req.user,'donations.view')?donationQuery(db,req.user).where('received_at', '>=', db.raw("now() - interval '30 days'")).select(db.raw('count(*)::int as count'), db.raw('coalesce(sum(amount_cents),0)::bigint as cents'), db.raw('bool_and(NOT livemode) as test_only')).first():null,
     ]);
     res.render('admin/dashboard', { title: 'Staff workspace', counts: { pending: pending.count, contacts: contacts.count, approved: approved.count, pitches: newPitches.count }, gifts, rate, weather });
   });
-  app.get('/admin/entries', allStaff, async (req, res) => {
-    const entries = await db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
+  app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) => {
+    const entries = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);
     res.render('admin/entries', { title: 'Field review', entries });
   });
-  app.get('/admin/entries/:id', allStaff, async (req, res) => {
+  app.get('/admin/entries/:id', access.requirePermission('field.view'), async (req, res) => {
     const id = v.uuid(req.params.id);
-    const entry = await db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
+    const entry = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
     if (!entry) return res.sendStatus(404);
-    res.render('admin/entry', { title: 'Review field entry', entry, assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
+    res.render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id) });
   });
-  app.post('/admin/entries/:id/review', editors, async (req, res) => { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); res.redirect(303, `/admin/entries/${req.params.id}`); });
-  app.post('/admin/consents/:id/withdraw', editors, async (req, res) => {
+  app.post('/admin/entries/:id/review', access.requirePermission('field.review'), async (req, res) => { await reviewEntry(db, req.user, req.params.id, req.body.status, req.body.version, req.body.review_note); res.redirect(303, `/admin/entries/${req.params.id}`); });
+  app.post('/admin/consents/:id/withdraw', access.requirePermission('field.consent'), async (req, res) => {
     const id = v.uuid(req.params.id);
     const consent = await db('consents').where({ id }).first();
     if (!consent) return res.sendStatus(404);
-    await db.transaction(async tx => { await tx('consents').where({ id }).update({ withdrawn_at: new Date(), withdrawn_by: req.user.id }); await audit(tx, req.user.id, 'consent.withdrawn', 'consent', id); });
+    await db.transaction(async tx => { const user=await access.current(tx,req.user);if(!access.can(user,'field.consent'))throw access.fail('Your access changed.');await tx('consents').where({ id }).update({ withdrawn_at: new Date(), withdrawn_by: req.user.id }); await audit(tx, req.user.id, 'consent.withdrawn', 'consent', id); });
     res.redirect(303, `/admin/entries/${consent.entry_id}`);
   });
   app.get('/admin/audit', requireRole('admin'), async (req, res) => res.render('admin/audit', { title: 'Audit history', events: await db('audit_events as a').leftJoin('staff_users as u', 'u.id', 'a.actor_id').select('a.*', 'u.display_name as actor').orderBy('a.created_at', 'desc').limit(200) }));
-  app.get('/admin/conflicts', allStaff, async (req, res) => {
+  app.get('/admin/conflicts', access.requirePermission('field.conflicts'), async (req, res) => {
     const conflicts = await db('sync_conflicts as c').join('field_entries as e', 'e.id', 'c.entry_id').select('c.*', 'e.note as current_note', 'e.version as current_version', 'e.occurred_on as current_date', 'e.people_served as current_people').orderBy('c.received_at', 'desc').limit(100);
     res.render('admin/conflicts', { title: 'Sync conflicts', conflicts });
   });
-  app.get('/admin/pitches', allStaff, async (req, res) => {
+  app.get('/admin/pitches', access.requirePermission('pitches.view'), async (req, res) => {
     const status = pitches.STATUSES.includes(req.query.status) ? req.query.status : null;
     res.render('admin/pitches', { title: 'Business pitches', status, statuses: pitches.STATUSES, stages: pitches.STAGES, counts: await pitches.pitchCounts(db), pitches: await pitches.listPitches(db, status) });
   });
-  app.get('/admin/pitches/:id', allStaff, async (req, res) => {
+  app.get('/admin/pitches/:id', access.requirePermission('pitches.view'), async (req, res) => {
     const id = v.uuid(req.params.id);
     const pitch = await db('business_pitches').where({ id }).first();
     if (!pitch) return res.status(404).render('message', { title: 'Pitch not found', message: 'Choose a pitch from the list.' });
@@ -60,16 +63,16 @@ function mountAdmin(app, { db, external }) {
     const rate = await external.rate({ wait: true });
     res.render('admin/pitch', { title: pitch.title, pitch, reviewer, content, statuses: pitches.STATUSES, stages: pitches.STAGES, costUsd: usdFor(pitch.startup_cost_sbd, rate) });
   });
-  app.post('/admin/pitches/:id/review', editors, async (req, res) => {
+  app.post('/admin/pitches/:id/review', access.requirePermission('pitches.edit'), async (req, res) => {
     await pitches.reviewPitch(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/pitches/${req.params.id}`);
   });
   // Online gifts recorded from Stripe (src/donations.js). Staff see amounts and donors, never card details.
-  app.get('/admin/donations', allStaff, async (req, res) => {
-    const gifts = await db('donations as d').leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.id as contact').orderBy('d.received_at', 'desc').limit(200);
-    const totals = await db('donations').groupBy('livemode', 'frequency').select('livemode', 'frequency', db.raw('count(*)::int as count'), db.raw('sum(amount_cents)::bigint as cents'));
+  app.get('/admin/donations', access.requirePermission('donations.view'), async (req, res) => {
+    const gifts = await donationQuery(db,req.user).leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.id as contact').orderBy('d.received_at', 'desc').limit(200);
+    const totals = await donationQuery(db,req.user).groupBy('livemode', 'frequency').select('livemode', 'frequency', db.raw('count(*)::int as count'), db.raw('sum(amount_cents)::bigint as cents'));
     res.render('admin/donations', { title: 'Donations', gifts, totals });
   });
-  app.get('/admin/roadmap', allStaff, (req, res) => res.render('admin/roadmap', { title: 'Team feature roadmap' }));
+  app.get('/admin/roadmap', access.requirePermission('roadmap.view'), (req, res) => res.render('admin/roadmap', { title: 'Team feature roadmap' }));
 }
 module.exports = { mountAdmin, csvCell };
