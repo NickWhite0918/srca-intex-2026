@@ -1013,6 +1013,29 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
   assert.match(exportCsv.text, /archived_at/); assert.ok(exportCsv.text.includes('page-220@example.test'));
 });
 
+test('CRM flags and filters inquiries with no reply after 5 business days', async () => {
+  const crm = require('../src/crm');
+  // Boundaries: Friday noon + 5 weekdays is the next Friday; weekends don't count.
+  assert.equal(crm.businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-03T12:00:00Z')), 4);
+  assert.equal(crm.businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-04T12:00:00Z')), 5);
+  assert.equal(crm.businessDaysSince('2026-11-28T12:00:00Z', new Date('2026-11-30T11:00:00Z')), 0);
+  const { agent: admin } = await login('admin');
+  const add = async (name, days, replied) => {
+    const id = crypto.randomUUID();
+    await db('contacts').insert({ id, email: `${name.replace(" ", ".").toLowerCase()}@example.test`, display_name: name, country: 'Fiji', type: 'donor', status: 'New' });
+    await db('inquiries').insert({ id: crypto.randomUUID(), contact_id: id, inquiry_type: 'donor', message: 'Hello', source_page: '/contact', consented_at: db.fn.now(), created_at: db.raw(`now() - interval '${days} days'`), staff_responded_at: replied ? db.fn.now() : null });
+  };
+  await add('Waiting Long', 12, false); await add('Waiting Short', 1, false); await add('Answered Long', 12, true);
+  const list = (await admin.get('/admin/contacts?view=list').expect(200)).text;
+  assert.match(list, /Waiting Long<\/a> <span class="tag overdue">No reply · \d+ business days<\/span>/);
+  assert.doesNotMatch(list, /Waiting Short<\/a> <span class="tag overdue">/); assert.doesNotMatch(list, /Answered Long<\/a> <span class="tag overdue">/);
+  const filtered = (await admin.get('/admin/contacts?view=list&reply=overdue').expect(200)).text;
+  assert.match(filtered, /Waiting Long/); assert.doesNotMatch(filtered, /Waiting Short|Answered Long/);
+  assert.match((await admin.get('/admin/contacts').expect(200)).text, /class="tag overdue">No reply/);
+  await admin.get('/admin/contacts?view=list&reply=everything').expect(400);
+  assert.match((await admin.get('/admin').expect(200)).text, /href="\/admin\/contacts\?view=list&amp;reply=overdue"/);
+});
+
 test('CRM migration preserves foundation data and generated SQL creates the complete schema', async () => {
   const schema = 'migration_'+crypto.randomBytes(6).toString('hex');
   await db.transaction(async tx => {
@@ -1279,27 +1302,4 @@ test('text responses are compressed for clients that accept it, and served plain
   const health = await raw('/healthz', 'gzip');
   assert.equal(health.headers['content-encoding'], undefined, 'tiny responses stay plain');
   assert.match((await request(app).get('/').expect(200)).text, /<title>/, 'normal clients still read pages');
-});
-
-test('CRM flags and filters inquiries with no reply after 5 business days', async () => {
-  const crm = require('../src/crm');
-  // Boundaries: Friday noon + 5 weekdays is the next Friday; weekends don't count.
-  assert.equal(crm.businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-03T12:00:00Z')), 4);
-  assert.equal(crm.businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-04T12:00:00Z')), 5);
-  assert.equal(crm.businessDaysSince('2026-11-28T12:00:00Z', new Date('2026-11-30T11:00:00Z')), 0);
-  const { agent: admin } = await login('admin');
-  const add = async (name, days, replied) => {
-    const id = crypto.randomUUID();
-    await db('contacts').insert({ id, email: `${name.replace(" ", ".").toLowerCase()}@example.test`, display_name: name, country: 'Fiji', type: 'donor', status: 'New' });
-    await db('inquiries').insert({ id: crypto.randomUUID(), contact_id: id, inquiry_type: 'donor', message: 'Hello', source_page: '/contact', consented_at: db.fn.now(), created_at: db.raw(`now() - interval '${days} days'`), staff_responded_at: replied ? db.fn.now() : null });
-  };
-  await add('Waiting Long', 12, false); await add('Waiting Short', 1, false); await add('Answered Long', 12, true);
-  const list = (await admin.get('/admin/contacts?view=list').expect(200)).text;
-  assert.match(list, /Waiting Long<\/a> <span class="tag overdue">No reply · \d+ business days<\/span>/);
-  assert.doesNotMatch(list, /Waiting Short<\/a> <span class="tag overdue">/); assert.doesNotMatch(list, /Answered Long<\/a> <span class="tag overdue">/);
-  const filtered = (await admin.get('/admin/contacts?view=list&reply=overdue').expect(200)).text;
-  assert.match(filtered, /Waiting Long/); assert.doesNotMatch(filtered, /Waiting Short|Answered Long/);
-  assert.match((await admin.get('/admin/contacts').expect(200)).text, /class="tag overdue">No reply/);
-  await admin.get('/admin/contacts?view=list&reply=everything').expect(400);
-  assert.match((await admin.get('/admin').expect(200)).text, /href="\/admin\/contacts\?view=list&amp;reply=overdue"/);
 });

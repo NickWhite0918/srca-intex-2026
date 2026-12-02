@@ -813,6 +813,10 @@ body.embed h1{font-size:1.8rem}
 }
 @keyframes ac-sun-turn{to{rotate:360deg}}
 
+/* CRM: inquiries with no staff reply after 5 business days. */
+.tag.overdue{background:#fbe9e7;color:#8e1b1b;font-weight:700}
+.crm-card-top{display:flex;flex-wrap:wrap;gap:6px}.crm-card-top .tag{white-space:nowrap;margin:0}
+
 /* Sync conflict comparison (/admin/conflicts/:id). */
 .conflict-compare th[scope=row]{width:22%;font-weight:650}
 .conflict-compare tr.is-different td,.conflict-compare tr.is-different th{background:#fff8e1}
@@ -938,7 +942,3 @@ body.embed h1{font-size:1.8rem}
 .editor-ai-panel [data-code-files] pre{max-height:320px;overflow:auto;white-space:pre;font-size:11px;background:#f0f5f2;padding:10px}.editor-ai-panel [data-code-files] summary{overflow-wrap:anywhere;font-size:12px}.editor-ai-panel [data-code-status]{white-space:pre-wrap}
 .editor-ai-panel[hidden]{display:none}.editor-ai-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.editor-ai-panel label{display:block;margin:12px 0 5px;font-weight:650}.editor-ai-panel input:not([type=checkbox]),.editor-ai-panel select,.editor-ai-panel textarea{width:100%;box-sizing:border-box;font:inherit;min-height:40px;padding:8px;border:1px solid #8ea9a1;border-radius:6px;background:#fff;color:#173c35}.editor-ai-panel button{font:inherit;padding:8px 10px;margin:8px 5px 2px 0;min-height:40px}.editor-ai-panel button:disabled{opacity:.6}.editor-ai-panel .editor-ai-consent{display:flex;align-items:flex-start;gap:8px;font-weight:400}.editor-ai-consent input{margin-top:4px;flex:none}.editor-ai-hint{font-size:12px;color:#405e57;margin:10px 0}.editor-ai-panel details{border-block:1px solid #d5e0dc;padding:10px 0}.editor-ai-panel summary{cursor:pointer;font-weight:650}.editor-ai-chat{max-height:210px;overflow:auto;overflow-wrap:anywhere}.editor-ai-chat p{padding:10px;background:#f0f5f2;border-radius:7px;margin:8px 0;white-space:pre-wrap}.editor-ai-before{padding:10px;background:#f2f2ec;white-space:pre-wrap;overflow-wrap:anywhere}.editor-ai-panel [data-ai-status]{white-space:pre-wrap}.editor-ai-panel .error{color:#9c2923}.editor-ai-panel [data-ai-proposal]{border-top:1px solid #d5e0dc;margin-top:12px;padding-top:12px}
 @media(max-width:600px){.editor-ai-panel{inset:8px;width:auto;max-height:none;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));z-index:250}.editor-ai-panel input,.editor-ai-panel select,.editor-ai-panel textarea{font-size:16px}.editor-ai-heading{position:sticky;top:-16px;background:white;padding:8px 0;z-index:1}}
-
-/* CRM: inquiries with no staff reply after 5 business days. */
-.tag.overdue{background:#fbe9e7;color:#8e1b1b;font-weight:700}
-.crm-card-top{display:flex;flex-wrap:wrap;gap:6px}.crm-card-top .tag{white-space:nowrap;margin:0}
