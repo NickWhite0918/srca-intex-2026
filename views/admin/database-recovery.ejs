@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+<div class="compact-heading">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1>Database backup &amp; restore</h1>
+    <p>Use an RDS snapshot to verify that SRCA can recover to an earlier database version.</p>
+  </div>
+  <a href="/admin/guide">Back to Guide &amp; settings</a>
+</div>
+
+<section class="compact-panel" aria-labelledby="snapshot-demo">
+  <h2 id="snapshot-demo">Run a restore demonstration</h2>
+  <ol>
+    <li><strong>Take a snapshot.</strong> In AWS RDS (Ohio), select the SRCA database and choose <strong>Actions → Take snapshot</strong>. Wait for <strong>Available</strong>. To show a schema change being reversed, use an available snapshot from before the migration.</li>
+    <li><strong>Restore into a second instance.</strong> In <strong>Snapshots</strong>, select the snapshot and choose <strong>Actions → Restore snapshot</strong>. Use a distinct name such as <code>srca-restore-demo</code>. Match the source VPC, private database subnet group and approved database security group. Set public access to <strong>No</strong>.</li>
+    <li><strong>Verify the recovery.</strong> Wait for the restored instance to be <strong>Available</strong>. Connect to its endpoint using the team's authorized Session Manager tunnel with TLS verification. Compare the migration list with the live database using the read-only query below.</li>
+    <li><strong>Close the exercise.</strong> Record the snapshot ID, restore status, and comparison. Close the tunnel. Have the AWS operator remove the demo instance when the team is done with it to stop instance charges.</li>
+  </ol>
+  <p><a class="button" href="https://us-east-2.console.aws.amazon.com/rds/home?region=us-east-2#snapshots-list:" rel="noreferrer">Open RDS snapshots in AWS</a></p>
+  <p>The console uses your own AWS authorization. Restoring creates a billable instance with a separate endpoint.</p>
+</section>
+
+<section class="compact-panel" aria-labelledby="compare-databases">
+  <h2 id="compare-databases">Compare the live and restored versions</h2>
+  <pre><code>SELECT name, migration_time
+FROM public.knex_migrations
+ORDER BY id DESC
+LIMIT 5;
+
+SELECT to_regclass('public.metric_observation') AS worksheet_table;</code></pre>
+  <p>For a pre-worksheet snapshot, the restored copy should show the earlier migration history and a null worksheet table. The live database should still show the newer migration and the table. Keep database endpoints, credentials, and client records out of demonstration screenshots.</p>
+</section>
+
+<section class="compact-panel" aria-labelledby="live-recovery">
+  <h2 id="live-recovery">Recover the live app during an incident</h2>
+  <p>Validate a private restored instance first. The AWS operator and app owner then coordinate a maintenance window, stop writes, account for records created after the snapshot, and switch the app to the verified endpoint and matching app release. Check app readiness and the affected workflows before reopening writes.</p>
+  <p><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html" rel="noreferrer">AWS guide to restoring a DB snapshot</a></p>
+</section>
+<%- include('../partials/footer') %>

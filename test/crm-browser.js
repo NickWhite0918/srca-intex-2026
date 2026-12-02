@@ -132,7 +132,7 @@ async function main() {
         await page.getByRole('link', { name: 'Review permanent deletion' }).click();
         await page.locator('input[name="confirm_email"]').fill(leadEmail);
         await page.getByRole('button', { name: 'Permanently delete contact and history' }).click();
-        await page.getByRole('heading', { name: 'CRM pipeline', exact: true }).waitFor();
+        await page.waitForURL(url => url.pathname === '/admin/contacts' && url.searchParams.get('archive') === 'archived');
         assert.equal((await db('contacts').where({ id: contact.id })).length, 0);
         assert.deepEqual(pageErrors, []);
         report.push({ profile: profile.name, passed: ['MFA login', 'create', 'notes', 'related people', 'stage movement', 'failed request', 'stale session', 'refresh persistence', 'archive/reopen', 'confirmed deletion'] });

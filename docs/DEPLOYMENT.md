@@ -199,3 +199,8 @@ At 18:56 UTC, AWS reported **Ready / Green / Ok** on the matching version with s
 Reused nine focused local checks and signed-in desktop/iPhone WebKit feature flows with mocked providers. GitHub syntax, all 63 unit/integration tests and dependency audit passed; its broader CRM browser job timed out during navigation. Current main also had a browser-job timeout during sign-in. The broader browser job is not claimed as passing. Real provider/model/billing acceptance and physical-phone acceptance remain with the team. See [setup and billing limits](EDITOR-AI.md).
 
 Rollback application version: **inline-79fbe0a-20261202**. ChatGPT subscription sharing remains pending hosted-app eligibility; this panel uses personal API keys. This documentation follow-up needs no rollout.
+
+
+## AI error guidance deployed — December 2, 2026
+
+PR #47 merged as d1229163600ebb8609467e7ae19a2b618026433a and deployed as **ai-errors-d122916-20261202**. Bundle key srca/ai-errors-d122916-20261202.zip, 2,933,877 bytes, SHA-256 c223bc652c5b5b92fbb959b55a1b80f6ed1f9e45d91d85e451f21269501c8f73. At 20:20 UTC, AWS reported Ready / Green / Ok; HTTPS readiness returned 200 and anonymous AI accounts returned 401. No migration, dependency, IAM or capacity change; no paid provider calls. The underlying cause of the reported API failure remains unknown until the user retries. Rollback version: ai-558b46d-20261202.
