@@ -1,0 +1,4 @@
+<%- include('partials/header') %>
+<section class="auth-panel"><p class="eyebrow">PASSWORD RESET</p><h1>Reset your password.</h1><p>Your administrator sent you a private link to choose a new password.</p>
+<form method="post" action="/staff/reset/open" id="open-reset"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>Reset code<input name="token" id="reset-token" autocomplete="off" required minlength="43" maxlength="43" aria-describedby="reset-help"></label><p id="reset-help" class="muted">Use your private reset link. If JavaScript is off, paste only the code after # in that link.</p><button class="button">Open reset link</button></form>
+<p id="reset-status" role="status"></p></section><script src="<%= asset('staff-reset.js') %>" defer></script><%- include('partials/footer') %>

@@ -122,4 +122,55 @@ async function accept(db, token, password, confirmation) {
     return id;
   });
 }
-module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept };
+// ---- Password resets: an admin creates a private one-time link (24 hours) and sends it to the person.
+// Completing it sets a new password, signs the account out everywhere (auth_version), clears any lockout and,
+// if requested, clears the authenticator so the person enrolls a new one at their next sign-in.
+const invalidReset = () => fail('This password reset link is invalid, expired or already used. Ask an administrator for a new link.', 400);
+function checkPasswordChoice(password, confirmation) {
+  if (typeof password !== 'string' || password.length < 12 || password.length > 200) throw fail('Choose a password between 12 and 200 characters.');
+  if (password !== confirmation) throw fail('The passwords must match.');
+}
+async function createReset(db, actor, id, input = {}) {
+  const resetMfa = input.reset_mfa === 'yes';
+  const token = crypto.randomBytes(32).toString('base64url');
+  const row = await transaction(db, async tx => {
+    await administrator(tx, actor);
+    const target = await tx('staff_users').where({ id: v.uuid(id) }).forUpdate().first();
+    if (!target) throw fail('Staff account not found.', 404);
+    if (target.id === actor.id) throw fail('Ask another administrator to reset your own password.');
+    if (!target.active) throw fail('Restore this account’s access before resetting its password.');
+    // Only the newest link works: creating one revokes any earlier unused link for this person.
+    await tx('staff_password_resets').where({ staff_id: target.id }).whereNull('used_at').whereNull('revoked_at').update({ revoked_at: tx.fn.now(), revoked_by: actor.id });
+    const [created] = await tx('staff_password_resets').insert({ id: crypto.randomUUID(), staff_id: target.id, token_hash: tokenHash(token), reset_mfa: resetMfa,
+      created_by: actor.id, expires_at: tx.raw("now() + interval '24 hours'") }).returning(['id', 'expires_at', 'reset_mfa']);
+    await audit(tx, actor.id, 'staff.password_reset_created', 'staff', target.id, { reset_mfa: resetMfa });
+    return { ...created, display_name: target.display_name, email: target.email };
+  });
+  return { ...row, token };
+}
+async function lookupReset(db, token) {
+  if (!validToken(token)) throw invalidReset();
+  const row = await db('staff_password_resets as r').join('staff_users as u', 'u.id', 'r.staff_id')
+    .where({ 'r.token_hash': tokenHash(token), 'u.active': true }).whereNull('r.used_at').whereNull('r.revoked_at').where('r.expires_at', '>', db.fn.now())
+    .select('r.id', 'r.staff_id', 'r.reset_mfa', 'r.expires_at', 'u.display_name', 'u.email').first();
+  if (!row) throw invalidReset();
+  return row;
+}
+async function completeReset(db, token, password, confirmation) {
+  checkPasswordChoice(password, confirmation);
+  // Reject bad links before expensive hashing, and check again under the lock.
+  await lookupReset(db, token);
+  const encoded = await hashPassword(password);
+  return transaction(db, async tx => {
+    await lockStaff(tx);
+    const reset = await lookupReset(tx, token);
+    const user = await tx('staff_users').where({ id: reset.staff_id }).forUpdate().first();
+    const changes = { password_hash: encoded, auth_version: user.auth_version + 1, version: user.version + 1, failed_attempts: 0, locked_until: null };
+    if (reset.reset_mfa) Object.assign(changes, { mfa_secret: null, mfa_last_counter: null });
+    await tx('staff_users').where({ id: user.id }).update(changes);
+    await tx('staff_password_resets').where({ id: reset.id }).update({ used_at: tx.fn.now() });
+    await audit(tx, user.id, 'staff.password_reset_completed', 'staff', user.id, { reset_mfa: reset.reset_mfa });
+    return { id: user.id, authVersion: user.auth_version + 1 };
+  });
+}
+module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset };

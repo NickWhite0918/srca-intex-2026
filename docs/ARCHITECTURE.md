@@ -40,7 +40,7 @@ The field POST accepts `id`, `initiativeId`, `type`, `date`, typed metrics, GPS 
 
 Migration `202612010006_consent_privacy_integration` adds policy-version records to inquiries and pitches, newsletter opt-in timestamps, child/guardian and versioned photo consent, plus `story_consents` connected to existing content-publishing story items. Relationships use foreign keys and surrogate keys. Multi-selects are join tables. Scalar metrics are explicit typed columns. Money uses fixed precision and the field business form labels revenue as SBD.
 
-The executable schema is the migration history. `npm run db:sql` exports the current foundation create-and-populate SQL for a **new empty** database; it does not replace incremental migrations on an existing database. The final 1NF→2NF→3NF workbook, surrogate-key tab, and detailed ERD remain separate IS 402 deliverables; this starter schema does not claim that process is complete.
+[ERD.md](ERD.md) is a generated diagram of every current table, column, key and relationship (`node scripts/erd.js <database-url>`). The executable schema is the migration history. `npm run db:sql` exports the current foundation create-and-populate SQL for a **new empty** database; it does not replace incremental migrations on an existing database. The final 1NF→2NF→3NF workbook, surrogate-key tab, and detailed ERD remain separate IS 402 deliverables; this starter schema does not claim that process is complete.
 
 People-served totals sum service reports, not unique persons. Visits count approved visit entries. Business employee/revenue displays use the most recent approved dated report, not a sum of snapshots. Public locations are initiative-level coordinates rounded to two decimals in outgoing map links; private entry GPS never goes into the public pages. Staff notes and consent names stay private.
 
@@ -82,7 +82,11 @@ Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, repl
 
 [Roles and record access](ROLES.md) describes the incremental permission schema, fixed Admin bypass, custom roles/personal exceptions, read-only role preview, SQL-scoped CRM/donor/field reads, transactional authorization, named lead collaborators, internal donor directory and contact-permission-gated Slack onboarding. Server guards and queries enforce access independently of navigation. No new identity provider or framework is introduced.
 
+[Admin navigation](ADMIN-NAVIGATION.md) groups related staff tools into permission-filtered sections and tabs. It reuses existing routes and access checks, preserves public/field navigation and requires no migration. Navigation visibility never grants record or action access.
+
 ## December 1 integration
+
+The subsequent team release integrates PRs #27–#35 (all current Nick/Jackson updates, excluding Tye's separate UI/logo work). It retains the permission-aware admin sections alongside the newer scoped Overview, password recovery, sponsorship designations, editable consent text, field offline fixes and response compression. Incremental migrations 011 (content key uniqueness per kind), 012 (nullable donation designation) and 013 (staff password-reset links) follow migration 010. See [staff recovery](STAFF.md), [donations](DONATIONS.md), [navigation](ADMIN-NAVIGATION.md) and the regenerated schema/ERD. No website roles or lead assignments are changed.
 
 Teammate PRs #20/#21/#22 are adapted to capability-based access. New migrations 008 (page photos), 009 (resumable uploads/conflict decisions), and 010 (role deletion metadata) run after the existing 007 permissions migration. Original unapplied PR timestamps were renumbered; do not run the old files. PR #24 privacy/consent work is consolidated into migration 006 and the existing content_items/content_revisions/story_consents(content_item_id) workflow, with optional approved field-entry linkage. No parallel stories table is installed. Existing stories can remain unlinked. Historical consent versions stay unchanged.
 

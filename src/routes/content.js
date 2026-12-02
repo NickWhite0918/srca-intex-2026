@@ -8,6 +8,7 @@ const { createSitePhotos, readAdjustments } = require('../site-photos');
 const v = require('../validation');
 const content = require('../content');
 const access=require('../access');
+const { contentSection } = require('../admin-navigation');
 const allStaff=access.requirePermission('content.view');
 const editors=access.requirePermission('content.edit');
 const publishers=access.requirePermission('content.publish');
@@ -72,7 +73,7 @@ function mountContent(app, { db, storage }) {
   }
 
   app.get('/admin/content', allStaff, async (req, res) => {
-    res.render('admin/content', { title: 'Site content', ...(await publishing.listContent(db)), states: publishing.STATE_LABELS });
+    res.render('admin/content', { title: 'Site content', contentSection: contentSection(req.query.section), ...(await publishing.listContent(db)), states: publishing.STATE_LABELS });
   });
   app.get('/admin/content/page/:key/edit', allStaff, async (req, res) => {
     const section = publishing.PAGE_SECTIONS[req.params.key];
@@ -119,6 +120,7 @@ function mountContent(app, { db, storage }) {
       }
       return json ? res.json({ redirect: keep(res, target) }) : res.redirect(303, keep(res, target));
     } catch (error) {
+      if (!error.status) console.error(JSON.stringify({ event: 'content.photo_save_failed', slot: slot.key, message: error.message }));
       if (json) return res.status(error.status || 500).json({ error: error.status ? error.message : 'We couldn’t save the photo. Please try again.' });
       if (!error.fieldErrors) throw error;
       return editorView(req, { item, kind: 'photo', key: slot.key, label: slot.label, values: { ...(latest?.fields || {}), ...readAdjustments(body), alt: String(body.alt || '').slice(0, 300) }, errors: error.fieldErrors, status: 400, res });

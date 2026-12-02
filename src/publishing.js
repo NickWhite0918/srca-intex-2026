@@ -41,8 +41,10 @@ function readFields(kind, key, body, options = {}) {
         const sent = body[f.name] === undefined ? (options.previous?.[f.name] ?? f.default ?? '') : body[f.name];
         const value = v.text(sent ?? '', what, f.max, !f.optional);
         if (f.email && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error();
+        if (f.amount && !(/^\d{1,6}$/.test(value.replace(/[$,\s]/g, '')) && Number(value.replace(/[$,\s]/g, '')) >= 1 && Number(value.replace(/[$,\s]/g, '')) <= 100000)) throw new Error();
+        if (f.amount) return String(Number(value.replace(/[$,\s]/g, '')));
         return f.email ? value.toLowerCase() : value;
-      }, f.email ? `Enter a valid email for ${what}, or leave it empty.` : f.optional ? `Use up to ${f.max.toLocaleString('en-US')} characters for ${what}.` : `Enter the ${what} (up to ${f.max.toLocaleString('en-US')} characters).`);
+      }, f.amount ? `Enter the ${what} as whole dollars from 1 to 100,000, for example 150.` : f.email ? `Enter a valid email for ${what}, or leave it empty.` : f.optional ? `Use up to ${f.max.toLocaleString('en-US')} characters for ${what}.` : `Enter the ${what} (up to ${f.max.toLocaleString('en-US')} characters).`);
     }
   } else if (kind === 'photo') {
     // The original and the cropped photo are produced by the server (src/site-photos.js); only the
@@ -139,7 +141,7 @@ async function itemFor(tx, user, kind, key) {
     label = PHOTO_SLOTS[key].label;
   } else throw fail('Content not found.', 404);
   const item = { id: randomUUID(), kind, key, label, initiative_id: initiativeId, created_by: user.id };
-  await tx('content_items').insert(item).onConflict('key').ignore();
+  await tx('content_items').insert(item).onConflict(['kind', 'key']).ignore();
   return tx('content_items').where({ kind, key }).first();
 }
 
@@ -154,7 +156,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
         const { errors } = readFields('story', null, body);
         if (errors.title) throw fail(errors.title);
         key = slugify(body.title);
-        if (await tx('content_items').where({ key }).first()) key = `${key}-${randomUUID().slice(0, 6)}`;
+        if (await tx('content_items').where({ kind: 'story', key }).first()) key = `${key}-${randomUUID().slice(0, 6)}`;
         item = { id: randomUUID(), kind, key, label: body.title.trim().slice(0, 120), created_by: user.id };
         await tx('content_items').insert(item);
         item = await tx('content_items').where({ id: item.id }).forUpdate().first();

@@ -3,7 +3,7 @@
   <% if (gift) { const amount = (gift.amount_cents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); %>
   <p class="eyebrow"><%= t('donate-thanks.gift-received', 'GIFT RECEIVED') %></p>
   <h1><%= t('donate-thanks.thank-you-for-your-gift', 'Thank you for your gift.') %></h1>
-  <p class="lead" role="status">Your <%= gift.frequency === 'monthly' ? 'monthly ' : '' %>gift of <strong>$<%= amount %></strong><%= gift.frequency === 'monthly' ? ' a month' : '' %> helps keep children in school, build clean water and create local jobs in the Solomon Islands.</p>
+  <p class="lead" role="status">Your <%= gift.frequency === 'monthly' ? 'monthly ' : '' %>gift of <strong>$<%= amount %></strong><%= gift.frequency === 'monthly' ? ' a month' : '' %><% if (gift.designation) { %> sponsors <strong><%= gift.designation.charAt(0).toLowerCase() + gift.designation.slice(1) %></strong> for a family in the Solomon Islands.<% } else { %> helps keep children in school, build clean water and create local jobs in the Solomon Islands.<% } %></p>
   <% if (!gift.livemode) { %><p class="give-test"><%= t('donate-thanks.this-was-a-test-mode', 'This was a test-mode gift. No real money was charged.') %></p><% } %>
   <p>Stripe will email your receipt<%= gift.donor_email ? ` to ${gift.donor_email}` : '' %>. <%= gift.frequency === 'monthly' ? 'You can cancel a monthly gift anytime by contacting our team.' : '' %></p>
   <% } else { %>

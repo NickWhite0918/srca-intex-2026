@@ -49,7 +49,7 @@
         <label id="field-experience"><%= t('pitch.have-you-worked-a-job', 'Have you worked a job or run a business before?') %> <span class="optional"><%= t('pitch.optional-7', '(optional)') %></span><textarea name="experience" rows="3" maxlength="1000" <%- invalid('experience') %>><%= val('experience') %></textarea><%- problem('experience') %></label>
       </fieldset>
 
-      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span>I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them. <a href="/privacy#notice-version">Privacy notice <%= privacyNoticeVersion %></a>.</span></label><%- problem('consent') %>
+      <label class="check" id="field-consent"><input type="checkbox" name="consent" value="yes" required <%- invalid('consent') %>><span><%= t('pitch.i-agree-that-srca-may', 'I agree that SRCA may store my idea and contact me about it. SRCA keeps pitches private and does not publish them.') %> <a href="/privacy#notice-version"><%= t('pitch.privacy-notice', 'Privacy notice') %> <%= privacyNoticeVersion %></a>.</span></label><%- problem('consent') %>
       <button class="button"><%= t('pitch.send-my-idea', 'Send my idea →') %></button>
     </form>
   </div>

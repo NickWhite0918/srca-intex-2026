@@ -1,0 +1,8 @@
+<% const workspaceNav = adminNavigation(user, path, locals.adminQuery, locals.kind || locals.record?.item?.kind); %>
+<header class="workspace-header">
+  <div class="workspace-top"><a class="brand" href="/admin"><img src="/assets/images/logo-mark.webp" width="38" height="40" alt=""><span>SRCA<small>Staff workspace</small></span></a>
+    <div class="workspace-account"><a href="/">View website ↗</a><% if(can('content.edit') && !rolePreview){ %><form method="post" action="/admin/edit-mode"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="return_to" value="/"><button class="text-button">Edit website: <%= locals.editMode ? 'On' : 'Off' %></button></form><% } %><span><%= user.display_name %> · <%= user.role_name || user.role %></span><form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="text-button">Sign out</button></form></div>
+  </div>
+  <nav class="workspace-sections" aria-label="Staff sections"><a href="/admin"<%- path === '/admin' ? ' aria-current="page"' : '' %>>Overview</a><% for(const group of workspaceNav.groups){ %><a href="<%= group.href %>"<%- group.active ? ' aria-current="location"' : '' %>><%= group.label %></a><% } %></nav>
+</header>
+<% if(workspaceNav.current){ %><div class="workspace-context"><p class="workspace-label"><%= workspaceNav.current.label %></p><nav class="workspace-tabs" aria-label="<%= workspaceNav.current.label %> pages"><% for(const tab of workspaceNav.current.tabs){ %><a href="<%= tab.href %>"<%- tab.active ? ' aria-current="page"' : '' %>><%= tab.label %></a><% } %></nav></div><% } %>
