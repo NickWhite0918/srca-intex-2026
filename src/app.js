@@ -24,7 +24,8 @@ const inlineCopy = require('./inline-copy');
 const publishing = require('./publishing');
 const { mountInlineCopy } = require('./routes/inline-copy');
 const { mountEditorAi } = require('./routes/editor-ai');
-const { createEditorAi } = require('./editor-ai');
+const { createEditorAi, EditorAiError } = require('./editor-ai');
+const { mountSiteChanges } = require('./routes/site-changes');
 
 // Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
 // so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
@@ -53,7 +54,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, editorAi = createEditorAi(), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), siteGithub, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -150,6 +151,7 @@ function createApp({ config, db, editorAi = createEditorAi(), external = createE
   const storage = createStorage(config);
   mountInlineCopy(app,{db});
   mountEditorAi(app,{db,config,editorAi});
+  mountSiteChanges(app,{db,config,editorAi,siteGithub});
   mountAuth(app, { db, config });
   mountRoles(app, { db });
   mountRelationships(app, { db });
@@ -162,9 +164,10 @@ function createApp({ config, db, editorAi = createEditorAi(), external = createE
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     const status = error.status || (['23503', '23505', '23514', '22P02'].includes(error.code) ? 400 : 500);
-    const message = status < 500 ? error.message : 'We could not complete this request. Please try again.';
+    const safeAiError=(req.path==='/api/content/ai/suggest'||req.path.startsWith('/api/content/ai/code/'))&&error instanceof EditorAiError;
+    const message = status < 500 || safeAiError ? error.message : 'We could not complete this request. Please try again.';
     if (status >= 500) console.error(JSON.stringify({ event: 'request.failed', code: error.code || error.name }));
-    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message });
+    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message, ...(safeAiError?{code:error.reason}:{}) });
     res.status(status).render('message', { title: status === 409 ? 'Review needed' : 'Please check your request', message });
   });
   return { app, sessionStore: { close: async () => { await sessionStore.close(); await sessionPool.end(); } } };

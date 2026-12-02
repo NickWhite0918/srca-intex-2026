@@ -1,5 +1,7 @@
 # Personal AI accounts in edit mode
 
+The instructions below describe **wording mode**. The new **Code, design & features** section can propose application code in GitHub and, after explicit approval by an edit-mode user, deploy through AWS. It needs separate owner integration setup and has broader access/cost limits: see [SITE-CHANGES.md](SITE-CHANGES.md). Wording mode retains its existing record, publication and Admin-interface restrictions.
+
 Editors can open **Ask AI** in edit mode, choose OpenAI, Claude or Gemini, and connect their own API key. This is API access, not chat-subscription login. Each request can charge that editor's provider account, including retries they choose to send. SRCA supplies no fallback project key. Subscription-included credits and provider free tiers depend on the editor's account and billing settings.
 
 ## Demo path
@@ -41,3 +43,7 @@ Official contracts checked December 2, 2026: [OpenAI Responses](https://develope
 Nick authorized personal paid API accounts. This pass implements those connections; it does not enroll SRCA in any provider program. Embedded ChatGPT subscription sharing for this remotely hosted site still requires eligibility/partner access: [OpenAI overview](https://developers.openai.com/siwc/token-sharing-open-source). Claude [Linked billing](https://support.claude.com/en/articles/18467148-use-your-claude-platform-account-in-a-third-party-app) is separate API billing and cannot use subscription-included API credits; eligible [included credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) can cover direct API-key calls. No unsupported chat-login token reuse is implemented.
 
 All automated provider calls use mocks, never paid accounts. Unit/API checks exercise adapter requests, malformed/errors/refusals, key encryption/expiry/isolation, access/CSRF, private inputs, version conflicts, draft-only changes and request limits. Signed-in desktop/iPhone WebKit flows cover the panel, connection, preview, edited draft, refresh/public isolation, errors, switching and disconnect. A real request from each provider with the editor's own key, current model entitlement and billing remains acceptance work; no physical-phone or new accessibility score is claimed. No production rollout is implied by passing local checks.
+
+## Troubleshooting provider errors
+
+Connected means the key is saved for this sign-in; it does not confirm provider credit or model access. Sanitized errors now distinguish rejected keys, billing quota, model access, rate limits, request-format problems, incomplete results and suggestions exceeding a field's character limit. The global API handler exposes only errors constructed by the AI module on the suggestion route; unexpected errors remain generic. Raw provider messages, keys and account details are never returned. Nick's first reported OpenAI/GPT-5.4 mini failure displayed the old generic error; its underlying cause has not yet been established. Ten focused checks pass, including actual HTTP-response tests for safe billing/length messages and suppression of unexpected private errors. No paid provider request was made for this fix.
