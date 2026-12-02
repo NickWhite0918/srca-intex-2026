@@ -1,6 +1,6 @@
 <div class="form-grid">
-<label>Name<input name="display_name" maxlength="120" value="<%= person.display_name || '' %>" required></label>
-<label>Role / job title<input name="organization_role" maxlength="150" value="<%= person.organization_role || '' %>"></label>
-<label>Email<input type="email" name="email" maxlength="254" value="<%= person.email || '' %>"></label>
-<label>Phone<input type="tel" name="phone" maxlength="60" value="<%= person.phone || '' %>"></label>
-</div><p class="muted">Provide an email or phone number. Related people share this contact’s owner and pipeline stage.</p>
+<label><%- ui('ui-admin-partials-person-fields.s-dcd1d5223f73', "Name") %><input name="display_name" maxlength="120" value="<%= person.display_name || '' %>" required></label>
+<label><%- ui('ui-admin-partials-person-fields.s-769c651067d1', "Role / job title") %><input name="organization_role" maxlength="150" value="<%= person.organization_role || '' %>"></label>
+<label><%- ui('ui-admin-partials-person-fields.s-969ccbd3cf63', "Email") %><input type="email" name="email" maxlength="254" value="<%= person.email || '' %>"></label>
+<label><%- ui('ui-admin-partials-person-fields.s-63dceb8800b2', "Phone") %><input type="tel" name="phone" maxlength="60" value="<%= person.phone || '' %>"></label>
+</div><p class="muted"><%- ui('ui-admin-partials-person-fields.s-653b422417e5', "Provide an email or phone number. Related people share this contact’s owner and pipeline stage.") %></p>

@@ -1,0 +1,12 @@
+<div class="edit-mode-banner" data-inline-controls data-csrf="<%= csrf %>" data-can-publish="<%= user.role==='admin' %>">
+  <strong>EDIT MODE IS ON</strong><span>Click wording to edit it.</span>
+  <button type="button" data-inline-browse aria-pressed="false">Browse / use forms</button>
+  <% if(locals.wordingPage){ %><button type="button" class="edit-all" data-edit-all="page:copy-<%= wordingPage %>" data-edit-label="All wording on this page">All page wording</button><% } %>
+  <form method="post" action="/admin/edit-mode"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="return_to" value="<%= path %>"><button>Exit edit mode</button></form>
+</div>
+<div class="inline-editor-bar" data-inline-controls hidden aria-label="Text editing controls">
+  <span data-inline-description></span><span data-inline-status role="status" aria-live="polite"></span>
+  <button type="button" data-inline-save>Save draft</button>
+  <% if(user.role==='admin'){ %><button type="button" data-inline-publish>Publish text</button><% } %>
+  <a data-inline-review href="/admin/content">Draft & history</a><button type="button" data-inline-cancel>Cancel</button>
+</div>

@@ -10,7 +10,7 @@
 // - Stories need recorded consent to publish, and their photo must pass the same approval and consent
 //   checks as every other public photo (publicPhotos), both when publishing and every time it is shown.
 const access=require('./access');
-async function authorized(tx,user,key){const current=await access.current(tx,user);if(!access.can(current,key))throw fail('Your role does not allow this content action.',403);}
+async function authorized(tx,user,key){const current=await access.current(tx,user);if(!access.can(current,key))throw fail('Your role does not allow this content action.',403);return current;}
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
@@ -90,7 +90,7 @@ async function storyHasActiveConsent(db, itemId) {
 async function addStoryConsent(db, user, itemId, body) {
   const consent = readStoryConsent(body);
   await db.transaction(async tx => {
-    await authorized(tx,user,"content.edit");
+    user=await authorized(tx,user,"content.edit");
     const item = await tx('content_items').where({ id: itemId, kind: 'story' }).forUpdate().first();
     if (!item) throw fail('Story not found.', 404);
     await tx('story_consents').insert({ id: randomUUID(), content_item_id: item.id, person_name: consent.personName,
@@ -103,7 +103,7 @@ async function addStoryConsent(db, user, itemId, body) {
 async function withdrawStoryConsent(db, user, consentId) {
   v.uuid(consentId);
   await db.transaction(async tx => {
-    await authorized(tx,user,"content.edit");
+    user=await authorized(tx,user,"content.edit");
     const consent = await tx('story_consents').where({ id: consentId }).forUpdate().first();
     if (!consent) throw fail('Story consent not found.', 404);
     if (!consent.withdrawn_at) await tx('story_consents').where({ id: consent.id }).update({ withdrawn_at: tx.fn.now(), withdrawn_by: user.id });
@@ -114,10 +114,11 @@ async function withdrawStoryConsent(db, user, consentId) {
 // Story fields that are private to staff and never sent to public pages.
 const publicStoryFields = fields => ({ title: fields.title, summary: fields.summary, body: fields.body, pillar_id: fields.pillar_id, photo_id: fields.photo_id });
 
-async function lockItem(tx, id, version) {
+async function lockItem(tx, id, version, user) {
   v.uuid(id);
   const item = await tx('content_items').where({ id }).forUpdate().first();
   if (!item) throw fail('Content not found.', 404);
+  if (PAGE_SECTIONS[item.key]?.adminOnly && user?.role !== 'admin') throw fail('Only Admin can change staff-interface wording.',403);
   if (item.version !== Number.parseInt(version, 10)) throw fail('Someone else changed this content. Refresh the page and review the latest version.', 409);
   return item;
 }
@@ -126,6 +127,7 @@ const latestRevision = (tx, itemId) => tx('content_revisions').where({ item_id: 
 
 // Finds the content item for a page section or business, creating it on first edit.
 async function itemFor(tx, user, kind, key) {
+  if (PAGE_SECTIONS[key]?.adminOnly && user.role !== 'admin') throw fail('Only Admin can change staff-interface wording.',403);
   const existing = await tx('content_items').where({ kind, key }).first();
   if (existing) return existing;
   let label, initiativeId = null;
@@ -148,9 +150,9 @@ async function itemFor(tx, user, kind, key) {
 // Saves a new draft revision. `version` is the item version the editor started from (0 for a new item).
 async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
   return db.transaction(async tx => {
-    await authorized(tx,user,"content.edit");
+    user=await authorized(tx,user,"content.edit");
     let item;
-    if (itemId) item = await lockItem(tx, itemId, body.version);
+    if (itemId) item = await lockItem(tx, itemId, body.version, user);
     else {
       if (kind === 'story') {
         const { errors } = readFields('story', null, body);
@@ -163,7 +165,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
       } else {
         // A section or business that was never edited starts at version 1, which is what its editor form sends.
         item = await itemFor(tx, user, kind, key);
-        item = await lockItem(tx, item.id, body.version);
+        item = await lockItem(tx, item.id, body.version, user);
       }
     }
     const latest = await latestRevision(tx, item.id);
@@ -175,7 +177,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
     if (item.kind === 'story' && fields.title !== item.label) await tx('content_items').where({ id: item.id }).update({ label: fields.title });
     await touch(tx, item);
     await audit(tx, user.id, 'content.draft_saved', 'content_item', item.id, { number: revision.number });
-    return { itemId: item.id, number: revision.number };
+    return { itemId: item.id, number: revision.number, version: item.version + 1 };
   });
 }
 
@@ -183,8 +185,8 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
 // draft can never be published over newer work.
 async function changeState(db, user, itemId, body, action) {
   return db.transaction(async tx => {
-    await authorized(tx,user,action==='submit'?'content.edit':'content.publish');
-    const item = await lockItem(tx, itemId, body.version);
+    user=await authorized(tx,user,action==='submit'?'content.edit':'content.publish');
+    const item = await lockItem(tx, itemId, body.version, user);
     const revision = await latestRevision(tx, item.id);
     const number = Number.parseInt(body.number, 10);
     if (!revision || revision.number !== number) throw fail('A newer version exists. Review the latest version first.', 409);
@@ -217,8 +219,8 @@ async function changeState(db, user, itemId, body, action) {
 // profile changes stop showing. The revision stays in the history.
 async function unpublish(db, user, itemId, body) {
   return db.transaction(async tx => {
-    await authorized(tx,user,"content.publish");
-    const item = await lockItem(tx, itemId, body.version);
+    user=await authorized(tx,user,"content.publish");
+    const item = await lockItem(tx, itemId, body.version, user);
     if (!item.published_revision_id) throw fail('This content is not published.', 409);
     await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
     await tx('content_items').where({ id: item.id }).update({ published_revision_id: null });
@@ -230,8 +232,8 @@ async function unpublish(db, user, itemId, body) {
 // Restores an earlier version by copying it into a new draft. History is never rewritten.
 async function restore(db, user, itemId, body) {
   return db.transaction(async tx => {
-    await authorized(tx,user,"content.edit");
-    const item = await lockItem(tx, itemId, body.version);
+    user=await authorized(tx,user,"content.edit");
+    const item = await lockItem(tx, itemId, body.version, user);
     const number = Number.parseInt(body.number, 10);
     const source = await tx('content_revisions').where({ item_id: item.id, number }).first();
     if (!source) throw fail('Version not found.', 404);
@@ -245,24 +247,25 @@ async function restore(db, user, itemId, body) {
 }
 
 // Staff list: every page section and business (edited or not) plus every story.
-async function listContent(db) {
+async function listContent(db, user) {
   const items = await db('content_items as c').leftJoin('content_revisions as p', 'p.id', 'c.published_revision_id')
     .select('c.*', 'p.number as published_number', 'p.published_at',
       db.raw('(SELECT row_to_json(r) FROM (SELECT number, state, created_at FROM content_revisions WHERE item_id = c.id ORDER BY number DESC LIMIT 1) r) as latest'));
   const byKey = Object.fromEntries(items.map(item => [`${item.kind}:${item.key}`, item]));
   const businesses = await db('initiatives').where({ kind: 'business' }).orderBy('name').select('slug', 'name', 'active');
   return {
-    pages: Object.entries(PAGE_SECTIONS).map(([key, section]) => ({ key, ...section, item: byKey[`page:${key}`] || null })),
+    pages: Object.entries(PAGE_SECTIONS).filter(([,section])=>!section.adminOnly||user?.role==='admin').map(([key, section]) => ({ key, ...section, item: byKey[`page:${key}`] || null })),
     photos: Object.entries(PHOTO_SLOTS).map(([key, slot]) => ({ key, ...slot, item: byKey[`photo:${key}`] || null })),
     businesses: businesses.map(business => ({ ...business, item: byKey[`business:${business.slug}`] || null })),
     stories: items.filter(item => item.kind === 'story').sort((a, b) => b.updated_at - a.updated_at),
   };
 }
 
-async function getContent(db, id) {
+async function getContent(db, id, user) {
   v.uuid(id);
   const item = await db('content_items').where({ id }).first();
   if (!item) return null;
+  if(PAGE_SECTIONS[item.key]?.adminOnly && user?.role!=='admin')throw fail('Only Admin can view staff-interface wording drafts.',403);
   const revisions = await db('content_revisions as r').join('staff_users as u', 'u.id', 'r.created_by')
     .leftJoin('staff_users as s', 's.id', 'r.submitted_by').leftJoin('staff_users as p', 'p.id', 'r.published_by')
     .where('r.item_id', id).orderBy('r.number', 'desc')
@@ -322,8 +325,9 @@ async function publishedStory(db, key, preview) {
 // Loads a revision for a signed-in staff preview (?preview=<revision id>). Never used for signed-out visitors.
 async function previewRevision(db, user, id) {
   if (!access.can(user,'content.view') || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
-  return db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where('r.id', id)
+  const row = await db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where('r.id', id)
     .select('r.id', 'r.number', 'r.fields', 'r.state', 'c.id as item_id', 'c.kind', 'c.key', 'c.label', 'c.initiative_id').first();
+  return row?.kind==='page'&&PAGE_SECTIONS[row.key]?.adminOnly&&user.role!=='admin'?null:row;
 }
 
 // Where a piece of content appears on the public site (for preview and "view on site" links).

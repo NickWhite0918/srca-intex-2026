@@ -14,13 +14,17 @@ const PAGES = {
   'donate-thanks': ['Gift thank-you page', '/donate/thank-you'], shared: ['Shared footer and panels', '/'],
 };
 
-const CALL = /\bt\('([a-z0-9-]+)\.([a-z0-9-]+)',\s*'((?:[^'\\]|\\.)*)'\)/g;
+const CALL = /\b(?:t|ui)\('([a-z0-9-]+)\.([a-z0-9-]+)',\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\)/g;
+const ADMIN_PATHS = { dashboard:'/admin', contacts:'/admin/contacts', review:'/admin/review', team:'/admin/team', guide:'/admin/guide', content:'/admin/content', pitches:'/admin/pitches' };
+const WORKSPACE_WORDS = { overview:'Overview', relationships:'Donor & Partners', review:'Review', field:'Field app ↗', pitches:'Business pitches', content:'Site content', team:'Team', guide:'Guide & settings' };
+PAGES.workspace = ['Staff navigation', '/admin'];
+const adminOnly = page => page.startsWith('ui-admin-') || page === 'ui-partials-admin-navigation' || page === 'workspace';
 
 function scan(directory) {
   const files = [];
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) { if (entry.name !== 'admin') walk(full); } else if (entry.name.endsWith('.ejs')) files.push(full);
+    if (entry.isDirectory()) walk(full); else if (entry.name.endsWith('.ejs')) files.push(full);
   });
   walk(directory);
   const byPage = {};
@@ -28,12 +32,18 @@ function scan(directory) {
   for (const file of files.sort()) {
     for (const [, page, name, literal] of fs.readFileSync(file, 'utf8').matchAll(CALL)) {
       const key = `${page}.${name}`;
+      if (!PAGES[page] && page.startsWith('ui-')) {
+        const relative = path.relative(directory, file).replaceAll('\\','/').replace(/\.ejs$/, '');
+        const name = relative.split('/').at(-1), admin = adminOnly(page);
+        PAGES[page] = [`${admin?'Admin':'Site'} · ${relative.replaceAll('/',' · ').replaceAll('-',' ')}`, admin ? ADMIN_PATHS[name] || '/admin/content' : '/' + (name==='home'?'':name)];
+      }
       if (seen.has(key) || !PAGES[page]) continue;
       seen.add(key);
-      const text = literal.replace(/\\(.)/g, '$1');
+      const text = literal[0] === '"' ? JSON.parse(literal) : literal.slice(1,-1).replace(/\\(.)/g, '$1');
       (byPage[page] ||= []).push({ key, text });
     }
   }
+  byPage.workspace = Object.entries(WORKSPACE_WORDS).map(([name,text])=>({key:'workspace.'+name,text}));
   return byPage;
 }
 
@@ -49,7 +59,7 @@ function wordingSections(directory = path.join(__dirname, '../views')) {
       const preview = text.length > 60 ? `${text.slice(0, 57)}…` : text;
       return { name, copyKey: key, label: `“${preview}”`, max: Math.min(1000, Math.max(80, text.length * 3)), long: text.length > 70, default: text };
     });
-    return [`copy-${page}`, 'Page wording', `${label} · all wording`, publicPath, fields];
+    return [`copy-${page}`, adminOnly(page)?'Admin wording':'Page wording', `${label} · all wording`, publicPath, fields, {adminOnly:adminOnly(page)}];
   });
 }
 

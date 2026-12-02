@@ -1,10 +1,10 @@
 <%- include('partials/header') %>
 <article<%- edit(`story:${story.key}`, 'This story') %> class="story" aria-labelledby="story-title">
-  <p class="eyebrow"><a href="/stories"><%= t('story.stories', '← Stories') %></a><% if (story.pillar_id && content.pillars[story.pillar_id]) { %> · <%= content.pillars[story.pillar_id].name %><% } %></p>
+  <p class="eyebrow"><a href="/stories"><%- ui('story.stories', '← Stories') %></a><% if (story.pillar_id && content.pillars[story.pillar_id]) { %> · <%= content.pillars[story.pillar_id].name %><% } %></p>
   <h1 id="story-title"><%= story.title %></h1>
   <p class="lead"><%= story.summary %></p>
   <% if (story.photo) { %><img class="story-photo" src="/media/<%= story.photo.id %>" alt="<%= story.photo.alt %>" width="1000" height="667"><% } %>
   <div class="story-body preserve-lines"><%= story.body %></div>
-  <% if (story.published_at) { %><p class="muted">Published <%= formatDate(story.published_at) %>. Shared with the permission of the people in it.</p><% } %>
+  <% if (story.published_at) { %><p class="muted"><%- ui('ui-story.s-2ef42ec21d93', "Published") %> <%= formatDate(story.published_at) %><%- ui('ui-story.s-a4f1f8afa6d4', ". Shared with the permission of the people in it.") %></p><% } %>
 </article>
 <%- include('partials/footer') %>

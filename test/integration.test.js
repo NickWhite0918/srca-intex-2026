@@ -61,6 +61,48 @@ beforeEach(async () => {
 });
 after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.rm(directory, { recursive: true, force: true }); });
 
+test('inline wording saves versioned public drafts, preserves sibling fields, and publishes escaped text',async()=>{
+ await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+ const {agent,token}=await login('admin');
+ await agent.post('/admin/edit-mode').type('form').send({_csrf:token,return_to:'/admin/contacts'}).expect(303).expect('location','/admin/contacts');
+ const query={target:'page:home-hero',field:'heading'};
+ const initial=(await agent.get('/api/content/inline').query(query).expect(200)).body;
+ await agent.post('/api/content/inline').send({...query,version:initial.version,value:'No CSRF'}).expect(403);
+ await agent.post('/api/content/inline').set('X-CSRF-Token',token).send({...query,version:initial.version,value:''}).expect(400);
+ const saved=(await agent.post('/api/content/inline').set('X-CSRF-Token',token).send({...query,version:initial.version,value:'A draft <script>alert(1)</script>'}).expect(200)).body;
+ const originalLead=require('../src/publishing').PAGE_SECTIONS['home-hero'].fields.find(f=>f.name==='lead').default;
+ assert.equal((await db('content_revisions').where({id:saved.previewId}).first()).fields.lead,originalLead);
+ assert.doesNotMatch((await request(app).get('/').expect(200)).text,/A draft/);
+ const preview=(await agent.get('/?preview='+saved.previewId).expect(200)).text;assert.match(preview,/A draft &lt;script&gt;/);assert.doesNotMatch(preview,/<script>alert/);
+ await agent.post('/api/content/inline').set('X-CSRF-Token',token).send({...query,version:initial.version,value:'Stale'}).expect(409);
+ const live=(await agent.post('/api/content/inline').set('X-CSRF-Token',token).send({...query,version:saved.version,value:'Published heading',publish:true}).expect(200)).body;
+ assert.equal(live.status,'published');assert.match((await request(app).get('/').expect(200)).text,/Published heading/);
+ assert.doesNotMatch((await request(app).get('/').expect(200)).text,/data-inline-target/);
+ const [one,two]=await Promise.all(['One','Two'].map(value=>agent.post('/api/content/inline').set('X-CSRF-Token',token).send({...query,version:live.version,value})));assert.deepEqual([one.status,two.status].sort(),[200,409]);
+ await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
+test('inline wording keeps admin interfaces Admin-only and business records outside copy editing',async()=>{
+ await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+ const admin=await login('admin'),editor=await login('editor'),viewer=await login('viewer');
+ const publishing=require('../src/publishing'),section=publishing.PAGE_SECTIONS['copy-ui-admin-contacts'],field=section.fields.find(f=>f.default==='Donor & Partners');assert.ok(field);
+ const query={target:'page:'+section.key,field:field.name};
+ await editor.agent.get('/api/content/inline').query(query).expect(403);await viewer.agent.get('/api/content/inline').query({target:'page:home-hero',field:'heading'}).expect(403);
+ await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({...query,version:1,value:'Forbidden'}).expect(403);
+ await editor.agent.post('/admin/content/page/'+section.key).type('form').send({_csrf:editor.token,version:1,[field.name]:'Forbidden'}).expect(403);
+ const initial=(await admin.agent.get('/api/content/inline').query(query).expect(200)).body;
+ const saved=(await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:initial.version,value:'Relationships desk'}).expect(200)).body;
+ assert.doesNotMatch((await admin.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ assert.match((await admin.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
+ assert.doesNotMatch((await viewer.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
+ await editor.agent.get('/admin/content/'+saved.itemId).expect(403);
+ await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:saved.version,value:'Relationships desk',publish:true}).expect(200);
+ assert.match((await viewer.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ for(const target of ['contacts:any','donation:any','staff:any'])await admin.agent.get('/api/content/inline').query({target,field:'name'}).expect(404);
+ await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({target:'page:home-hero',field:'heading',version:1,value:'Editor direct publish',publish:true}).expect(403);
+ await admin.agent.post('/admin/edit-mode').type('form').send({_csrf:admin.token,return_to:'/admin/team'}).expect(303);
+ const page=(await admin.agent.get('/admin/team').expect(200)).text;assert.match(page,/data-inline-target="page:copy-ui-admin-team"/);assert.doesNotMatch(page,/data-inline[^>]*admin@example.test/);
+ await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+});
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
