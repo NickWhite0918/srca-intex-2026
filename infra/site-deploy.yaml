@@ -30,7 +30,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:NickWhite0918/srca-intex-2026:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: repo:NickWhite0918@194300630/srca-intex-2026@1478362194:ref:refs/heads/main
       Policies:
         - PolicyName: ApprovedSrcaDeployment
           PolicyDocument:
@@ -42,18 +42,39 @@ Resources:
                   - elasticbeanstalk:DescribeEnvironmentResources
                   - elasticbeanstalk:DescribeApplicationVersions
                   - ec2:DescribeInstanceCreditSpecifications
+                  - ec2:DescribeLaunchTemplates
+                  - ec2:DescribeLaunchTemplateVersions
+                  - autoscaling:DescribeAutoScalingGroups
+                  - cloudformation:ValidateTemplate
                   - rds:DescribeDBSnapshots
                 Resource: '*'
                 Condition: {StringEquals: {'aws:RequestedRegion': us-east-2}}
               - Effect: Allow
+                Action: [cloudformation:GetTemplate, cloudformation:DescribeStacks, cloudformation:DescribeStackResources, cloudformation:DescribeStackResource, cloudformation:DescribeStackEvents, cloudformation:ListStackResources, cloudformation:UpdateStack]
+                Resource: arn:aws:cloudformation:us-east-2:024505387065:stack/awseb-e-wmut2e9bjw-stack/7a941eb0-ecfb-11f1-b7af-0255f6e6d449
+              - Effect: Allow
                 Action: cloudformation:DescribeStacks
                 Resource: arn:aws:cloudformation:us-east-2:024505387065:stack/srca-intex-core/*
               - Effect: Allow
-                Action: s3:GetBucketLocation
+                Action: [s3:GetBucket*, s3:GetEncryptionConfiguration, s3:ListBucket]
                 Resource: arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065
               - Effect: Allow
-                Action: [s3:GetObject, s3:PutObject]
-                Resource: arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/srca/*
+                Action: s3:GetObjectAcl
+                Resource:
+                  - arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065
+                  - arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/*
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectAcl, s3:PutObject]
+                Resource:
+                  - arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/srca/*
+                  - arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/resources/_runtime/_embedded_extensions/srca-intex/*
+                  - arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/resources/environments/e-wmut2e9bjw/*
+              - Effect: Allow
+                Action: [s3:PutObjectAcl, s3:DeleteObject]
+                Resource: arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/resources/environments/e-wmut2e9bjw/_runtime/*
+              - Effect: Allow
+                Action: [autoscaling:SuspendProcesses, autoscaling:ResumeProcesses, autoscaling:UpdateAutoScalingGroup]
+                Resource: arn:aws:autoscaling:us-east-2:024505387065:autoScalingGroup:2b1bb292-1501-4635-9e3d-e64d0b9350a8:autoScalingGroupName/awseb-e-wmut2e9bjw-stack-AWSEBAutoScalingGroup-Nri5RSF8IqOE
               - Effect: Allow
                 Action: [elasticbeanstalk:CreateApplicationVersion, elasticbeanstalk:UpdateEnvironment]
                 Resource:
