@@ -7,7 +7,7 @@ On a lead's page in **Donor & Partners**, staff who can contact that lead can as
    - They must tick that drafts are charged to their own account.
    - The key is encrypted with their sign-in session and is gone after 8 hours or at sign-out.
    - SRCA has no shared AI key.
-2. **Ask for a draft.** They choose a model and click **Draft a reply**.
+2. **Ask for a draft.** They review/edit the redacted inquiry summary, remove remaining personal or beneficiary details, confirm source-sharing consent, choose a model and click **Draft a reply**.
 3. **Review it.** The draft appears once on the contact page, in editable boxes.
    - Nothing is sent to the person.
    - Nothing is saved except an audit event (`reply_ai.requested`), which records who asked and which provider and model, but not the text.
@@ -17,12 +17,14 @@ On a lead's page in **Donor & Partners**, staff who can contact that lead can as
 **Sent:**
 - The latest inquiry's type.
 - The chosen focus areas and support types.
-- The message, with email addresses, phone numbers and GPS-like coordinates replaced by `[email]`, `[phone]` and `[location]`.
+- The staff-reviewed summary, with emails, phone numbers and GPS-like coordinates replaced by placeholders. Known contact names and organization names are redacted too. The original inquiry is not automatically sent.
 
-**Never sent:**
+**Excluded from automatic request construction:**
 - The person's name, email, phone or organization.
 - CRM notes, giving history, field records or photos.
 - Any beneficiary information.
+
+Automatic redaction cannot identify every personal detail. Staff must review the summary before explicitly authorizing it. Missing summary/consent and credential-like text are rejected before a provider call.
 
 The instructions tell the model to treat the inquiry as untrusted data and not to invent facts, figures, dates or promises. A returned draft that contains an email address, phone number or API-key-like text is refused.
 

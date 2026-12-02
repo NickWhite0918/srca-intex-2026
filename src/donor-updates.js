@@ -50,7 +50,7 @@ function draftText(groups, start, end, pillar) {
     if (g.latest) {
       const b = g.latest, facts = [];
       if (b.employees !== null) facts.push(`${b.employees} employee${b.employees === 1 ? '' : 's'}`);
-      if (b.monthly_revenue !== null) facts.push(`${money(b.monthly_revenue)} monthly revenue`);
+      if (b.monthly_revenue !== null) facts.push(`${money(b.monthly_revenue)} SBD monthly revenue`);
       if (facts.length) parts.push(`${facts.join(', ')} (reported ${longDate(b.occurred_on)})`);
     }
     lines.push(`• ${g.name}${g.locality ? ` (${g.locality})` : ''}${g.demo ? ' [example project, not real results]' : ''}: ${parts.join('; ') || 'a field report was approved'}.`);

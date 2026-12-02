@@ -79,3 +79,8 @@ Confirm the list against the deployed environment before publishing it.
 - **Monthly gifts:** whether to add a self-service cancel link (Stripe customer portal). Today donors ask through the contact form.
 - **Tax:** whether any wording about tax deductibility is appropriate for donors outside the Solomon Islands.
 - **Cookies:** if analytics or any other cookie is ever added, update `/cookies` before it goes live. The test suite checks that only the documented `srca.sid` cookie is set.
+
+
+## AI reply-summary integration
+
+Draft notice version 2026-12-02-draft-3 describes optional staff AI tools and the chosen providers. Reply generation requires an editable staff-reviewed summary and explicit source-sharing consent. Known names/organizations, emails, phone numbers and coordinates are redacted; automatic redaction is incomplete and staff must remove other personal/beneficiary details. Original inquiries, CRM notes, giving history and field records are not automatically sent. This updates the earlier blanket statement about inquiries and still requires SRCA policy approval.
