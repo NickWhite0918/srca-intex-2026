@@ -26,7 +26,7 @@ test('compact navigation only offers work pages permitted by existing roles and 
 
 test('legacy deep links and postbacks highlight the consolidated work page', () => {
   const active = url => { const u=new URL(url,'https://example.test');return navigation({role:'admin'},u.pathname,Object.fromEntries(u.searchParams)).current?.label; };
-  for(const url of ['/admin/contacts?view=list','/admin/donors','/admin/donations','/admin/communications/templates/donor'])assert.equal(active(url),'Donor & Partners');
+  for(const url of ['/admin/contacts?view=list','/admin/donors','/admin/donations','/admin/communications/templates/donor','/admin/updates/synthetic','/admin/university?tab=projects'])assert.equal(active(url),'Donor & Partners');
   for(const url of ['/admin/review?status=conflict','/admin/entries/synthetic','/admin/conflicts/synthetic'])assert.equal(active(url),'Review');
   for(const url of ['/admin/team','/admin/staff/synthetic/review','/admin/roles/new','/admin/team-chat'])assert.equal(active(url),'Team');
   for(const url of ['/admin/guide','/admin/roadmap','/admin/audit','/admin/communications/settings'])assert.equal(active(url),'Guide & settings');

@@ -10,6 +10,8 @@ const access = require('./access');
 const { navigation } = require('./admin-navigation');
 const { mountRelationships }=require('./routes/relationships');
 const { mountRoles } = require('./routes/roles');
+const { mountDonorUpdates } = require('./routes/donor-updates');
+const { mountUniversity } = require('./routes/university');
 const { mountAuth } = require('./routes/auth');
 const { mountStaff } = require('./routes/staff');
 const { mountCommunications } = require('./routes/communications');
@@ -154,6 +156,8 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
   mountSiteChanges(app,{db,config,editorAi,siteGithub});
   mountAuth(app, { db, config });
   mountRoles(app, { db });
+  mountDonorUpdates(app, { db });
+  mountUniversity(app, { db });
   mountRelationships(app, { db });
   mountStaff(app, { db, config });
   mountCommunications(app, { db, config });

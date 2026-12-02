@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<section class="page-intro compact"><p class="eyebrow"><%- ui('ui-admin-donor-updates.s-fd91f78f38f1', "DONOR & PARTNERS") %></p><h1><%- ui('ui-admin-donor-updates.s-b1e53cb9329d', "Donor updates") %></h1><p class="lead"><%- ui('ui-admin-donor-updates.s-d965175d3705', "Draft an update for donors from approved field results. Every figure links to the field reports it came from, and an update is ready to send only after someone with publishing access approves it.") %></p></section>
+<form method="post" action="/admin/updates" class="card form-panel donor-update-new"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<h2><%- ui('ui-admin-donor-updates.s-9da1ad4384ad', "Draft a new update") %></h2>
+<% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+<div class="donor-update-fields"><label><%- ui('ui-admin-donor-updates.s-218197693424', "From") %><input type="date" name="period_start" value="<%= values.period_start %>" required></label><label><%- ui('ui-admin-donor-updates.s-f4b06ef6d3c8', "To") %><input type="date" name="period_end" value="<%= values.period_end %>" required></label>
+<label><%- ui('ui-admin-donor-updates.s-411237302ab6', "Focus area") %><select name="pillar"><option value="">All focus areas</option><% for (const [id, name] of Object.entries(pillarNames)) { %><option value="<%= id %>" <%= values.pillar === id ? 'selected' : '' %>><%= name %></option><% } %></select></label></div>
+<button class="button"><%- ui('ui-admin-donor-updates.s-f530ef6efa55', "Draft from approved results") %></button></form>
+<div class="table-wrap"><table><caption><%- ui('ui-admin-donor-updates.s-bd59e418229a', "Latest 100 updates") %></caption><thead><tr><th scope="col"><%- ui('ui-admin-donor-updates.s-c1c1009d3f37', "Update") %></th><th scope="col"><%- ui('ui-admin-donor-updates.s-6e795d4d3cc2', "Period") %></th><th scope="col"><%- ui('ui-admin-donor-updates.s-411237302ab6', "Focus area") %></th><th scope="col"><%- ui('ui-admin-donor-updates.s-920e413c7d41', "Status") %></th><th scope="col"><%- ui('ui-admin-donor-updates.s-a93a4965d4e8', "Drafted by") %></th></tr></thead><tbody>
+<% for (const u of updates) { %><tr><td><a href="/admin/updates/<%= u.id %>"><%= u.title %></a></td><td><%= u.period_start %> <%- ui('ui-admin-donor-updates.s-663ea1bfffe5', "to") %> <%= u.period_end %></td><td><%= u.pillar_id ? pillarNames[u.pillar_id] : 'All' %></td><td><span class="tag <%= u.status === 'approved' ? 'done' : '' %>"><%= u.status === 'approved' ? 'Approved for donors' : 'Draft' %></span></td><td><%= u.author || 'Staff' %></td></tr><% } %>
+<% if (!updates.length) { %><tr><td colspan="5"><%- ui('ui-admin-donor-updates.s-476ac3a307c0', "No donor updates yet. Draft one above.") %></td></tr><% } %>
+</tbody></table></div>
+<p><a href="/admin/contacts"><%- ui('ui-admin-donor-updates.s-21d0cd2c7da0', "← Donor & Partners") %></a></p>
+<%- include('../partials/footer') %>

@@ -22,7 +22,7 @@
     </div>
     <% } %>
     <form class="form-panel inquiry-form" method="post" action="/inquiries" novalidate data-headings="<%= JSON.stringify({ ...headings, other: 'Start a conversation.', volunteer: 'Start a conversation.' }) %>" data-defaults="<%= JSON.stringify(switchDefaults) %>">
-      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="source_page" value="<%= sourcePage %>">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="source_page" value="<%= sourcePage %>"><% if (locals.opportunity) { %><input type="hidden" name="opportunity" value="<%= opportunity.id %>"><p class="uni-applying" role="status"><%- ui('ui-contact.s-cf851b8032fd', "Applying for the university project") %> <strong><%= opportunity.title %></strong>. <a href="/university-projects"><%- ui('ui-contact.s-c29f60e41e76', "Choose a different one") %></a></p><% } %>
       <div class="honeypot" aria-hidden="true"><label><%- ui('contact.website', 'Website') %><input name="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="form-grid">
         <label id="field-type"><%- ui('contact.i-am-a', 'I am a…') %><select name="type" id="inquiry-type" required <%- invalid('type') %>><% types.forEach(t => { %><option value="<%= t %>" <%= type === t ? 'selected' : '' %>><%= labels[t] || t %></option><% }) %></select><%- problem('type') %></label>
