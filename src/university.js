@@ -8,6 +8,7 @@
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const access = require('./access');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const RUBRIC = [['score_fit', 'Fit with the problem'], ['score_feasibility', 'Feasibility'], ['score_impact', 'Likely impact'], ['score_team', 'Team and support']];
 const DECISIONS = ['reviewing', 'accepted', 'declined'];
@@ -76,8 +77,8 @@ async function applyFromInquiry(db, inquiryId, opportunityId) {
 }
 const applicationBase = db => db('application as a').join('opportunity as o', 'o.opportunity_key', 'a.opportunity_key')
   .join('inquiries as q', 'q.inquiry_key', 'a.inquiry_key').join('contacts as c', 'c.id', 'q.contact_id').whereNotNull('a.id');
-async function applications(db, filters = {}) {
-  let q = applicationBase(db);
+async function applications(db, filters = {}, actor) {
+  let q = access.scopeContacts(applicationBase(db), db, actor, 'c');
   if (filters.status) q = q.where('a.application_status', v.choice(filters.status, ['submitted', ...DECISIONS], 'status'));
   const rows = await q.select('a.id', 'a.application_ref', 'a.application_status', 'a.application_submitted_at', 'o.title as opportunity', 'o.id as opportunity_id',
     'q.sender_name', 'q.university_program', 'c.organization', 'c.id as contact_id').orderBy('a.application_submitted_at', 'desc').limit(200);
@@ -137,8 +138,8 @@ async function decide(db, actor, id, body) {
 }
 
 // ----- Projects: funded milestones and progress reports -----
-async function projects(db) {
-  return db('university_project as p').join('application as a', 'a.application_key', 'p.application_key').join('inquiries as q', 'q.inquiry_key', 'a.inquiry_key')
+async function projects(db, actor) {
+  return access.scopeContacts(db('university_project as p').join('application as a', 'a.application_key', 'p.application_key').join('inquiries as q', 'q.inquiry_key', 'a.inquiry_key').join('contacts as c', 'c.id', 'q.contact_id'), db, actor, 'c')
     .whereNotNull('p.id').select('p.id', 'p.university_project_ref', 'p.university_project_scope', 'p.started_at', 'q.sender_name', 'q.university_program',
       db('project_milestone as m').whereRaw('m.university_project_key = p.university_project_key').count('*').as('milestones'),
       db('project_milestone as m').whereRaw('m.university_project_key = p.university_project_key').where('m.university_milestone_status', 'done').count('*').as('done'),

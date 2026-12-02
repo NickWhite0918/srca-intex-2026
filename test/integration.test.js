@@ -1098,7 +1098,7 @@ test('AI reply drafts use the staff member’s own account, send no personal det
     await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl', billing_consent: 'yes' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
     assert.match(contact, /value="openai:gpt-5\.4-mini"/); assert.doesNotMatch(contact, /sk-test-0123456789/);
-    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini', source_consent: 'yes', summary: 'Secret Person from Hidden Org asks about school supplies. Email secret.person@example.test, phone +677 555 0199, location -9.43120, 159.95540.' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
     assert.match(contact, /value="Thank you for reaching out"/); assert.match(contact, /Nothing has been sent/);
     assert.doesNotMatch((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /value="Thank you for reaching out"/, 'shown once');
@@ -1107,9 +1107,11 @@ test('AI reply drafts use the staff member’s own account, send no personal det
     const payload = JSON.stringify(sent[0].input);
     for (const secret of ['Secret Person', 'secret.person@example.test', '555 0199', 'Hidden Org', '159.95540']) assert.ok(!payload.includes(secret), secret);
     assert.match(payload, /\[email\]/); assert.match(payload, /\[phone\]/); assert.match(payload, /\[location\]/); assert.match(payload, /Education/);
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini', summary: 'A school supplies question.' }).expect(303);
+    assert.equal(sent.length, 1, 'missing source consent must not call the provider');
     // A draft that contains contact details is refused and shown as an error, not as a draft.
     reply = { subject: 'Hi', body: 'Write to me at someone@example.test' };
-    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini', source_consent: 'yes', summary: 'Secret Person from Hidden Org asks about school supplies. Email secret.person@example.test, phone +677 555 0199, location -9.43120, 159.95540.' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
     assert.match(contact, /<p class="error" role="alert">/); assert.doesNotMatch(contact, /someone@example\.test/);
     assert.equal(await db('audit_events').where({ action: 'reply_ai.requested', entity_id: contactId }).count('* as n').first().then(r => Number(r.n)), 2);
@@ -1289,6 +1291,17 @@ test('university board: open problems, applications from the contact form, rubri
   assert.match(projects, /1 of 1/); assert.match(projects, /\$1,500/);
   assert.match((await admin.get(`/admin/university/projects/${projectId}`).expect(200)).text, /Week 4: sensors installed\./);
   await admin.post(`/admin/university/applications/${application.id}/decision`).type('form').send({ _csrf: token, decision: 'declined' }).expect(409);
+  await db('staff_users').where({ id: users.editor.id }).update({ permission_override: JSON.stringify({ 'crm.view': true, 'crm.edit': true }) });
+  const restricted = await login('editor');
+  assert.doesNotMatch((await restricted.agent.get('/admin/university?tab=applications').expect(200)).text, new RegExp(application.application_ref));
+  await restricted.agent.get(`/admin/university/applications/${application.id}`).expect(404);
+  await restricted.agent.get(`/admin/university/projects/${projectId}`).expect(404);
+  await restricted.agent.post(`/admin/university/projects/${projectId}/milestones`).type('form').send({ _csrf: restricted.token, title: 'Not shared', funding: '5' }).expect(404);
+  const linkedInquiry = await db('inquiries').where({ inquiry_key: application.inquiry_key }).first();
+  await db('contacts').where({ id: linkedInquiry.contact_id }).update({ owner_id: users.editor.id });
+  await restricted.agent.get(`/admin/university/applications/${application.id}`).expect(200);
+  await restricted.agent.get(`/admin/university/projects/${projectId}`).expect(200);
+
 });
 
 test('a page section and a page photo that share a key can both be saved and published', async () => {

@@ -17,6 +17,7 @@ function mountReplyDrafts(app, { db, config, editorAi }) {
   app.use('/admin/contacts/:id', (req, res, next) => {
     if (req.method !== 'GET' || !req.user || req.path !== '/') return next();
     res.locals.aiReplyAccounts = ai.accounts(req.session, req.user, config).map(({ id, label, models, connected, keyUrl }) => ({ id, label, models, connected, keyUrl }));
+    res.locals.aiReplyRedact = replies.redact;
     const result = req.session.aiReply;
     if (result && result.contactId === req.params.id) { res.locals.aiReply = result; delete req.session.aiReply; }
     next();
@@ -33,7 +34,8 @@ function mountReplyDrafts(app, { db, config, editorAi }) {
   app.post('/admin/contacts/:id/ai-reply', contacters, async (req, res) => {
     const contactId = v.uuid(req.params.id);
     try {
-      await access.contactAccess(db, req.user, contactId, true);
+      await access.contactAccess(db, req.user, contactId, true, 'crm.contact');
+      if (req.body.source_consent !== 'yes') throw fail('Confirm you reviewed the summary and removed personal and beneficiary details.');
       const [provider = '', model = ''] = String(req.body.choice || '').split(':');
       ai.validateInput({ provider, model, prompt: 'Reply draft' });
       const key = ai.connection(req.session, req.user, provider, config);
@@ -42,7 +44,7 @@ function mountReplyDrafts(app, { db, config, editorAi }) {
       const limit = await db.raw(`INSERT INTO request_limits(key,hits,reset_at) VALUES (?,1,now()+interval '15 minutes') ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN request_limits.reset_at<=now() THEN 1 ELSE request_limits.hits+1 END, reset_at=CASE WHEN request_limits.reset_at<=now() THEN now()+interval '15 minutes' ELSE request_limits.reset_at END RETURNING hits`, [limitKey]);
       if (limit.rows[0].hits > 20) throw fail('You have asked for 20 AI drafts in 15 minutes. Wait a little, or use the template drafts.', 429);
       await audit(db, req.user.id, 'reply_ai.requested', 'contact', contactId, { provider, model });
-      const draft = await replies.draft(db, editorAi, { provider, model, key, contactId });
+      const draft = await replies.draft(db, editorAi, { provider, model, key, contactId, summary: req.body.summary });
       req.session.aiReply = { contactId, ...draft, provider, model };
     } catch (error) {
       if (!error.status || error.status >= 500 && error.status !== 502) throw error;
