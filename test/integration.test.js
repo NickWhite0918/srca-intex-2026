@@ -957,3 +957,57 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
 });
+
+test('password reset: admin-issued one-time link, new password, sessions ended, optional authenticator reset', async () => {
+  const secret = newMfaSecret(), email = `reset-${crypto.randomUUID()}@example.test`, id = crypto.randomUUID();
+  await db('staff_users').insert({ id, email, display_name: 'Reset Tester', role: 'editor', password_hash: await hashPassword(password), mfa_secret: encrypt(secret, config.encryptionKey) });
+  const signIn = async (pass, code) => {
+    const agent = request.agent(app);
+    const page = await agent.get('/login').expect(200);
+    const res = await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email, password: pass });
+    if (res.status !== 302) return null;
+    const mfa = await agent.get('/login/mfa').expect(200);
+    if (code) await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: code }).expect(302);
+    return { agent, mfa: mfa.text };
+  };
+  const before = await signIn(password, totp(email, secret).generate());
+  await before.agent.get('/admin').expect(200);
+  assert.match((await request(app).get('/login').expect(200)).text, /Ask an SRCA administrator for a private password reset link/);
+
+  // Only admins create links; never for themselves.
+  const { agent: editor, token: editorToken } = await login('editor');
+  await editor.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: editorToken }).expect(403);
+  const { agent: admin, token, user: adminUser } = await login('admin');
+  assert.match((await admin.post(`/admin/staff/${adminUser.id}/password-reset`).type('form').send({ _csrf: token }).expect(400)).text, /Ask another administrator/);
+  const first = (await admin.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: token }).expect(200)).text;
+  const firstLink = first.match(/id="staff-reset-link" value="[^"]*#([A-Za-z0-9_-]{43})"/)[1];
+  const created = (await admin.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: token, reset_mfa: 'yes' }).expect(200)).text;
+  assert.match(created, /Password reset link for Reset Tester/); assert.match(created, /authenticator will also be reset/);
+  const link = created.match(/id="staff-reset-link" value="[^"]*\/staff\/reset#([A-Za-z0-9_-]{43})"/)[1];
+  const stored = await db('staff_password_resets').where({ staff_id: id }).orderBy('created_at');
+  assert.equal(stored.length, 2); assert.ok(stored[0].revoked_at, 'the earlier link is revoked');
+  assert.ok(stored.every(r => r.token_hash !== link && r.token_hash.length === 64), 'only a hash is stored');
+
+  // The person opens the link without signing in.
+  const person = request.agent(app);
+  const open = await person.get('/staff/reset').expect(200);
+  assert.equal(open.headers['referrer-policy'], 'no-referrer');
+  await person.post('/staff/reset/open').type('form').send({ _csrf: csrf(open.text), token: firstLink }).expect(400);
+  const form = (await person.post('/staff/reset/open').type('form').send({ _csrf: csrf(open.text), token: link }).expect(200)).text;
+  assert.match(form, /New password for Reset Tester/);
+  assert.match((await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'short', confirm_password: 'short' }).expect(400)).text, /between 12 and 200/);
+  assert.match((await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'a new long password 1', confirm_password: 'different long pass 2' }).expect(400)).text, /must match/);
+  await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'a new long password 1', confirm_password: 'a new long password 1' }).expect(303).expect('location', '/login/mfa');
+  // Authenticator reset: the next step is enrolling a new one, not a code from the old one.
+  assert.match((await person.get('/login/mfa').expect(200)).text, /Set up your authenticator/);
+
+  const after = await db('staff_users').where({ id }).first();
+  assert.equal(after.mfa_secret, null); assert.equal(after.auth_version, 2);
+  await before.agent.get('/admin').expect(302); // signed out everywhere
+  assert.equal(await signIn(password), null, 'old password no longer works');
+  assert.ok(await signIn('a new long password 1'), 'new password works');
+  const reopen = request.agent(app); const page = await reopen.get('/staff/reset').expect(200);
+  await reopen.post('/staff/reset/open').type('form').send({ _csrf: csrf(page.text), token: link }).expect(400); // used once
+  const actions = (await db('audit_events').where({ entity_id: id }).select('action')).map(r => r.action);
+  assert.ok(actions.includes('staff.password_reset_created') && actions.includes('staff.password_reset_completed'));
+});

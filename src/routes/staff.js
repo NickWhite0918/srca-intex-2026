@@ -6,7 +6,7 @@ const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountStaff(app, { db, config }) {
   async function manage(res, values = {}, status = 200) {
-    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, input: {}, ...values });
+    res.status(status).render('admin/staff', { title: 'Manage staff', ...await staff.staffList(db), roles: (await roles.list(db)).map(r=>r.slug), roleDefinitions: await roles.list(db), catalog: CATALOG, error: '', notice: '', created: null, resetCreated: null, input: {}, ...values });
   }
   async function handle(res, action, values = {}) {
     try { await action(); }
@@ -35,6 +35,36 @@ function mountStaff(app, { db, config }) {
     res.redirect(303, '/admin/staff?saved=yes');
   }));
   const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
+  // Password resets: an admin creates the link; the person opens it in their own browser.
+  app.post('/admin/staff/:id/password-reset', admin, rateLimit(db, config, 'staff-reset', 30), (req, res) => handle(res, async () => {
+    const created = await staff.createReset(db, req.user, req.params.id, req.body);
+    await manage(res, { resetCreated: { ...created, url: `${config.origin}/staff/reset#${created.token}` } });
+  }));
+  app.get('/staff/reset', invitationHeaders, (req, res) => {
+    if (req.user) return res.render('message', { title: 'Use a private window', message: 'Open this password reset link in a private browser window, or sign out first.' });
+    res.render('staff-reset-open', { title: 'Reset your password' });
+  });
+  app.post('/staff/reset/open', invitationHeaders, rateLimit(db, config, 'staff-reset-open', 30), async (req, res) => {
+    if (req.user) return res.redirect('/admin');
+    const reset = await staff.lookupReset(db, req.body.token);
+    res.render('staff-reset', { title: 'Choose a new password', reset, token: req.body.token, error: '' });
+  });
+  app.post('/staff/reset', invitationHeaders, rateLimit(db, config, 'staff-reset-open', 30), async (req, res) => {
+    if (req.user) return res.redirect('/admin');
+    let result;
+    try { result = await staff.completeReset(db, req.body.token, req.body.password, req.body.confirm_password); }
+    catch (error) {
+      if (error.status !== 400) throw error;
+      const reset = await staff.lookupReset(db, req.body.token);
+      return res.status(400).render('staff-reset', { title: 'Choose a new password', reset, token: req.body.token, error: error.message });
+    }
+    // Like accepting an invitation: only a pending login. The authenticator code (or new enrollment) is still required.
+    await regenerate(req);
+    req.session.pendingUserId = result.id;
+    req.session.pendingAuthVersion = result.authVersion;
+    req.session.pendingSince = Date.now();
+    res.redirect(303, '/login/mfa');
+  });
   app.get('/staff/accept', invitationHeaders, (req, res) => {
     if (req.user) return res.render('message', { title: 'Use a private window', message: 'Open this invitation in a private browser window, or sign out first. Each person needs their own account and authenticator.' });
     res.render('staff-invitation', { title: 'Open your staff invitation' });
