@@ -816,6 +816,10 @@ body.embed h1{font-size:1.8rem}
 }
 @keyframes ac-sun-turn{to{rotate:360deg}}
 
+/* CRM: inquiries with no staff reply after 5 business days. */
+.tag.overdue{background:#fbe9e7;color:#8e1b1b;font-weight:700}
+.crm-card-top{display:flex;flex-wrap:wrap;gap:6px}.crm-card-top .tag{white-space:nowrap;margin:0}
+
 /* Sync conflict comparison (/admin/conflicts/:id). */
 .conflict-compare th[scope=row]{width:22%;font-weight:650}
 .conflict-compare tr.is-different td,.conflict-compare tr.is-different th{background:#fff8e1}
