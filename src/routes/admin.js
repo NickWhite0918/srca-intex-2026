@@ -7,6 +7,7 @@ const v = require('../validation');
 const pitches = require('../pitches');
 const conflicts = require('../conflicts');
 const content = require('../content');
+const dashboard = require('../dashboard');
 const { fieldMap } = require('../maps');
 const allStaff = (req,res,next)=>req.user?next():res.redirect('/login');
 const access=require('../access');
@@ -20,14 +21,8 @@ function mountAdmin(app, { db, external, storage }) {
     // Each call is capped by a timeout and falls back to the last good value or a short message.
     const sites = await publicMapSites(db);
     const [rate, weather] = await Promise.all([external.rate({ wait: true }), external.weather(sites)]);
-    const [pending, contacts, approved, newPitches, gifts] = await Promise.all([
-      access.can(req.user,'field.view')?access.scopeEntries(db('field_entries as e'),req.user).where('e.status','pending').count('* as count').first():{count:null},
-      access.can(req.user,'crm.view')?crm.filtered(db,{archive:'active'},req.user).count('* as count').first():{count:null},
-      access.can(req.user,'field.view')?access.scopeEntries(db('field_entries as e'),req.user).where('e.status','approved').count('* as count').first():{count:null},
-      access.can(req.user,'pitches.view')?db('business_pitches').where('status','New').count('* as count').first():{count:null},
-      access.can(req.user,'donations.view')?donationQuery(db,req.user).where('received_at', '>=', db.raw("now() - interval '30 days'")).select(db.raw('count(*)::int as count'), db.raw('coalesce(sum(amount_cents),0)::bigint as cents'), db.raw('bool_and(NOT livemode) as test_only')).first():null,
-    ]);
-    res.render('admin/dashboard', { title: 'Staff workspace', counts: { pending: pending.count, contacts: contacts.count, approved: approved.count, pitches: newPitches.count }, gifts, rate, weather });
+    const stats = await dashboard.overview(db, req.user);
+    res.render('admin/dashboard', { title: 'Staff workspace', stats, rate, weather });
   });
   app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) => {
     const entries = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').select('e.*', 'i.name as initiative_name', 'u.display_name as author').orderBy('e.created_at', 'desc').limit(200);

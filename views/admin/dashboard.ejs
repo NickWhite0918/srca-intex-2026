@@ -1,4 +1,30 @@
-<%- include('../partials/header') %><section class="page-intro compact"><p class="eyebrow">STAFF WORKSPACE</p><h1>Good work, connected.</h1><p class="lead">Follow up with partners, review field reports, and keep public results grounded in approved data.</p></section><div class="metrics"><% for(const [key,label] of [['contacts','Permitted active CRM contacts'],['pending','Permitted entries awaiting review'],['approved','Permitted approved entries'],['pitches','New business pitches']]){if(counts[key]!==null){ %><article><span class="metric"><%= counts[key] %></span><span><%= label %></span></article><% }} %><% if(gifts){ %><article><span class="metric"><%= gifts.count %></span><a href="/admin/donations">Permitted gifts, last 30 days</a></article><% } %></div><section class="conditions" aria-labelledby="conditions-heading">
+<%- include('../partials/header') %><section class="page-intro compact"><p class="eyebrow">STAFF WORKSPACE</p><h1>Good work, connected.</h1><p class="lead">Follow up with partners, review field reports, and keep public results grounded in approved data.</p></section><%
+  const n = stats.needs, r = stats.recent;
+  const usd = cents => '$' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const plural = (count, one, many) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+  // [show, href, number, label, detail, urgent]
+  const needs = [
+    n.unanswered && ['/admin/contacts', n.unanswered.count, 'inquiries waiting for a reply', n.unanswered.overdue ? `${plural(n.unanswered.overdue, 'is', 'are')} over 5 business days old` : n.unanswered.count ? 'All within 5 business days' : 'Everyone has a reply', n.unanswered.overdue > 0],
+    n.review && ['/admin/entries', n.review.count, n.review.reviewer ? 'field entries to review' : 'of your entries awaiting review', n.review.count ? `Oldest waiting ${plural(n.review.oldestDays, 'day', 'days')}` : 'Nothing waiting', n.review.reviewer && n.review.oldestDays >= 7],
+    n.conflicts !== null && ['/admin/conflicts', n.conflicts, 'sync conflicts to resolve', n.conflicts ? 'Choose which version to keep' : 'None open', n.conflicts > 0],
+    n.pitches !== null && ['/admin/pitches', n.pitches, 'new business pitches', n.pitches ? 'Not yet reviewed' : 'All reviewed', false],
+    n.content !== null && ['/admin/content', n.content, 'site edits waiting for review', n.content ? 'Review and publish, or send back' : 'Nothing waiting', false],
+  ].filter(Boolean);
+  const recent = [
+    r.gifts && ['/admin/donations', usd(r.gifts.cents), 'given online', `${plural(r.gifts.count, 'gift', 'gifts')}${r.gifts.testOnly ? ' · test mode only' : ''}`],
+    r.approved && ['/impact-map', r.approved.people.toLocaleString('en-US'), 'people served in approved reports', plural(r.approved.count, 'entry approved', 'entries approved')],
+    r.newContacts !== null && ['/admin/contacts', r.newContacts.toLocaleString('en-US'), 'new contacts', 'Donors, partners and others who reached out'],
+  ].filter(Boolean);
+%>
+<% if (needs.length) { %><section class="dash" aria-labelledby="needs-heading"><h2 id="needs-heading" class="dash-heading">Needs attention</h2>
+  <div class="dash-grid"><% needs.forEach(([href, number, label, detail, urgent]) => { %>
+    <a class="dash-card<%= urgent ? ' is-urgent' : number ? '' : ' is-clear' %>" href="<%= href %>"><span class="dash-number"><%= number %></span><span class="dash-label"><%= label %></span><span class="dash-detail"><%= detail %></span></a>
+  <% }) %></div></section><% } %>
+<% if (recent.length) { %><section class="dash" aria-labelledby="recent-heading"><h2 id="recent-heading" class="dash-heading">Last 30 days</h2>
+  <div class="dash-grid"><% recent.forEach(([href, number, label, detail]) => { %>
+    <a class="dash-card is-recent" href="<%= href %>"><span class="dash-number"><%= number %></span><span class="dash-label"><%= label %></span><span class="dash-detail"><%= detail %></span></a>
+  <% }) %></div></section><% } %>
+<section class="conditions" aria-labelledby="conditions-heading">
   <div class="conditions-head"><div><p class="eyebrow">LIVE CONDITIONS</p><h2 id="conditions-heading">Before you plan a field visit.</h2></div>
     <div class="conditions-rate"><span class="conditions-label">Exchange rate</span>
       <% if (rate) { %><strong>1 USD = <%= rate.value.sbdPerUsd.toFixed(2) %> SBD</strong><span class="muted"><%= rate.stale ? 'Last known rate, ' : 'Updated ' %><%= formatDate(rate.value.updatedAt || rate.fetchedAt) %> · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a></span>

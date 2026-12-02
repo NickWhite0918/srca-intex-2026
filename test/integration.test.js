@@ -369,7 +369,7 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
     const list = (await staff.get('/admin/donations').expect(200)).text;
     assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
-    assert.match((await staff.get('/admin').expect(200)).text, /Permitted gifts, last 30 days/);
+    assert.match((await staff.get('/admin').expect(200)).text, /given online/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
@@ -956,4 +956,35 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
     assert.equal(outcomes[0].reason.status,409); assert.equal(survivor.id,current.id); assert.equal(survivor.owner_id,users.editor.id);
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
+});
+
+test('staff Overview shows what needs attention and the last 30 days, within each person’s permissions', async () => {
+  const { businessDaysSince } = require('../src/dashboard');
+  // Friday noon to the next Friday noon is 5 business days; a weekend adds none.
+  assert.equal(businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-04T12:00:00Z')), 5);
+  assert.equal(businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-11-30T12:00:00Z')), 1);
+  // One inquiry answered, one waiting two days, one waiting well over 5 business days.
+  const contact = { id: crypto.randomUUID(), email: `dash-${crypto.randomUUID()}@example.test`, display_name: 'Dashboard Donor', country: 'US', type: 'donor', status: 'New' };
+  await db('contacts').insert(contact);
+  const inquiry = (days, answered) => ({ id: crypto.randomUUID(), contact_id: contact.id, inquiry_type: 'donor', message: 'Hello', source_page: '/contact', consented_at: db.fn.now(),
+    created_at: db.raw(`now() - interval '${days} days'`), staff_responded_at: answered ? db.fn.now() : null });
+  await db('inquiries').insert([inquiry(1, true), inquiry(2, false), inquiry(20, false)]);
+  const { agent: admin } = await login('admin');
+  const page = (await admin.get('/admin').expect(200)).text;
+  assert.match(page, /Needs attention/); assert.match(page, /Last 30 days/);
+  const unanswered = await db('inquiries').whereNull('staff_responded_at').count('* as n').first();
+  assert.match(page, new RegExp(`<span class="dash-number">${unanswered.n}</span><span class="dash-label">inquiries waiting for a reply</span>`));
+  assert.match(page, /is-urgent" href="\/admin\/contacts"/);
+  assert.match(page, /over 5 business days old/);
+  assert.match(page, /field entries to review/); assert.match(page, /sync conflicts to resolve/); assert.match(page, /site edits waiting for review/);
+  // A field worker sees only field figures, not CRM, pitches, gifts or content.
+  const fieldWorker = { id: crypto.randomUUID(), email: `fw-${crypto.randomUUID()}@example.test`, display_name: 'Field Worker', role: 'field-worker', password_hash: await hashPassword(password), mfa_secret: encrypt(users.admin.secret, config.encryptionKey) };
+  await db('staff_users').insert(fieldWorker);
+  const agent = request.agent(app); const loginPage = await agent.get('/login');
+  await agent.post('/login').type('form').send({ _csrf: csrf(loginPage.text), email: fieldWorker.email, password }).expect(302);
+  const mfa = await agent.get('/login/mfa');
+  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(fieldWorker.email, users.admin.secret).generate() }).expect(302);
+  const limited = (await agent.get('/admin').expect(200)).text;
+  assert.match(limited, /of your entries awaiting review/); assert.doesNotMatch(limited, /field entries to review/);
+  assert.doesNotMatch(limited, /inquiries waiting|new business pitches|given online|site edits waiting|new contacts/);
 });

@@ -822,3 +822,17 @@ body.embed h1{font-size:1.8rem}
 .conflict-choice input{width:18px;height:18px;min-height:0;margin-top:3px;flex:none}
 .conflict-choice strong{display:block;margin-bottom:2px}
 .conflict-choice:has(input:checked){border-color:#0b2a5b;box-shadow:0 0 0 2px #0b2a5b inset}
+
+/* Staff Overview: what needs attention now, and the last 30 days. */
+.dash{margin:0 0 34px}
+.dash-heading{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#4e5a6e;margin:0 0 12px}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.dash-card{display:flex;flex-direction:column;gap:4px;padding:20px 22px;background:#fff;border:1px solid #dde3ec;border-left:5px solid #2f5b9e;border-radius:12px;text-decoration:none;color:#0b2a5b;transition:box-shadow .2s,transform .2s}
+.dash-card:hover,.dash-card:focus-visible{box-shadow:0 10px 26px rgba(11,42,91,.12);transform:translateY(-2px)}
+.dash-card.is-urgent{border-left-color:#c62828;background:#fff7f7}
+.dash-card.is-clear{border-left-color:#2e6a3d}
+.dash-card.is-recent{border-left-color:#efc04a}
+.dash-number{font-size:34px;font-weight:750;letter-spacing:-.03em;line-height:1.05}
+.dash-label{font-weight:650}
+.dash-detail{font-size:13px;color:#4e5a6e}
+.dash-card.is-urgent .dash-detail{color:#a32020;font-weight:650}
