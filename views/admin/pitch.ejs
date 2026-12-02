@@ -1,44 +1,44 @@
 <%- include('../partials/header') %>
-<p class="eyebrow"><a href="/admin/pitches">← Pitches</a></p>
-<div class="section-heading"><div><h1><%= pitch.title %></h1><p><code><%= pitch.reference %></code> · received <%= formatDate(pitch.created_at) %> · version <%= pitch.version %></p></div><span class="tag"><%= pitch.status %></span></div>
+<p class="eyebrow"><a href="/admin/pitches"><%- ui('ui-admin-pitch.s-8aab075c3bca', "← Pitches") %></a></p>
+<div class="section-heading"><div><h1><%= pitch.title %></h1><p><code><%= pitch.reference %></code> <%- ui('ui-admin-pitch.s-3ea046dc6ade', "· received") %> <%= formatDate(pitch.created_at) %> <%- ui('ui-admin-pitch.s-01ed56b70902', "· version") %> <%= pitch.version %></p></div><span class="tag"><%= pitch.status %></span></div>
 <div class="two-column">
   <section>
     <article class="card">
-      <h2>The idea</h2>
+      <h2><%- ui('ui-admin-pitch.s-2599e87b4740', "The idea") %></h2>
       <dl class="details-list">
-        <div><dt>How far along</dt><dd><%= stages[pitch.stage] %></dd></div>
-        <div><dt>Focus area</dt><dd><%= pitch.pillar_id ? (content.pillars[pitch.pillar_id]?.name || pitch.pillar_id) : 'Not given' %></dd></div>
-        <div><dt>Start-up cost</dt><dd><%= pitch.startup_cost_sbd !== null ? `SBD ${Number(pitch.startup_cost_sbd).toLocaleString('en-US')}` : 'Not given' %><% if (costUsd) { %><small class="usd-estimate"><%= costUsd %> at today’s rate</small><% } %></dd></div>
-        <div><dt>Jobs it could create</dt><dd><%= pitch.jobs_estimate !== null ? pitch.jobs_estimate : 'Not given' %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-13b3e2ef69d9', "How far along") %></dt><dd><%= stages[pitch.stage] %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-411237302ab6', "Focus area") %></dt><dd><%= pitch.pillar_id ? (content.pillars[pitch.pillar_id]?.name || pitch.pillar_id) : 'Not given' %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-2f3d8e997c0d', "Start-up cost") %></dt><dd><%= pitch.startup_cost_sbd !== null ? `SBD ${Number(pitch.startup_cost_sbd).toLocaleString('en-US')}` : 'Not given' %><% if (costUsd) { %><small class="usd-estimate"><%= costUsd %> <%- ui('ui-admin-pitch.s-51fde0a1f731', "at today’s rate") %></small><% } %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-f00723b7caaa', "Jobs it could create") %></dt><dd><%= pitch.jobs_estimate !== null ? pitch.jobs_estimate : 'Not given' %></dd></div>
       </dl>
-      <h3>What it would do</h3><p class="preserve-lines"><%= pitch.idea %></p>
-      <h3>Who would buy</h3><p class="preserve-lines"><%= pitch.customers %></p>
-      <h3>What they need</h3><p class="preserve-lines"><%= pitch.needs || 'Not given.' %></p>
-      <h3>Experience</h3><p class="preserve-lines"><%= pitch.experience || 'Not given.' %></p>
+      <h3><%- ui('ui-admin-pitch.s-ded3f39abe8d', "What it would do") %></h3><p class="preserve-lines"><%= pitch.idea %></p>
+      <h3><%- ui('ui-admin-pitch.s-ba4afcc8550b', "Who would buy") %></h3><p class="preserve-lines"><%= pitch.customers %></p>
+      <h3><%- ui('ui-admin-pitch.s-6459d73ea45f', "What they need") %></h3><p class="preserve-lines"><%= pitch.needs || 'Not given.' %></p>
+      <h3><%- ui('ui-admin-pitch.s-8eab0f09df01', "Experience") %></h3><p class="preserve-lines"><%= pitch.experience || 'Not given.' %></p>
     </article>
   </section>
   <section>
     <article class="card">
-      <h2>Contact</h2>
+      <h2><%- ui('ui-admin-pitch.s-2b5c3d26721a', "Contact") %></h2>
       <dl class="details-list">
-        <div><dt>Name</dt><dd><%= pitch.submitter_name %></dd></div>
-        <div><dt>Phone</dt><dd><%= pitch.phone || 'Not given' %></dd></div>
-        <div><dt>Email</dt><dd><%= pitch.email || 'Not given' %></dd></div>
-        <div><dt>Province</dt><dd><%= pitch.province %></dd></div>
-        <div><dt>Village or community</dt><dd><%= pitch.community || 'Not given' %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-dcd1d5223f73', "Name") %></dt><dd><%= pitch.submitter_name %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-63dceb8800b2', "Phone") %></dt><dd><%= pitch.phone || 'Not given' %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-969ccbd3cf63', "Email") %></dt><dd><%= pitch.email || 'Not given' %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-abfcecfabeb7', "Province") %></dt><dd><%= pitch.province %></dd></div>
+        <div><dt><%- ui('ui-admin-pitch.s-1a8efc917c36', "Village or community") %></dt><dd><%= pitch.community || 'Not given' %></dd></div>
       </dl>
     </article>
     <% if (can('pitches.edit')) { %>
     <form method="post" class="card" action="/admin/pitches/<%= pitch.id %>/review">
-      <h2>Review</h2>
+      <h2><%- ui('ui-admin-pitch.s-aff0766a5290', "Review") %></h2>
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= pitch.version %>">
-      <label>Status<select name="status"><% statuses.forEach(s => { %><option <%= pitch.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></label>
-      <label>Staff note (private)<textarea name="staff_note" rows="4" maxlength="2000"><%= pitch.staff_note %></textarea></label>
-      <button class="button small">Save review</button>
-      <% if (pitch.reviewed_at) { %><p class="muted">Last reviewed <%= formatDate(pitch.reviewed_at) %><%= reviewer ? ` by ${reviewer}` : '' %>.</p><% } %>
+      <label><%- ui('ui-admin-pitch.s-920e413c7d41', "Status") %><select name="status"><% statuses.forEach(s => { %><option <%= pitch.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></label>
+      <label><%- ui('ui-admin-pitch.s-dcc3d9631d88', "Staff note (private)") %><textarea name="staff_note" rows="4" maxlength="2000"><%= pitch.staff_note %></textarea></label>
+      <button class="button small"><%- ui('ui-admin-pitch.s-e5a490bf2c3e', "Save review") %></button>
+      <% if (pitch.reviewed_at) { %><p class="muted"><%- ui('ui-admin-pitch.s-a3b600801a61', "Last reviewed") %> <%= formatDate(pitch.reviewed_at) %><%= reviewer ? ` by ${reviewer}` : '' %>.</p><% } %>
     </form>
     <% } else { %>
-    <article class="card"><h2>Review</h2><p class="preserve-lines"><%= pitch.staff_note || 'No staff note yet.' %></p><p class="muted">Viewers can read pitches but not change them.</p></article>
+    <article class="card"><h2><%- ui('ui-admin-pitch.s-aff0766a5290', "Review") %></h2><p class="preserve-lines"><%= pitch.staff_note || 'No staff note yet.' %></p><p class="muted"><%- ui('ui-admin-pitch.s-e838735db806', "Viewers can read pitches but not change them.") %></p></article>
     <% } %>
   </section>
 </div>

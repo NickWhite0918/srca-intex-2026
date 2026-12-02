@@ -5,33 +5,33 @@
 %>
 <div class="biz">
   <section<%- edit('page:businesses-intro', 'Businesses introduction') %> class="page-intro compact">
-    <p class="eyebrow"><%= t('businesses.businesses', 'BUSINESSES') %></p>
-    <h1><%= copy['businesses-intro'].heading %></h1>
-    <p class="lead"><%= copy['businesses-intro'].lead %></p>
-    <div class="actions"><a class="button" href="/businesses/pitch"><%= t('businesses.pitch-a-business-idea', 'Pitch a business idea →') %></a><a class="quiet-link" href="#our-businesses"><%= t('businesses.see-our-businesses', 'See our businesses ↓') %></a></div>
+    <p class="eyebrow"><%- ui('businesses.businesses', 'BUSINESSES') %></p>
+    <h1><%- inlineField("page:businesses-intro", "heading", copy['businesses-intro'].heading) %></h1>
+    <p class="lead"><%- inlineField("page:businesses-intro", "lead", copy['businesses-intro'].lead) %></p>
+    <div class="actions"><a class="button" href="/businesses/pitch"><%- ui('businesses.pitch-a-business-idea', 'Pitch a business idea →') %></a><a class="quiet-link" href="#our-businesses"><%- ui('businesses.see-our-businesses', 'See our businesses ↓') %></a></div>
   </section>
   <% if (banner) { %><img<%- edit('photo:business-banner', 'Businesses banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.businessBanner.alt %>" width="1600" height="700"><% } %>
 
   <section class="biz-section" aria-labelledby="model-heading">
-    <div class="section-heading"><div><p class="eyebrow"><%= t('businesses.our-model', 'OUR MODEL') %></p><h2 id="model-heading"><%= t('businesses.a-job-first-then-a', 'A job first, then a business.') %></h2></div><p><%= t('businesses.we-learned-from-more-than', 'We learned from more than 600 microloans that most new businesses failed when owners had never held a job. So we start with work.') %></p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%- ui('businesses.our-model', 'OUR MODEL') %></p><h2 id="model-heading"><%- ui('businesses.a-job-first-then-a', 'A job first, then a business.') %></h2></div><p><%- ui('businesses.we-learned-from-more-than', 'We learned from more than 600 microloans that most new businesses failed when owners had never held a job. So we start with work.') %></p></div>
     <ol class="biz-steps">
       <% content.businessModel.forEach((step, n) => { %><li data-appear style="--k:<%= n %>"><span class="biz-step-num"><%= n + 1 %></span><h3><%= step.title %></h3><p><%= step.text %></p></li><% }) %>
     </ol>
   </section>
 
   <section class="biz-section" id="our-businesses" aria-labelledby="businesses-heading">
-    <div class="section-heading"><div><p class="eyebrow"><%= t('businesses.our-businesses', 'OUR BUSINESSES') %></p><h2 id="businesses-heading"><%= t('businesses.businesses-srca-runs-and-is', 'Businesses SRCA runs and is starting.') %></h2></div><p><%= content.pilots.intro %> Results appear once staff approve a business report.</p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%- ui('businesses.our-businesses', 'OUR BUSINESSES') %></p><h2 id="businesses-heading"><%- ui('businesses.businesses-srca-runs-and-is', 'Businesses SRCA runs and is starting.') %></h2></div><p><%- inlineValue("content.pilots.intro", content.pilots.intro) %> <%- ui('ui-businesses.s-6ed6a1c5f3b8', "Results appear once staff approve a business report.") %></p></div>
     <div class="biz-grid">
       <% businesses.forEach(business => { const r = business.latest; %>
       <article<%- edit(`business:${business.slug}`, `${business.name} profile`) %> class="biz-card is-live" data-appear>
-        <p class="biz-tags"><span class="tag"><%= t('businesses.running', 'Running') %></span><% if (business.is_demo) { %><span class="tag"><%= t('businesses.example', 'Example') %></span><% } %></p>
+        <p class="biz-tags"><span class="tag"><%- ui('businesses.running', 'Running') %></span><% if (business.is_demo) { %><span class="tag"><%- ui('businesses.example', 'Example') %></span><% } %></p>
         <h3><a href="/initiatives/<%= business.slug %>"><%= business.name %></a></h3>
         <p class="muted"><%= business.locality %></p>
         <p><%= business.summary %></p>
         <% if (r) { %>
-        <dl class="biz-stats"><div><dt><%= t('businesses.people-employed', 'People employed') %></dt><dd><%= fmt(r.employees) %></dd></div><div><dt><%= t('businesses.hours-worked', 'Hours worked') %></dt><dd><%= fmt(r.hours) %></dd></div><div><dt><%= t('businesses.monthly-revenue', 'Monthly revenue') %></dt><dd>SBD <%= fmt(r.monthly_revenue) %><% if (r.revenueUsd) { %><small class="usd-estimate"><%= r.revenueUsd %></small><% } %></dd></div></dl>
-        <p class="muted biz-asof">Latest approved report, <%= formatDate(r.occurred_on) %></p>
-        <% } else { %><p class="muted biz-asof"><%= t('businesses.no-approved-business-report-yet', 'No approved business report yet.') %></p><% } %>
+        <dl class="biz-stats"><div><dt><%- ui('businesses.people-employed', 'People employed') %></dt><dd><%= fmt(r.employees) %></dd></div><div><dt><%- ui('businesses.hours-worked', 'Hours worked') %></dt><dd><%= fmt(r.hours) %></dd></div><div><dt><%- ui('businesses.monthly-revenue', 'Monthly revenue') %></dt><dd><%- ui('ui-businesses.s-1b1477e6da94', "SBD") %> <%= fmt(r.monthly_revenue) %><% if (r.revenueUsd) { %><small class="usd-estimate"><%= r.revenueUsd %></small><% } %></dd></div></dl>
+        <p class="muted biz-asof"><%- ui('ui-businesses.s-a141bc1c27e9', "Latest approved report,") %> <%= formatDate(r.occurred_on) %></p>
+        <% } else { %><p class="muted biz-asof"><%- ui('businesses.no-approved-business-report-yet', 'No approved business report yet.') %></p><% } %>
       </article>
       <% }) %>
       <% content.pilots.items.forEach(pilot => { %>
@@ -39,31 +39,31 @@
         <p class="biz-tags"><span class="tag"><%= pilot.label %></span></p>
         <h3><%= pilot.title %></h3>
         <p><%= pilot.text %></p>
-        <p class="muted biz-asof"><%= t('businesses.in-planning-a-6-month', 'In planning: a 6-month pilot.') %></p>
+        <p class="muted biz-asof"><%- ui('businesses.in-planning-a-6-month', 'In planning: a 6-month pilot.') %></p>
       </article>
       <% }) %>
     </div>
-    <p class="source-note">Source: <%= content.pilots.source %>.<% if (rate) { %> USD estimates use the exchange rate of 1 USD = <%= rate.value.sbdPerUsd.toFixed(2) %> SBD from <a href="https://www.exchangerate-api.com"><%= t('businesses.exchangerate-api', 'ExchangeRate-API') %></a><%= rate.value.updatedAt ? `, ${formatDate(rate.value.updatedAt)}` : '' %>.<% } %></p>
+    <p class="source-note"><%- ui('ui-businesses.s-c707ee4ecc24', "Source:") %> <%- inlineValue("content.pilots.source", content.pilots.source) %>.<% if (rate) { %> <%- ui('ui-businesses.s-d910cc6e2269', "USD estimates use the exchange rate of 1 USD =") %> <%= rate.value.sbdPerUsd.toFixed(2) %> <%- ui('ui-businesses.s-c417a0307f7a', "SBD from") %> <a href="https://www.exchangerate-api.com"><%- ui('businesses.exchangerate-api', 'ExchangeRate-API') %></a><%= rate.value.updatedAt ? `, ${formatDate(rate.value.updatedAt)}` : '' %>.<% } %></p>
   </section>
 
   <section class="biz-pitch" id="pitch" aria-labelledby="pitch-heading" data-appear>
     <div class="biz-pitch-copy">
-      <p class="eyebrow"><%= t('businesses.have-an-idea', 'HAVE AN IDEA?') %></p>
-      <h2 id="pitch-heading"><%= t('businesses.pitch-your-business-idea', 'Pitch your business idea.') %></h2>
-      <p class="lead"><%= t('businesses.if-you-live-in-the', 'If you live in the Solomon Islands and have an idea for a business that could create jobs in your community, tell us about it. It takes about 10 minutes and works on any phone.') %></p>
-      <ul class="biz-ideas" aria-label="Examples of ideas"><% content.pitchIdeas.forEach(idea => { %><li><%= idea %></li><% }) %></ul>
-      <a class="button biz-pitch-button" href="/businesses/pitch"><%= t('businesses.start-your-pitch', 'Start your pitch →') %></a>
+      <p class="eyebrow"><%- ui('businesses.have-an-idea', 'HAVE AN IDEA?') %></p>
+      <h2 id="pitch-heading"><%- ui('businesses.pitch-your-business-idea', 'Pitch your business idea.') %></h2>
+      <p class="lead"><%- ui('businesses.if-you-live-in-the', 'If you live in the Solomon Islands and have an idea for a business that could create jobs in your community, tell us about it. It takes about 10 minutes and works on any phone.') %></p>
+      <ul class="biz-ideas" aria-label="<%= t('ui-businesses.s-3ed8ebdf58df', "Examples of ideas") %>"><% content.pitchIdeas.forEach(idea => { %><li><%= idea %></li><% }) %></ul>
+      <a class="button biz-pitch-button" href="/businesses/pitch"><%- ui('businesses.start-your-pitch', 'Start your pitch →') %></a>
     </div>
-    <ol class="biz-pitch-steps" aria-label="What happens after you pitch">
-      <li><strong><%= t('businesses.tell-us-your-idea', 'Tell us your idea') %></strong><span><%= t('businesses.what-it-would-do-who', 'What it would do, who would buy from it, and what you need to start.') %></span></li>
-      <li><strong><%= t('businesses.our-team-reads-every-pitch', 'Our team reads every pitch') %></strong><span><%= t('businesses.staff-in-honiara-review-each', 'Staff in Honiara review each idea. You get a reference number to quote when you call.') %></span></li>
-      <li><strong><%= t('businesses.we-get-in-touch', 'We get in touch') %></strong><span><%= t('businesses.if-your-idea-fits-our', 'If your idea fits our work, we’ll contact you to talk about next steps, such as training, mentoring or work with an SRCA business.') %></span></li>
+    <ol class="biz-pitch-steps" aria-label="<%= t('ui-businesses.s-fe40a62dbfbd', "What happens after you pitch") %>">
+      <li><strong><%- ui('businesses.tell-us-your-idea', 'Tell us your idea') %></strong><span><%- ui('businesses.what-it-would-do-who', 'What it would do, who would buy from it, and what you need to start.') %></span></li>
+      <li><strong><%- ui('businesses.our-team-reads-every-pitch', 'Our team reads every pitch') %></strong><span><%- ui('businesses.staff-in-honiara-review-each', 'Staff in Honiara review each idea. You get a reference number to quote when you call.') %></span></li>
+      <li><strong><%- ui('businesses.we-get-in-touch', 'We get in touch') %></strong><span><%- ui('businesses.if-your-idea-fits-our', 'If your idea fits our work, we’ll contact you to talk about next steps, such as training, mentoring or work with an SRCA business.') %></span></li>
     </ol>
   </section>
 
   <section class="biz-section biz-partner" aria-labelledby="partner-heading">
-    <div><p class="eyebrow"><%= t('businesses.for-businesses-abroad', 'FOR BUSINESSES ABROAD') %></p><h2 id="partner-heading"><%= t('businesses.share-what-you-know', 'Share what you know.') %></h2><p><%= t('businesses.mentoring-practical-expertise-and-in', 'Mentoring, practical expertise and in-kind support help SRCA businesses stand on their own.') %></p></div>
-    <a class="button secondary" href="/contact?type=business&amp;support=mentoring"><%= t('businesses.partner-with-us', 'Partner with us →') %></a>
+    <div><p class="eyebrow"><%- ui('businesses.for-businesses-abroad', 'FOR BUSINESSES ABROAD') %></p><h2 id="partner-heading"><%- ui('businesses.share-what-you-know', 'Share what you know.') %></h2><p><%- ui('businesses.mentoring-practical-expertise-and-in', 'Mentoring, practical expertise and in-kind support help SRCA businesses stand on their own.') %></p></div>
+    <a class="button secondary" href="/contact?type=business&amp;support=mentoring"><%- ui('businesses.partner-with-us', 'Partner with us →') %></a>
   </section>
 </div>
 <script src="<%= asset('motion.js') %>"></script>

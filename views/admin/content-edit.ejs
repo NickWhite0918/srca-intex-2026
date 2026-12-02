@@ -12,12 +12,12 @@
   const describedBy = name => errors[name] ? `aria-describedby="${name}-error" aria-invalid="true"` : '';
   const stateLabel = r => (r.id === (item && item.published_revision_id)) ? 'Published' : (['draft', 'in_review'].includes(r.state) && latest && r.number !== latest.number) ? 'Older draft' : states[r.state];
 %>
-<% if (!locals.embed) { %><p class="eyebrow"><a href="/admin/content">← Site content</a></p><% } %>
+<% if (!locals.embed) { %><p class="eyebrow"><a href="/admin/content"><%- ui('ui-admin-content-edit.s-d3e402652c90', "← Site content") %></a></p><% } %>
 <% if (locals.embed && notice && latest) { %><div hidden data-embed-status="<%= notice.startsWith('Saved and published') ? 'published' : 'saved' %>" data-preview-id="<%= latest.id %>"></div><% } %>
 <div class="section-heading content-title"><div><p class="eyebrow"><%= labels[kind] %></p><h1><%= label %></h1></div>
-  <% if (publicPath) { %><a class="quiet-link" href="<%= publicPath %>">View live page ↗</a><% } %></div>
+  <% if (publicPath) { %><a class="quiet-link" href="<%= publicPath %>"><%- ui('ui-admin-content-edit.s-581944c8755f', "View live page ↗") %></a><% } %></div>
 <% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
-<% if (Object.keys(errors).length) { %><div class="error-summary" role="alert"><p><strong>Please fix <%= Object.keys(errors).length === 1 ? 'this' : 'these' %> before saving:</strong></p><ul><% Object.values(errors).forEach(message => { %><li><%= message %></li><% }) %></ul></div><% } %>
+<% if (Object.keys(errors).length) { %><div class="error-summary" role="alert"><p><strong><%- ui('ui-admin-content-edit.s-c840f97b61b0', "Please fix") %> <%= Object.keys(errors).length === 1 ? 'this' : 'these' %> <%- ui('ui-admin-content-edit.s-b1bb43c1d638', "before saving:") %></strong></p><ul><% Object.values(errors).forEach(message => { %><li><%= message %></li><% }) %></ul></div><% } %>
 
 <div class="content-layout">
   <section class="card content-form" aria-labelledby="draft-heading">
@@ -26,7 +26,7 @@
     <form method="post" action="<%= action %>" novalidate<% if (kind === 'photo') { %> data-photo-upload="/admin/content/photo/<%= key %>/upload<%= locals.embed ? '?embed=1' : '' %>"<% } %>>
       <input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item ? item.version : 1 %>">
       <fieldset <%= canEdit ? '' : 'disabled' %>>
-        <legend class="visually-hidden">Content</legend>
+        <legend class="visually-hidden"><%- ui('ui-admin-content-edit.s-47bd29075f8b', "Content") %></legend>
         <% if (kind === 'page') { %>
           <% section.fields.forEach(f => { %>
           <label><%= f.label %><% if (f.optional || f.hint) { %> <small><%= f.hint || 'Optional.' %></small><% } %>
@@ -38,62 +38,62 @@
           <% const original = latest && latest.fields.source_key ? `/admin/content/photo-original/${latest.id}` : `/assets/images/${slot.file}`; %>
           <div class="photo-adjust" data-photo-adjust data-width="<%= slot.width %>" data-height="<%= slot.height %>">
             <div class="photo-adjust-step">
-              <p class="photo-adjust-label"><strong>1. Choose what stays in view</strong> <small>Click the part of the photo that matters most, like a face. The box shows what the page will show.</small></p>
+              <p class="photo-adjust-label"><strong><%- ui('ui-admin-content-edit.s-d610e2b40cc0', "1. Choose what stays in view") %></strong> <small><%- ui('ui-admin-content-edit.s-1024fd169439', "Click the part of the photo that matters most, like a face. The box shows what the page will show.") %></small></p>
               <div class="photo-adjust-original"><img src="<%= original %>" alt="" data-photo-original draggable="false"><span class="photo-adjust-frame" aria-hidden="true"></span><span class="photo-adjust-dot" aria-hidden="true"></span></div>
             </div>
-            <label class="photo-adjust-zoom"><strong>2. Zoom</strong> <small>Slide right to zoom in.</small><input type="range" name="zoom" min="1" max="3" step="0.05" value="<%= values.zoom || 1 %>" data-photo-zoom aria-valuetext="<%= Math.round((values.zoom || 1) * 100) %>%"></label>
+            <label class="photo-adjust-zoom"><strong><%- ui('ui-admin-content-edit.s-d984509123c7', "2. Zoom") %></strong> <small><%- ui('ui-admin-content-edit.s-9697b54ed4a1', "Slide right to zoom in.") %></small><input type="range" name="zoom" min="1" max="3" step="0.05" value="<%= values.zoom || 1 %>" data-photo-zoom aria-valuetext="<%= Math.round((values.zoom || 1) * 100) %>%"></label>
             <input type="hidden" name="focus_x" value="<%= values.focus_x ?? 50 %>" data-photo-focus-x><input type="hidden" name="focus_y" value="<%= values.focus_y ?? 50 %>" data-photo-focus-y>
             <div class="photo-adjust-step">
-              <p class="photo-adjust-label"><strong>How it will look</strong> <small><%= slot.width %> × <%= slot.height %> px on the page</small></p>
+              <p class="photo-adjust-label"><strong><%- ui('ui-admin-content-edit.s-c0065e0e60ff', "How it will look") %></strong> <small><%= slot.width %> × <%= slot.height %> <%- ui('ui-admin-content-edit.s-56e341419d3d', "px on the page") %></small></p>
               <div class="photo-adjust-preview" style="aspect-ratio:<%= slot.width %>/<%= slot.height %>"><img src="<%= original %>" alt="" data-photo-preview></div>
-              <button type="button" class="text-button" data-photo-reset>Reset to the whole photo</button>
+              <button type="button" class="text-button" data-photo-reset><%- ui('ui-admin-content-edit.s-aa26f43218bf', "Reset to the whole photo") %></button>
             </div>
           </div>
-          <label>Use a different photo <small>Optional. JPEG, PNG or WebP, up to 12 MB. You can adjust it above before saving.</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" <%- describedBy('photo') %>><%- err('photo') %></label>
-          <label>Description (alt text) <small>What the photo shows, for people using screen readers. Don’t name people unless they agreed.</small><textarea name="alt" rows="2" maxlength="300" <%- describedBy('alt') %>><%= values.alt %></textarea><%- err('alt') %></label>
+          <label><%- ui('ui-admin-content-edit.s-bbe90ebf15cd', "Use a different photo") %> <small><%- ui('ui-admin-content-edit.s-bd2f138dda7e', "Optional. JPEG, PNG or WebP, up to 12 MB. You can adjust it above before saving.") %></small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" <%- describedBy('photo') %>><%- err('photo') %></label>
+          <label><%- ui('ui-admin-content-edit.s-be630df449b7', "Description (alt text)") %> <small><%- ui('ui-admin-content-edit.s-e6e65b20e6cf', "What the photo shows, for people using screen readers. Don’t name people unless they agreed.") %></small><textarea name="alt" rows="2" maxlength="300" <%- describedBy('alt') %>><%= values.alt %></textarea><%- err('alt') %></label>
           <p class="field-error" data-photo-status role="status" hidden></p>
         <% } else if (kind === 'business') { %>
-          <label>Summary <small>Shown on the Businesses page (up to 400 characters).</small><textarea name="summary" rows="3" maxlength="400" <%- describedBy('summary') %>><%= values.summary %></textarea><%- err('summary') %></label>
-          <label>Description <small>Optional. Shown on the business’s own page.</small><textarea name="description" rows="7" maxlength="3000" <%- describedBy('description') %>><%= values.description %></textarea><%- err('description') %></label>
+          <label><%- ui('ui-admin-content-edit.s-8e76a94ac832', "Summary") %> <small><%- ui('ui-admin-content-edit.s-1e9d7ada6ba1', "Shown on the Businesses page (up to 400 characters).") %></small><textarea name="summary" rows="3" maxlength="400" <%- describedBy('summary') %>><%= values.summary %></textarea><%- err('summary') %></label>
+          <label><%- ui('ui-admin-content-edit.s-526e0087cc3f', "Description") %> <small><%- ui('ui-admin-content-edit.s-276682c3dd3f', "Optional. Shown on the business’s own page.") %></small><textarea name="description" rows="7" maxlength="3000" <%- describedBy('description') %>><%= values.description %></textarea><%- err('description') %></label>
         <% } else { %>
-          <% if(approvedEntries.length||values.entry_id){ %><label>Approved field entry <small>Optional. A linked story is hidden if its entry loses approval.</small><select name="entry_id"><option value="">No linked entry</option><% if(values.entry_id&&!approvedEntries.some(e=>e.id===values.entry_id)){ %><option selected value="<%= values.entry_id %>">Existing linked entry (not in current list)</option><% } %><% approvedEntries.forEach(entry=>{ %><option value="<%= entry.id %>" <%= values.entry_id===entry.id?'selected':'' %>><%= entry.name %> · <%= formatDate(entry.occurred_on) %></option><% }) %></select><%- err('entry_id') %></label><% }else{ %><input type="hidden" name="entry_id" value=""><% } %>
-          <label>Title<input name="title" maxlength="120" value="<%= values.title %>" <%- describedBy('title') %>><%- err('title') %></label>
-          <label>Summary <small>One or two sentences for the story list.</small><textarea name="summary" rows="2" maxlength="300" <%- describedBy('summary') %>><%= values.summary %></textarea><%- err('summary') %></label>
-          <label>Story<textarea name="body" rows="10" maxlength="6000" <%- describedBy('body') %>><%= values.body %></textarea><%- err('body') %></label>
-          <label>Focus area<select name="pillar_id" <%- describedBy('pillar_id') %>><option value="">None</option><% Object.entries(pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= values.pillar_id === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- err('pillar_id') %></label>
-          <label>Photo <small>Only approved field photos with recorded consent are listed.</small><select name="photo_id" <%- describedBy('photo_id') %>><option value="">No photo</option><% photos.forEach(photo => { %><option value="<%= photo.id %>" <%= values.photo_id === photo.id ? 'selected' : '' %>><%= photo.name %> · <%= photo.alt_text.slice(0, 70) %></option><% }) %></select><%- err('photo_id') %></label>
-          <p class="muted">Save this draft, then record a separate consent for every person identified in the story. Consent records are private and can be withdrawn.</p>
+          <% if(approvedEntries.length||values.entry_id){ %><label><%- ui('ui-admin-content-edit.s-03a7d1cb7bbb', "Approved field entry") %> <small><%- ui('ui-admin-content-edit.s-391113b1f6cb', "Optional. A linked story is hidden if its entry loses approval.") %></small><select name="entry_id"><option value="">No linked entry</option><% if(values.entry_id&&!approvedEntries.some(e=>e.id===values.entry_id)){ %><option selected value="<%= values.entry_id %>">Existing linked entry (not in current list)</option><% } %><% approvedEntries.forEach(entry=>{ %><option value="<%= entry.id %>" <%= values.entry_id===entry.id?'selected':'' %>><%= entry.name %> · <%= formatDate(entry.occurred_on) %></option><% }) %></select><%- err('entry_id') %></label><% }else{ %><input type="hidden" name="entry_id" value=""><% } %>
+          <label><%- ui('ui-admin-content-edit.s-7e8cd2056da7', "Title") %><input name="title" maxlength="120" value="<%= values.title %>" <%- describedBy('title') %>><%- err('title') %></label>
+          <label><%- ui('ui-admin-content-edit.s-8e76a94ac832', "Summary") %> <small><%- ui('ui-admin-content-edit.s-9c3d56de9760', "One or two sentences for the story list.") %></small><textarea name="summary" rows="2" maxlength="300" <%- describedBy('summary') %>><%= values.summary %></textarea><%- err('summary') %></label>
+          <label><%- ui('ui-admin-content-edit.s-e9e509dcd358', "Story") %><textarea name="body" rows="10" maxlength="6000" <%- describedBy('body') %>><%= values.body %></textarea><%- err('body') %></label>
+          <label><%- ui('ui-admin-content-edit.s-411237302ab6', "Focus area") %><select name="pillar_id" <%- describedBy('pillar_id') %>><option value="">None</option><% Object.entries(pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= values.pillar_id === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- err('pillar_id') %></label>
+          <label><%- ui('ui-admin-content-edit.s-d84eebada93e', "Photo") %> <small><%- ui('ui-admin-content-edit.s-9b0cfff7ed75', "Only approved field photos with recorded consent are listed.") %></small><select name="photo_id" <%- describedBy('photo_id') %>><option value="">No photo</option><% photos.forEach(photo => { %><option value="<%= photo.id %>" <%= values.photo_id === photo.id ? 'selected' : '' %>><%= photo.name %> · <%= photo.alt_text.slice(0, 70) %></option><% }) %></select><%- err('photo_id') %></label>
+          <p class="muted"><%- ui('ui-admin-content-edit.s-ec3e9f50b923', "Save this draft, then record a separate consent for every person identified in the story. Consent records are private and can be withdrawn.") %></p>
         <% } %>
-        <label>What changed <small>Optional, for the history.</small><input name="change_note" maxlength="300" placeholder="e.g. Updated the school fee figure"></label>
+        <label><%- ui('ui-admin-content-edit.s-1bcbf1dcad4f', "What changed") %> <small><%- ui('ui-admin-content-edit.s-762ef64b8b4a', "Optional, for the history.") %></small><input name="change_note" maxlength="300" placeholder="<%= t('ui-admin-content-edit.s-c883360bab6f', "e.g. Updated the school fee figure") %>"></label>
         <div class="content-buttons"><button class="button small"><%= latest ? 'Save as new draft' : 'Save draft' %></button>
-        <% if (user.role === 'admin') { %><button class="button small secondary" name="publish_now" value="yes">Save and publish now</button><% } %></div>
-        <% if (user.role === 'admin') { %><p class="muted content-admin-note">As an admin you can publish straight away. It skips the second-person review and is recorded in the audit log.</p><% } %>
+        <% if (user.role === 'admin') { %><button class="button small secondary" name="publish_now" value="yes"><%- ui('ui-admin-content-edit.s-8306b3fb4ace', "Save and publish now") %></button><% } %></div>
+        <% if (user.role === 'admin') { %><p class="muted content-admin-note"><%- ui('ui-admin-content-edit.s-0eee0cb57999', "As an admin you can publish straight away. It skips the second-person review and is recorded in the audit log.") %></p><% } %>
       </fieldset>
-      <% if (!canEdit) { %><p class="muted">Viewers can read content and its history but can’t change it.</p><% } %>
+      <% if (!canEdit) { %><p class="muted"><%- ui('ui-admin-content-edit.s-26cc9fb0ea41', "Viewers can read content and its history but can’t change it.") %></p><% } %>
     </form>
   </section>
 
   <aside class="content-side">
     <section class="card" aria-labelledby="status-heading">
-      <h2 id="status-heading">Status</h2>
+      <h2 id="status-heading"><%- ui('ui-admin-content-edit.s-920e413c7d41', "Status") %></h2>
       <dl class="details-list">
-        <div><dt>Live version</dt><dd><%= published ? `Version ${published.number}, published ${formatDate(published.published_at)}${published.publisher ? ` by ${published.publisher}` : ''}` : (['page', 'photo'].includes(kind) ? (kind === 'page' ? 'Default text' : 'The original photo') : 'Not published') %></dd></div>
-        <% if (waiting) { %><div><dt>Waiting</dt><dd>Version <%= latest.number %> · <%= states[latest.state] %></dd></div><% } %>
+        <div><dt><%- ui('ui-admin-content-edit.s-d52c5865b87c', "Live version") %></dt><dd><%= published ? `Version ${published.number}, published ${formatDate(published.published_at)}${published.publisher ? ` by ${published.publisher}` : ''}` : (['page', 'photo'].includes(kind) ? (kind === 'page' ? 'Default text' : 'The original photo') : 'Not published') %></dd></div>
+        <% if (waiting) { %><div><dt><%- ui('ui-admin-content-edit.s-6e293a8c009e', "Waiting") %></dt><dd><%- ui('ui-admin-content-edit.s-dd167905de0d', "Version") %> <%= latest.number %> · <%= states[latest.state] %></dd></div><% } %>
       </dl>
-      <% if (waiting && publicPath) { %><a class="quiet-link" href="<%= publicPath %>?preview=<%= latest.id %>">Preview version <%= latest.number %> on the page ↗</a><% } %>
+      <% if (waiting && publicPath) { %><a class="quiet-link" href="<%= publicPath %>?preview=<%= latest.id %>"><%- ui('ui-admin-content-edit.s-ef91046c4294', "Preview version") %> <%= latest.number %> <%- ui('ui-admin-content-edit.s-d17f6766b293', "on the page ↗") %></a><% } %>
       <% if (canEdit && waiting && latest.state === 'draft') { %>
         <form method="post" action="/admin/content/<%= item.id %>/submit" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
-          <p>When the draft is ready, send it for review. Another editor or an admin publishes it.</p><button class="button small">Send for review</button></form>
+          <p><%- ui('ui-admin-content-edit.s-5ba2a4bafb3a', "When the draft is ready, send it for review. Another editor or an admin publishes it.") %></p><button class="button small"><%- ui('ui-admin-content-edit.s-f7cb7531a9bf', "Send for review") %></button></form>
       <% } %>
       <% if (waiting && latest.state === 'in_review') { %>
-        <p class="content-step-note">Sent for review<%= latest.submitter ? ` by ${latest.submitter}` : '' %> on <%= formatDate(latest.submitted_at) %>.</p>
+        <p class="content-step-note"><%- ui('ui-admin-content-edit.s-0d9a269df1d2', "Sent for review") %><%= latest.submitter ? ` by ${latest.submitter}` : '' %> <%- ui('ui-admin-content-edit.s-b8d31e852725', "on") %> <%= formatDate(latest.submitted_at) %>.</p>
         <% if (canPublish) { %>
-          <% if (ownDraft) { %><p class="muted">You wrote this version, so another editor or an admin needs to publish it.</p><% } else { %>
+          <% if (ownDraft) { %><p class="muted"><%- ui('ui-admin-content-edit.s-8d5f80e0177f', "You wrote this version, so another editor or an admin needs to publish it.") %></p><% } else { %>
           <form method="post" action="/admin/content/<%= item.id %>/publish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
-            <% if (kind === 'story' && !latest.fields.consent_confirmed) { %><p class="field-error">Consent isn’t recorded for this story, so it can’t be published yet.</p><% } %>
-            <button class="button small">Publish version <%= latest.number %></button></form>
+            <% if (kind === 'story' && !latest.fields.consent_confirmed) { %><p class="field-error"><%- ui('ui-admin-content-edit.s-40fe6e1f7349', "Consent isn’t recorded for this story, so it can’t be published yet.") %></p><% } %>
+            <button class="button small"><%- ui('ui-admin-content-edit.s-34c4b8bfed5f', "Publish version") %> <%= latest.number %></button></form>
           <% } %>
-          <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button">Send back to draft</button></form>
+          <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button"><%- ui('ui-admin-content-edit.s-253519dd9a54', "Send back to draft") %></button></form>
         <% } %>
       <% } %>
       <% if (canPublish && published) { %>
@@ -102,14 +102,14 @@
       <% } %>
     </section>
 
-    <% if (item && kind === 'story') { %><section class="card" aria-labelledby="consent-heading"><h2 id="consent-heading">Story consent</h2><p class="muted">Every identified person needs an active record. A withdrawn record removes this story from public display immediately.</p><% if (storyConsents.length) { %><ul><% storyConsents.forEach(consent => { %><li><strong><%= consent.person_name %></strong> · <%= consent.consented_by %> · <%= formatDate(consent.consented_at) %><%= consent.subject_is_child ? ' · child / guardian consent' : '' %><%= consent.withdrawn_at ? ' · withdrawn' : '' %><% if (canEdit && !consent.withdrawn_at) { %><form method="post" action="/admin/story-consents/<%= consent.id %>/withdraw"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="text-button">Withdraw</button></form><% } %></li><% }) %></ul><% } %><% if (canEdit) { %><form method="post" action="/admin/content/<%= item.id %>/story-consents"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>Person who consented<input name="person_name" maxlength="120" required></label><label>Who gave consent <small>Leave blank only when the adult shown gave their own consent.</small><input name="consented_by" maxlength="120"></label><label>Consent date<input name="consented_at" type="date" required></label><label class="check"><input name="subject_is_child" value="yes" type="checkbox"> Person is a child</label><label class="check"><input name="guardian_consent" value="yes" type="checkbox"> Parent or guardian gave consent</label><label class="check"><input name="consent_confirmed" value="yes" type="checkbox" required>The person or guardian agreed to public story sharing.</label><button class="button small">Record consent</button></form><% } %></section><% } %>
+    <% if (item && kind === 'story') { %><section class="card" aria-labelledby="consent-heading"><h2 id="consent-heading"><%- ui('ui-admin-content-edit.s-9bbdf3615d03', "Story consent") %></h2><p class="muted"><%- ui('ui-admin-content-edit.s-8724c5d787bc', "Every identified person needs an active record. A withdrawn record removes this story from public display immediately.") %></p><% if (storyConsents.length) { %><ul><% storyConsents.forEach(consent => { %><li><strong><%= consent.person_name %></strong> · <%= consent.consented_by %> · <%= formatDate(consent.consented_at) %><%= consent.subject_is_child ? ' · child / guardian consent' : '' %><%= consent.withdrawn_at ? ' · withdrawn' : '' %><% if (canEdit && !consent.withdrawn_at) { %><form method="post" action="/admin/story-consents/<%= consent.id %>/withdraw"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="text-button"><%- ui('ui-admin-content-edit.s-164546a9c548', "Withdraw") %></button></form><% } %></li><% }) %></ul><% } %><% if (canEdit) { %><form method="post" action="/admin/content/<%= item.id %>/story-consents"><input type="hidden" name="_csrf" value="<%= csrf %>"><label><%- ui('ui-admin-content-edit.s-58a65f80c189', "Person who consented") %><input name="person_name" maxlength="120" required></label><label><%- ui('ui-admin-content-edit.s-53cacdaf5196', "Who gave consent") %> <small><%- ui('ui-admin-content-edit.s-c16bc5a7ae10', "Leave blank only when the adult shown gave their own consent.") %></small><input name="consented_by" maxlength="120"></label><label><%- ui('ui-admin-content-edit.s-808392ff26da', "Consent date") %><input name="consented_at" type="date" required></label><label class="check"><input name="subject_is_child" value="yes" type="checkbox"> <%- ui('ui-admin-content-edit.s-6cc0a6c17e81', "Person is a child") %></label><label class="check"><input name="guardian_consent" value="yes" type="checkbox"> <%- ui('ui-admin-content-edit.s-35ac55110e6b', "Parent or guardian gave consent") %></label><label class="check"><input name="consent_confirmed" value="yes" type="checkbox" required><%- ui('ui-admin-content-edit.s-ce160c079bff', "The person or guardian agreed to public story sharing.") %></label><button class="button small"><%- ui('ui-admin-content-edit.s-141442a13201', "Record consent") %></button></form><% } %></section><% } %>
 
     <section class="card" aria-labelledby="history-heading">
-      <h2 id="history-heading">Version history</h2>
-      <% if (!record || !record.revisions.length) { %><p class="muted">No versions yet. Saving the first draft starts the history.</p><% } else { %>
+      <h2 id="history-heading"><%- ui('ui-admin-content-edit.s-a6df11e706c5', "Version history") %></h2>
+      <% if (!record || !record.revisions.length) { %><p class="muted"><%- ui('ui-admin-content-edit.s-d8b6b01fcb68', "No versions yet. Saving the first draft starts the history.") %></p><% } else { %>
       <ol class="content-history">
         <% record.revisions.forEach(r => { %>
-        <li><a href="/admin/content/<%= item.id %>/versions/<%= r.number %><%= locals.embed ? '?embed=1' : '' %>">Version <%= r.number %></a> <span class="tag <%= r.id === item.published_revision_id ? 'approved' : r.state === 'in_review' ? 'pending' : '' %>"><%= stateLabel(r) %></span>
+        <li><a href="/admin/content/<%= item.id %>/versions/<%= r.number %><%= locals.embed ? '?embed=1' : '' %>"><%- ui('ui-admin-content-edit.s-dd167905de0d', "Version") %> <%= r.number %></a> <span class="tag <%= r.id === item.published_revision_id ? 'approved' : r.state === 'in_review' ? 'pending' : '' %>"><%= stateLabel(r) %></span>
           <span class="muted"><%= r.author %> · <%= formatDate(r.created_at) %><%= r.change_note ? ` · ${r.change_note}` : '' %></span></li>
         <% }) %>
       </ol>

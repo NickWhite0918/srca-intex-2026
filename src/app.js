@@ -20,6 +20,9 @@ const { createStorage } = require('./storage');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const { compressAssets, compressResponses } = require('./compression');
+const inlineCopy = require('./inline-copy');
+const publishing = require('./publishing');
+const { mountInlineCopy } = require('./routes/inline-copy');
 
 // Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
 // so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
@@ -58,6 +61,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
     res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path; res.locals.edit = () => ''; res.locals.editMode = false; res.locals.t = (key, text) => text;
     res.locals.adminNavigation = navigation; res.locals.adminQuery = req.query;
     res.locals.asset = file => assetUrl(file, config.production);
+    inlineCopy.install(res.locals);
     res.locals.inlineAsset = file => inlineAsset(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
@@ -130,7 +134,19 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
       next();
     } catch (error) { next(error); }
   });
+  app.use(async (req,res,next)=>{
+    if(!/^\/(admin|login|staff|api\/crm)(\/|$)/.test(req.path))return next();
+    try {
+      if(req.path.startsWith('/admin')&&!req.user)return next();
+      const preview=await publishing.previewRevision(db,req.user,typeof req.query.preview==='string'?req.query.preview:null);
+      const site=await publishing.siteForRequest(db,preview);
+      res.locals.t=(key,text)=>site.words[key]??text;
+      res.locals.preview=preview;
+      next();
+    } catch(error){next(error);}
+  });
   const storage = createStorage(config);
+  mountInlineCopy(app,{db});
   mountAuth(app, { db, config });
   mountRoles(app, { db });
   mountRelationships(app, { db });

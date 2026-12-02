@@ -21,17 +21,17 @@
   ];
   const decided = { kept_current: 'Kept the current version', used_incoming: 'Used the field version' };
 %>
-<p class="eyebrow"><a href="/admin/conflicts">← Sync conflicts</a></p>
-<div class="section-heading content-title"><div><p class="eyebrow">COMPARE VERSIONS</p><h1><%= entry.project %></h1>
-  <p class="muted">Field version from <%= conflict.submitter || 'a staff member' %>, received <%= formatDate(conflict.received_at) %>. Current entry: version <%= entry.version %>, <%= entry.status %>.</p></div>
-  <a class="quiet-link" href="/admin/entries/<%= entry.id %>">Open the entry →</a></div>
+<p class="eyebrow"><a href="/admin/conflicts"><%- ui('ui-admin-conflict.s-4e2680acb3c7', "← Sync conflicts") %></a></p>
+<div class="section-heading content-title"><div><p class="eyebrow"><%- ui('ui-admin-conflict.s-fd5d38f1e579', "COMPARE VERSIONS") %></p><h1><%= entry.project %></h1>
+  <p class="muted"><%- ui('ui-admin-conflict.s-1e2ab84d3ec7', "Field version from") %> <%= conflict.submitter || 'a staff member' %><%- ui('ui-admin-conflict.s-2913afbb3582', ", received") %> <%= formatDate(conflict.received_at) %><%- ui('ui-admin-conflict.s-6ed4390073ba', ". Current entry: version") %> <%= entry.version %>, <%= entry.status %>.</p></div>
+  <a class="quiet-link" href="/admin/entries/<%= entry.id %>"><%- ui('ui-admin-conflict.s-bb9002c1a075', "Open the entry →") %></a></div>
 
 <div class="table-wrap"><table class="conflict-compare">
-  <caption>Rows that differ are highlighted.</caption>
-  <thead><tr><th scope="col">Field</th><th scope="col"><%= conflict.resolved_at ? 'The entry now' : 'Current version (on the server)' %></th><th scope="col">Field version (from the phone)</th></tr></thead>
+  <caption><%- ui('ui-admin-conflict.s-30085cff8142', "Rows that differ are highlighted.") %></caption>
+  <thead><tr><th scope="col"><%- ui('ui-admin-conflict.s-f45fc1dfdc96', "Field") %></th><th scope="col"><%= conflict.resolved_at ? 'The entry now' : 'Current version (on the server)' %></th><th scope="col"><%- ui('ui-admin-conflict.s-7872b8d3e75f', "Field version (from the phone)") %></th></tr></thead>
   <tbody>
     <% rows.forEach(([label, current, incoming]) => { const differs = String(current) !== String(incoming); %>
-    <tr class="<%= differs ? 'is-different' : '' %>"><th scope="row"><%= label %><% if (differs) { %> <span class="content-changed-key">Different</span><% } %></th><td class="preserve-lines"><%= current %></td><td class="preserve-lines"><%= incoming %></td></tr>
+    <tr class="<%= differs ? 'is-different' : '' %>"><th scope="row"><%= label %><% if (differs) { %> <span class="content-changed-key"><%- ui('ui-admin-conflict.s-e9cdbd4dd56c', "Different") %></span><% } %></th><td class="preserve-lines"><%= current %></td><td class="preserve-lines"><%= incoming %></td></tr>
     <% }) %>
   </tbody>
 </table></div>
@@ -39,30 +39,30 @@
 <% if (conflict.resolved_at) { %>
 <article class="card conflict-decision">
   <h2><%= decided[conflict.resolution] || 'Resolved' %></h2>
-  <p>Decided by <%= conflict.resolver || 'staff' %> on <%= formatDate(conflict.resolved_at) %>.<%= conflict.resolution_note ? '' : ' No note was added.' %></p>
-  <% if (conflict.resolution_note) { %><p class="preserve-lines"><strong>Note:</strong> <%= conflict.resolution_note %></p><% } %>
+  <p><%- ui('ui-admin-conflict.s-33a2ab84fc8c', "Decided by") %> <%= conflict.resolver || 'staff' %> <%- ui('ui-admin-conflict.s-b8d31e852725', "on") %> <%= formatDate(conflict.resolved_at) %>.<%= conflict.resolution_note ? '' : ' No note was added.' %></p>
+  <% if (conflict.resolution_note) { %><p class="preserve-lines"><strong><%- ui('ui-admin-conflict.s-1150f05446e4', "Note:") %></strong> <%= conflict.resolution_note %></p><% } %>
   <% if (conflict.previous) { %>
-  <h3>Replaced values (kept for the record)</h3>
+  <h3><%- ui('ui-admin-conflict.s-5a3a7fc11328', "Replaced values (kept for the record)") %></h3>
   <dl class="details-list">
-    <div><dt>Date</dt><dd><%= day(conflict.previous.occurred_on) %></dd></div>
-    <div><dt>Type</dt><dd><%= kind(conflict.previous.entry_type) %></dd></div>
-    <div><dt>People served</dt><dd><%= num(conflict.previous.people_served) %></dd></div>
-    <div><dt>Employees · hours · revenue</dt><dd><%= num(conflict.previous.employees) %> · <%= num(conflict.previous.hours) %> · <%= num(conflict.previous.monthly_revenue) %></dd></div>
-    <div><dt>Note</dt><dd class="preserve-lines"><%= conflict.previous.note || '—' %></dd></div>
-    <div><dt>Status before</dt><dd><%= conflict.previous.status %>, version <%= conflict.previous.version %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-99c40ab40592', "Date") %></dt><dd><%= day(conflict.previous.occurred_on) %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-baaddf70fb5d', "Type") %></dt><dd><%= kind(conflict.previous.entry_type) %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-ef28f9a4472a', "People served") %></dt><dd><%= num(conflict.previous.people_served) %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-4ca0422be127', "Employees · hours · revenue") %></dt><dd><%= num(conflict.previous.employees) %> · <%= num(conflict.previous.hours) %> · <%= num(conflict.previous.monthly_revenue) %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-d8da2c49df39', "Note") %></dt><dd class="preserve-lines"><%= conflict.previous.note || '—' %></dd></div>
+    <div><dt><%- ui('ui-admin-conflict.s-bf55accae710', "Status before") %></dt><dd><%= conflict.previous.status %><%- ui('ui-admin-conflict.s-f0d93fc35335', ", version") %> <%= conflict.previous.version %></dd></div>
   </dl>
-  <% } else { %><p class="muted">The field version is kept in this conflict record.</p><% } %>
+  <% } else { %><p class="muted"><%- ui('ui-admin-conflict.s-b0146203cd04', "The field version is kept in this conflict record.") %></p><% } %>
 </article>
 <% } else if (can('field.review') && can('field.conflicts')) { %>
 <form method="post" action="/admin/conflicts/<%= conflict.id %>/resolve" class="card conflict-decision">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= entry.version %>">
-  <h2>Which version should the entry keep?</h2>
-  <fieldset class="conflict-choices"><legend class="visually-hidden">Version to keep</legend>
-    <label class="conflict-choice"><input type="radio" name="choice" value="current" required> <span><strong>Keep the current version</strong> The entry stays as it is. The field version stays saved in this record, and the phone stops sending it.</span></label>
-    <label class="conflict-choice"><input type="radio" name="choice" value="incoming"> <span><strong>Use the field version</strong> The entry takes the phone's values and any new photos. The current values are kept in this record.<% if (entry.status !== 'pending') { %> The entry goes back to review, so it leaves the public results until it’s approved again.<% } %></span></label>
+  <h2><%- ui('ui-admin-conflict.s-4f773e947d9a', "Which version should the entry keep?") %></h2>
+  <fieldset class="conflict-choices"><legend class="visually-hidden"><%- ui('ui-admin-conflict.s-0a8f8e3a8266', "Version to keep") %></legend>
+    <label class="conflict-choice"><input type="radio" name="choice" value="current" required> <span><strong><%- ui('ui-admin-conflict.s-8ac91c94e284', "Keep the current version") %></strong> <%- ui('ui-admin-conflict.s-54725402c0d4', "The entry stays as it is. The field version stays saved in this record, and the phone stops sending it.") %></span></label>
+    <label class="conflict-choice"><input type="radio" name="choice" value="incoming"> <span><strong><%- ui('ui-admin-conflict.s-c673d579cefc', "Use the field version") %></strong> <%- ui('ui-admin-conflict.s-e13796dc31e4', "The entry takes the phone's values and any new photos. The current values are kept in this record.") %><% if (entry.status !== 'pending') { %> <%- ui('ui-admin-conflict.s-60ad318e053b', "The entry goes back to review, so it leaves the public results until it’s approved again.") %><% } %></span></label>
   </fieldset>
-  <label>Note <small>Optional. Why you chose this version.</small><textarea name="note" rows="2" maxlength="1000"></textarea></label>
-  <button class="button small">Save decision</button>
+  <label><%- ui('ui-admin-conflict.s-d8da2c49df39', "Note") %> <small><%- ui('ui-admin-conflict.s-f73c888930bb', "Optional. Why you chose this version.") %></small><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+  <button class="button small"><%- ui('ui-admin-conflict.s-b4473de3f40f', "Save decision") %></button>
 </form>
-<% } else { %><article class="card"><p class="muted">Viewers can compare versions but not choose one.</p></article><% } %>
+<% } else { %><article class="card"><p class="muted"><%- ui('ui-admin-conflict.s-d74cfe088acf', "Viewers can compare versions but not choose one.") %></p></article><% } %>
 <%- include('../partials/footer') %>

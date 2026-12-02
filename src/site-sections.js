@@ -122,8 +122,8 @@ definitions.push(['accountability-details', 'Accountability', 'Accountability ·
 // Fixed wording in the page templates, found automatically (src/site-copy.js).
 definitions.push(...wordingSections());
 
-const SECTIONS = Object.freeze(Object.fromEntries(definitions.map(([key, group, label, path, fields]) => [key, Object.freeze({
-  key, group, label, path,
+const SECTIONS = Object.freeze(Object.fromEntries(definitions.map(([key, group, label, path, fields, extra]) => [key, Object.freeze({
+  key, group, label, path, ...extra,
   fields: Object.freeze(fields.map(f => Object.freeze({ ...f, default: f.default ?? get(content, f.path) ?? '' }))),
 })])));
 

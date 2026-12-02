@@ -69,3 +69,6 @@ Admin usability: [compact work pages](ADMIN-NAVIGATION.md) replace the tab group
 - Show real Android offline capture of ten records/photos, reconnect and sync without duplicates; attach actual evidence. Verify slow-3G load, accessibility, backup restore, security configuration, AI evaluation and disclosure.
 - Daily Scrum artifacts/screenshots/time tracking, Trello and FigJam updates remain team work. Do not fabricate evidence or mark planned features complete.
 - Written brief says Thursday **December 3, 2026, 11:59 p.m.**, presentations Friday December 4. An older Canvas snapshot referenced Friday 11 a.m.; follow the earlier written deadline unless the instructor clarifies.
+
+
+December 2 usability update: click-to-edit public wording and Admin-only admin-interface wording reuse the existing draft/review/publish/history workflow. Records and permissions retain their own forms. Focused API and desktop/iPhone WebKit checks passed; physical-device acceptance remains team review. See [CONTENT.md](CONTENT.md). This does not complete unrelated requirements or course acceptance evidence.

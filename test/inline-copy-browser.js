@@ -1,0 +1,38 @@
+// Synthetic records, real sign-in/MFA, isolated _test database; no production writes.
+const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs/promises');
+const {chromium,webkit,devices}=require('playwright'),{loadConfig}=require('../src/config'),{createDatabase}=require('../src/db'),{createApp}=require('../src/app'),{seed}=require('../db/seed');
+const {hashPassword,encrypt,newMfaSecret,totp}=require('../src/security');
+const url=process.env.TEST_DATABASE_URL;if(!url||!new URL(url).pathname.endsWith('_test'))throw Error('Use an isolated _test database.');
+(async()=>{let db,server,store;try{
+ const config=loadConfig({DATABASE_URL:url,DB_SSL:'false',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),MFA_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex')});db=createDatabase(config);await db.migrate.latest();await seed(db);
+ const runtime=createApp({config,db,external:{rate:async()=>null,weather:async()=>null}});store=runtime.sessionStore;server=await new Promise(r=>{const s=runtime.app.listen(0,'127.0.0.1',()=>r(s));});const origin='http://127.0.0.1:'+server.address().port;
+ await fs.mkdir('artifacts/inline-qa',{recursive:true});
+ for(const [name,engine,options] of [['desktop',chromium,{viewport:{width:1366,height:900}}],['iphone',webkit,devices['iPhone 13']]].filter(x=>!process.env.INLINE_IPHONE_ONLY||x[0]==='iphone')){
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');const password=crypto.randomBytes(24).toString('hex'),secret=newMfaSecret(),email=crypto.randomUUID()+'@example.test',id=crypto.randomUUID();
+  await db('staff_users').insert({id,email,display_name:'Synthetic inline admin',role:'admin',password_hash:await hashPassword(password),mfa_secret:encrypt(secret,config.encryptionKey)});
+  const contactId=crypto.randomUUID();await db('contacts').insert({id:contactId,display_name:'Synthetic record stays in forms',email:crypto.randomUUID()+'@example.test',country:'Solomon Islands',type:'donor'});
+  const browser=await engine.launch();try{
+   const context=await browser.newContext({...options,baseURL:origin}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Continue',exact:false}).click();await page.getByLabel('Authenticator code').fill(totp(email,secret).generate());await page.getByRole('button',{name:'Verify & sign in',exact:false}).click();
+   await page.getByRole('button',{name:'Edit text: Off',exact:true}).click();await page.locator('.edit-mode-banner').waitFor();await page.goto('/');
+   let heading=page.locator('h1 [data-inline-target]');await heading.focus();await heading.press('Enter');await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Browser draft '+name);
+   await page.screenshot({path:'artifacts/inline-qa/'+name+'-editing.png',fullPage:false});await page.evaluate(()=>{window.inlineDocumentMarker='same document';});
+   await page.locator('[data-inline-save]').click();await page.getByText('Draft saved. Visitors still see the published version. Open the draft to send it for review.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.inlineDocumentMarker),'same document','save does not reload');
+   await page.reload();assert.match(await page.locator('h1').innerText(),/Browser draft/);
+   const visitor=await browser.newContext({baseURL:origin}),publicPage=await visitor.newPage();await publicPage.goto('/');assert.doesNotMatch(await publicPage.locator('h1').innerText(),/Browser draft/);assert.equal(await publicPage.locator('[data-inline-target]').count(),0);
+   heading=page.locator('h1 [data-inline-target]');await heading.click();await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Live browser wording '+name);await page.locator('[data-inline-publish]').click();await page.getByText('Published. This wording is now live.',{exact:true}).waitFor();await publicPage.reload();assert.match(await publicPage.locator('h1').innerText(),/Live browser wording/);await visitor.close();
+   await page.goto('/admin/contacts');heading=page.locator('h1 [data-inline-target]');await heading.click();await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Unsaved failure '+name);
+   await page.route('**/api/content/inline',route=>route.request().method()==='POST'?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Temporary test failure. Try again.'})}):route.continue());
+   await page.locator('[data-inline-save]').click();await page.getByText('Temporary test failure. Try again.',{exact:true}).waitFor();assert.equal((await heading.innerText()).trim(),'Unsaved failure '+name);await page.unroute('**/api/content/inline');
+   await page.locator('[data-inline-save]').click();await page.getByText('Draft saved. Visitors still see the published version. Open the draft to send it for review.',{exact:true}).waitFor();
+   const other=await context.newPage();await other.goto('/admin/contacts');await other.locator('h1 [data-inline-target]').click();await other.locator('[contenteditable="plaintext-only"]').waitFor();await other.locator('h1 [data-inline-target]').fill('Stale tab '+name);
+   await heading.click();await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Accepted tab '+name);await page.locator('[data-inline-publish]').click();await page.getByText('Published. This wording is now live.',{exact:true}).waitFor();
+   await other.locator('[data-inline-save]').click();await other.getByText(/Someone changed this text/).waitFor();assert.equal((await other.locator('h1').innerText()).trim(),'Stale tab '+name);await other.locator('[data-inline-cancel]').click();await other.close();
+   const link=page.getByRole('link',{name:'New contact',exact:true});const originalUrl=page.url();await link.click();await page.locator('[contenteditable="plaintext-only"]').waitFor();await link.locator('[data-inline-target]').fill('Add relationship');await page.locator('[data-inline-publish]').click();await page.getByText('Published. This wording is now live.',{exact:true}).waitFor();assert.equal(new URL(page.url()).pathname,new URL(originalUrl).pathname);assert.equal(await page.getByRole('link',{name:'Add relationship',exact:true}).getAttribute('href'),'/admin/contacts/new');
+   assert.equal(await page.getByRole('link',{name:'Synthetic record stays in forms',exact:true}).locator('[data-inline-target]').count(),0,'record values are not editable copy');
+   await heading.click();await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Canceled');await heading.press('Escape');assert.notEqual(await page.locator('h1').innerText(),'Canceled');
+   await page.locator('[data-inline-browse]').click();await page.getByRole('link',{name:'Add relationship',exact:true}).click();await page.waitForURL('**/admin/contacts/new');await page.getByLabel('Name',{exact:true}).fill('Unsubmitted existing record form');
+   await page.screenshot({path:'artifacts/inline-qa/'+name+'-record-form.png',fullPage:false});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);await context.close();console.log(name+': inline public/admin draft/publish, keyboard, cancel, failed save, stale tab and record-form checks passed');
+  }finally{await browser.close();}
+ }
+}finally{await new Promise(r=>server?server.close(r):r());await store?.close();await db?.destroy();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -21,7 +21,7 @@ function mountContent(app, { db, storage }) {
   // Edit mode: editors and admins switch it on in the staff bar, then edit parts of public pages in place.
   app.post('/admin/edit-mode', editors, (req, res) => {
     req.session.editMode = !req.session.editMode;
-    const back = typeof req.body.return_to === 'string' && /^\/(?!\/)[^\s]*$/.test(req.body.return_to) && !req.body.return_to.startsWith('/admin') ? req.body.return_to : '/';
+    const back = typeof req.body.return_to === 'string' && /^\/(?!\/)[^\s]*$/.test(req.body.return_to) ? req.body.return_to : '/';
     res.redirect(303, back);
   });
   // Opens the editor for one part of a page (data-edit="kind:key" in the public views).
@@ -36,7 +36,8 @@ function mountContent(app, { db, storage }) {
   });
   // Everything the editor page needs, for a saved item or one that has not been edited yet.
   async function editorView(req, { item = null, kind, key, label, values = null, errors = {}, status = 200, res }) {
-    const record = item ? await publishing.getContent(db, item.id) : null;
+    if(kind==='page'&&publishing.PAGE_SECTIONS[key]?.adminOnly&&req.user.role!=='admin')throw access.fail('Only Admin can edit staff-interface wording.');
+    const record = item ? await publishing.getContent(db, item.id, req.user) : null;
     const startFrom = values || record?.latest?.fields || await publishing.defaultsFor(db, kind, key);
     res.status(status).render('admin/content-edit', {
       title: `Edit · ${label}`, kind, key, label, record, values: startFrom, errors,
@@ -73,7 +74,7 @@ function mountContent(app, { db, storage }) {
   }
 
   app.get('/admin/content', allStaff, async (req, res) => {
-    res.render('admin/content', { title: 'Site content', contentSection: contentSection(req.query.section), ...(await publishing.listContent(db)), states: publishing.STATE_LABELS });
+    res.render('admin/content', { title: 'Site content', contentSection: contentSection(req.query.section), ...(await publishing.listContent(db,req.user)), states: publishing.STATE_LABELS });
   });
   app.get('/admin/content/page/:key/edit', allStaff, async (req, res) => {
     const section = publishing.PAGE_SECTIONS[req.params.key];
@@ -159,7 +160,7 @@ function mountContent(app, { db, storage }) {
   app.post('/admin/content/stories', editors, (req, res) => save(req, res, { kind: 'story' }, { kind: 'story', key: null, label: 'New story' }));
 
   app.get('/admin/content/:id', allStaff, async (req, res) => {
-    const record = await publishing.getContent(db, v.uuid(req.params.id));
+    const record = await publishing.getContent(db, v.uuid(req.params.id), req.user);
     if (!record) return res.status(404).render('message', { title: 'Content not found', message: 'Choose an item from Site content.' });
     await editorView(req, { item: record.item, kind: record.item.kind, key: record.item.key, label: record.item.label, res });
   });
@@ -180,7 +181,7 @@ function mountContent(app, { db, storage }) {
     res.redirect(303, `/admin/content/${consent.content_item_id}`);
   });
   app.get('/admin/content/:id/versions/:number', allStaff, async (req, res) => {
-    const record = await publishing.getContent(db, v.uuid(req.params.id));
+    const record = await publishing.getContent(db, v.uuid(req.params.id), req.user);
     const revision = record?.revisions.find(r => r.number === Number.parseInt(req.params.number, 10));
     if (!revision) return res.status(404).render('message', { title: 'Version not found', message: 'Choose a version from the history.' });
     const fieldLabels = record.item.kind === 'page' ? Object.fromEntries(publishing.PAGE_SECTIONS[record.item.key].fields.map(f => [f.name, f.label])) : {};

@@ -1,4 +1,4 @@
-<%- include('../partials/header') %><section class="page-intro compact"><p class="eyebrow">STAFF WORKSPACE</p><h1>Good work, connected.</h1><p class="lead">Follow up with partners, review field reports, and keep public results grounded in approved data.</p></section><%
+<%- include('../partials/header') %><section class="page-intro compact"><p class="eyebrow"><%- ui('ui-admin-dashboard.s-ebcf638a72c1', "STAFF WORKSPACE") %></p><h1><%- ui('ui-admin-dashboard.s-54017a68857e', "Good work, connected.") %></h1><p class="lead"><%- ui('ui-admin-dashboard.s-24cb6201d379', "Follow up with partners, review field reports, and keep public results grounded in approved data.") %></p></section><%
   const n = stats.needs, r = stats.recent;
   const usd = cents => '$' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
   const plural = (count, one, many) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
@@ -16,32 +16,32 @@
     r.newContacts !== null && ['/admin/contacts', r.newContacts.toLocaleString('en-US'), 'new contacts', 'Donors, partners and others who reached out'],
   ].filter(Boolean);
 %>
-<% if (needs.length) { %><section class="dash" aria-labelledby="needs-heading"><h2 id="needs-heading" class="dash-heading">Needs attention</h2>
+<% if (needs.length) { %><section class="dash" aria-labelledby="needs-heading"><h2 id="needs-heading" class="dash-heading"><%- ui('ui-admin-dashboard.s-c1ebc7817870', "Needs attention") %></h2>
   <div class="dash-grid"><% needs.forEach(([href, number, label, detail, urgent]) => { %>
     <a class="dash-card<%= urgent ? ' is-urgent' : number ? '' : ' is-clear' %>" href="<%= href %>"><span class="dash-number"><%= number %></span><span class="dash-label"><%= label %></span><span class="dash-detail"><%= detail %></span></a>
   <% }) %></div></section><% } %>
-<% if (recent.length) { %><section class="dash" aria-labelledby="recent-heading"><h2 id="recent-heading" class="dash-heading">Last 30 days</h2>
+<% if (recent.length) { %><section class="dash" aria-labelledby="recent-heading"><h2 id="recent-heading" class="dash-heading"><%- ui('ui-admin-dashboard.s-f8f03fb441b8', "Last 30 days") %></h2>
   <div class="dash-grid"><% recent.forEach(([href, number, label, detail]) => { %>
     <a class="dash-card is-recent" href="<%= href %>"><span class="dash-number"><%= number %></span><span class="dash-label"><%= label %></span><span class="dash-detail"><%= detail %></span></a>
   <% }) %></div></section><% } %>
 <section class="conditions" aria-labelledby="conditions-heading">
-  <div class="conditions-head"><div><p class="eyebrow">LIVE CONDITIONS</p><h2 id="conditions-heading">Before you plan a field visit.</h2></div>
-    <div class="conditions-rate"><span class="conditions-label">Exchange rate</span>
-      <% if (rate) { %><strong>1 USD = <%= rate.value.sbdPerUsd.toFixed(2) %> SBD</strong><span class="muted"><%= rate.stale ? 'Last known rate, ' : 'Updated ' %><%= formatDate(rate.value.updatedAt || rate.fetchedAt) %> · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a></span>
-      <% } else { %><strong>Not available</strong><span class="muted">The rate service didn’t answer. SBD amounts show without a USD estimate.</span><% } %>
+  <div class="conditions-head"><div><p class="eyebrow"><%- ui('ui-admin-dashboard.s-dd75d8afac12', "LIVE CONDITIONS") %></p><h2 id="conditions-heading"><%- ui('ui-admin-dashboard.s-d9961f56c261', "Before you plan a field visit.") %></h2></div>
+    <div class="conditions-rate"><span class="conditions-label"><%- ui('ui-admin-dashboard.s-c42b0984ec1c', "Exchange rate") %></span>
+      <% if (rate) { %><strong><%- ui('ui-admin-dashboard.s-12ddfc8f8343', "1 USD =") %> <%= rate.value.sbdPerUsd.toFixed(2) %> <%- ui('ui-admin-dashboard.s-1b1477e6da94', "SBD") %></strong><span class="muted"><%= rate.stale ? 'Last known rate, ' : 'Updated ' %><%= formatDate(rate.value.updatedAt || rate.fetchedAt) %> · <a href="https://www.exchangerate-api.com"><%- ui('ui-admin-dashboard.s-857feccacf55', "ExchangeRate-API") %></a></span>
+      <% } else { %><strong><%- ui('ui-admin-dashboard.s-67a926f7008e', "Not available") %></strong><span class="muted"><%- ui('ui-admin-dashboard.s-77585931ee18', "The rate service didn’t answer. SBD amounts show without a USD estimate.") %></span><% } %>
     </div></div>
   <% if (weather) { %>
-  <% if (weather.stale) { %><p class="muted">Showing the last forecast we received. The weather service didn’t answer just now.</p><% } %>
+  <% if (weather.stale) { %><p class="muted"><%- ui('ui-admin-dashboard.s-97df04d9c9f9', "Showing the last forecast we received. The weather service didn’t answer just now.") %></p><% } %>
   <div class="conditions-grid">
     <% weather.value.forEach(place => { %>
     <article class="conditions-place"><h3><%= place.name %></h3>
-      <ol><% place.days.forEach(day => { %><li class="<%= day.caution ? 'is-caution' : '' %>"><span class="conditions-day"><% const d = new Date(day.date + 'T00:00:00Z'); %><%= d.toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' }) %> <%= d.getUTCDate() %></span><span><%= day.summary %></span><span><%= day.rain %> mm · <%= day.rainChance %>%</span><span><%= Math.round(day.wind) %> km/h<% if (day.caution) { %> <strong class="conditions-flag">Check before travelling</strong><% } %></span></li><% }) %></ol>
+      <ol><% place.days.forEach(day => { %><li class="<%= day.caution ? 'is-caution' : '' %>"><span class="conditions-day"><% const d = new Date(day.date + 'T00:00:00Z'); %><%= d.toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' }) %> <%= d.getUTCDate() %></span><span><%= day.summary %></span><span><%= day.rain %> <%- ui('ui-admin-dashboard.s-edbf5a92da32', "mm ·") %> <%= day.rainChance %>%</span><span><%= Math.round(day.wind) %> <%- ui('ui-admin-dashboard.s-3c9db5a7f5e1', "km/h") %><% if (day.caution) { %> <strong class="conditions-flag"><%- ui('ui-admin-dashboard.s-3b4a8f493622', "Check before travelling") %></strong><% } %></span></li><% }) %></ol>
     </article>
     <% }) %>
   </div>
-  <p class="source-note">Three-day forecast for the Honiara base and approved project sites, from <a href="https://open-meteo.com">Open-Meteo</a>. Days with wind of 40 km/h or more, or 30 mm of rain or more, are flagged.</p>
-  <% } else { %><p class="empty">The forecast isn’t available right now. Check again later, or use the Solomon Islands Meteorological Service before boat travel.</p><% } %>
+  <p class="source-note"><%- ui('ui-admin-dashboard.s-bdfae6987959', "Three-day forecast for the Honiara base and approved project sites, from") %> <a href="https://open-meteo.com"><%- ui('ui-admin-dashboard.s-de5cc828b63c', "Open-Meteo") %></a><%- ui('ui-admin-dashboard.s-10484103dba5', ". Days with wind of 40 km/h or more, or 30 mm of rain or more, are flagged.") %></p>
+  <% } else { %><p class="empty"><%- ui('ui-admin-dashboard.s-2a92cf12bbe9', "The forecast isn’t available right now. Check again later, or use the Solomon Islands Meteorological Service before boat travel.") %></p><% } %>
 </section>
 <div class="card-grid"><% const homeNav = adminNavigation(user, path, adminQuery); for(const group of homeNav.groups){ %><a class="card" href="<%= group.href %>"><h2><%= group.label %> →</h2></a><% } %></div>
-<% if(can('field.submit')){ %><p><a class="button" href="/field/">Record a field visit ↗</a></p><% } %>
+<% if(can('field.submit')){ %><p><a class="button" href="/field/"><%- ui('ui-admin-dashboard.s-a2633a3f66f8', "Record a field visit ↗") %></a></p><% } %>
 <%- include('../partials/footer') %>

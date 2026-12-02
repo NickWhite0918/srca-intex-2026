@@ -7,22 +7,22 @@
   const live = record.published && record.published.id !== revision.id ? record.published.fields : null;
 %>
 <p class="eyebrow"><a href="/admin/content/<%= item.id %><%= locals.embed ? '?embed=1' : '' %>">← <%= item.label %></a></p>
-<div class="section-heading content-title"><div><p class="eyebrow">VERSION <%= revision.number %></p><h1><%= item.label %></h1>
+<div class="section-heading content-title"><div><p class="eyebrow"><%- ui('ui-admin-content-version.s-7b60b8e351cb', "VERSION") %> <%= revision.number %></p><h1><%= item.label %></h1>
   <p class="muted"><%= revision.author %> · <%= formatDate(revision.created_at) %><%= revision.restored_from ? ` · restored from version ${revision.restored_from}` : '' %><%= revision.change_note && !revision.restored_from ? ` · ${revision.change_note}` : '' %></p></div>
   <span class="tag <%= revision.id === item.published_revision_id ? 'approved' : '' %>"><%= revision.id === item.published_revision_id ? 'Published' : states[revision.state] %></span></div>
-<% if (live) { %><p class="muted">Fields marked <span class="content-changed-key">Changed</span> differ from the live version <%= record.published.number %>.</p><% } %>
+<% if (live) { %><p class="muted"><%- ui('ui-admin-content-version.s-c2e799458c84', "Fields marked") %> <span class="content-changed-key"><%- ui('ui-admin-content-version.s-2a6141e43be0', "Changed") %></span> <%- ui('ui-admin-content-version.s-624c3c030ea6', "differ from the live version") %> <%= record.published.number %>.</p><% } %>
 <article class="card">
   <dl class="content-fields">
     <% Object.entries(revision.fields).forEach(([name, value]) => { const changed = live && JSON.stringify(live[name] ?? '') !== JSON.stringify(value ?? ''); %>
-    <div class="<%= changed ? 'is-changed' : '' %>"><dt><%= names[name] || name %><% if (changed) { %> <span class="content-changed-key">Changed</span><% } %></dt><dd class="preserve-lines"><% if (name === 'object_key') { %><img class="content-photo-version" src="/site-photo/<%= revision.id %>" alt="<%= revision.fields.alt %>"><% } else { %><%= show(name, value) %><% } %></dd></div>
+    <div class="<%= changed ? 'is-changed' : '' %>"><dt><%= names[name] || name %><% if (changed) { %> <span class="content-changed-key"><%- ui('ui-admin-content-version.s-2a6141e43be0', "Changed") %></span><% } %></dt><dd class="preserve-lines"><% if (name === 'object_key') { %><img class="content-photo-version" src="/site-photo/<%= revision.id %>" alt="<%= revision.fields.alt %>"><% } else { %><%= show(name, value) %><% } %></dd></div>
     <% }) %>
   </dl>
 </article>
 <% if (can('content.edit') && revision.id !== record.latest.id) { %>
 <form method="post" action="/admin/content/<%= item.id %>/restore" class="card content-restore">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><% if (locals.embed) { %><input type="hidden" name="embed" value="1"><% } %><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= revision.number %>">
-  <div><h2>Restore this version</h2><p class="muted">Copies version <%= revision.number %> into a new draft. Nothing in the history is deleted, and the live page doesn’t change until the draft is reviewed and published.</p></div>
-  <button class="button small secondary">Restore as new draft</button>
+  <div><h2><%- ui('ui-admin-content-version.s-0570daa12fe5', "Restore this version") %></h2><p class="muted"><%- ui('ui-admin-content-version.s-f48ed882949f', "Copies version") %> <%= revision.number %> <%- ui('ui-admin-content-version.s-4fa4d4b26c39', "into a new draft. Nothing in the history is deleted, and the live page doesn’t change until the draft is reviewed and published.") %></p></div>
+  <button class="button small secondary"><%- ui('ui-admin-content-version.s-f4ce04bf25d4', "Restore as new draft") %></button>
 </form>
 <% } %>
 <%- include('../partials/footer') %>

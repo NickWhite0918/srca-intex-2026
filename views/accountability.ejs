@@ -18,27 +18,27 @@
   <section class="ac-hero ac-bleed" data-pin aria-labelledby="ac-title">
     <div class="ac-stage ac-hero-stage">
       <div class="ac-hero-copy"<%- edit('page:accountability-intro', 'Accountability introduction') %>>
-        <p class="eyebrow"><%= t('accountability.accountability', 'ACCOUNTABILITY') %></p>
-        <h1 id="ac-title"><%= t('accountability.trust-grows', 'Trust grows') %> <span class="ac-open-word"><%= t('accountability.through-openness', 'through openness.') %></span></h1>
-        <p class="lead"><%= copy['accountability-intro'].lead %></p>
+        <p class="eyebrow"><%- ui('accountability.accountability', 'ACCOUNTABILITY') %></p>
+        <h1 id="ac-title"><%- ui('accountability.trust-grows', 'Trust grows') %> <span class="ac-open-word"><%- ui('accountability.through-openness', 'through openness.') %></span></h1>
+        <p class="lead"><%- inlineField("page:accountability-intro", "lead", copy['accountability-intro'].lead) %></p>
       </div>
       <figure class="ac-blinds<%= banner ? '' : ' no-photo' %>">
         <% if (banner) { %><img<%- edit('photo:accountability-banner', 'Accountability window photo') %> src="<%= banner %>" alt="<%= content.photos.accountabilityBanner.alt %>" width="1000" height="1250"><% } %>
         <span class="ac-slats" aria-hidden="true"><% for (let i = 0; i < 8; i += 1) { %><i style="--i:<%= i %>"></i><% } %></span>
       </figure>
-      <span class="ac-cue" aria-hidden="true"><%= t('accountability.scroll', 'Scroll') %> <i>↓</i></span>
+      <span class="ac-cue" aria-hidden="true"><%- ui('accountability.scroll', 'Scroll') %> <i>↓</i></span>
     </div>
   </section>
 
   <section class="ac-path ac-bleed" data-pin aria-labelledby="path-heading">
     <div class="ac-stage ac-path-stage">
       <div class="ac-path-head">
-        <p class="eyebrow"><%= t('accountability.how-a-number-reaches-this', 'HOW A NUMBER REACHES THIS PAGE') %></p>
-        <h2 id="path-heading"><%= t('accountability.every-result-is-checked-first', 'Every result is checked first.') %></h2>
+        <p class="eyebrow"><%- ui('accountability.how-a-number-reaches-this', 'HOW A NUMBER REACHES THIS PAGE') %></p>
+        <h2 id="path-heading"><%- ui('accountability.every-result-is-checked-first', 'Every result is checked first.') %></h2>
       </div>
       <div class="ac-track">
         <span class="ac-rail" aria-hidden="true"><i></i></span>
-        <span class="ac-report" aria-hidden="true"><b><%= t('accountability.field-report', 'Field report') %></b><span></span><span></span><span></span><em><%= t('accountability.approved', 'Approved') %></em></span>
+        <span class="ac-report" aria-hidden="true"><b><%- ui('accountability.field-report', 'Field report') %></b><span></span><span></span><span></span><em><%- ui('accountability.approved', 'Approved') %></em></span>
         <ol class="ac-stops">
           <% a.path.forEach((step, i) => { %>
           <li style="--i:<%= i %>"><span class="ac-stop-dot" aria-hidden="true"><%= i + 1 %></span><h3><%= step.title %></h3><p><%= step.text %></p></li>
@@ -56,26 +56,26 @@
           <circle cx="100" cy="100" r="94" class="ac-seal-edge"/><circle cx="100" cy="100" r="58" class="ac-seal-inner"/>
           <text class="ac-seal-text"><textPath href="#ac-seal-ring" startOffset="0">REGISTERED CHARITABLE TRUST · <%= a.registration.country.toUpperCase() %> ·</textPath></text>
         </svg>
-        <p><small><%= t('accountability.reg-no', 'Reg. no.') %></small><strong><%= a.registration.number %></strong><small><%= a.registration.act %></small></p>
+        <p><small><%- ui('accountability.reg-no', 'Reg. no.') %></small><strong><%= a.registration.number %></strong><small><%= a.registration.act %></small></p>
       </div>
     </div>
     <div class="ac-oversight-copy"<%- edit('page:accountability-oversight', 'Funding and oversight rows') %>>
-      <p class="eyebrow"><%= t('accountability.funding-and-oversight', 'FUNDING AND OVERSIGHT') %></p>
-      <h2 id="oversight-heading"><%= t('accountability.where-support-comes-from-and', 'Where support comes from, and how it’s used.') %></h2>
-      <p class="ac-intro">SRCA is registered in the Solomon Islands as a charitable trust (<%= a.registration.number %>, <%= a.registration.act %>).</p>
+      <p class="eyebrow"><%- ui('accountability.funding-and-oversight', 'FUNDING AND OVERSIGHT') %></p>
+      <h2 id="oversight-heading"><%- ui('accountability.where-support-comes-from-and', 'Where support comes from, and how it’s used.') %></h2>
+      <p class="ac-intro"><%- ui('ui-accountability.s-59b338a3101c', "SRCA is registered in the Solomon Islands as a charitable trust (") %><%= a.registration.number %>, <%= a.registration.act %>).</p>
       <ul class="ac-ledger" data-play data-duration="1800">
         <% a.oversight.forEach((row, i) => { %><li style="--i:<%= i %>"><%- icons.check %><div><h3><%= row.title %></h3><p><%= row.text %></p></div></li><% }) %>
       </ul>
-      <p class="source-note">Source: <%= a.source %>.</p>
+      <p class="source-note"><%- ui('ui-accountability.s-c707ee4ecc24', "Source:") %> <%= a.source %>.</p>
     </div>
   </section>
 
   <section class="ac-section ac-who" aria-labelledby="who-heading">
     <div class="ac-who-copy">
-      <p class="eyebrow"><%= t('accountability.how-we-decide-who-to', 'HOW WE DECIDE WHO TO HELP') %></p>
-      <h2 id="who-heading"><%= t('accountability.needs-are-found-close-to', 'Needs are found close to home.') %></h2>
-      <p><%= t('accountability.families-are-identified-by-the', 'Families are identified by the people who know them best: local Church leaders, Relief Society sisters and ministering visits. A committee then decides, and a local team based in Honiara does the work.') %></p>
-      <p><%= t('accountability.we-serve-members-of-the', 'We serve members of The Church of Jesus Christ of Latter-day Saints first, and help others in the wider community when Church leaders ask us to. We give priority to:') %></p>
+      <p class="eyebrow"><%- ui('accountability.how-we-decide-who-to', 'HOW WE DECIDE WHO TO HELP') %></p>
+      <h2 id="who-heading"><%- ui('accountability.needs-are-found-close-to', 'Needs are found close to home.') %></h2>
+      <p><%- ui('accountability.families-are-identified-by-the', 'Families are identified by the people who know them best: local Church leaders, Relief Society sisters and ministering visits. A committee then decides, and a local team based in Honiara does the work.') %></p>
+      <p><%- ui('accountability.we-serve-members-of-the', 'We serve members of The Church of Jesus Christ of Latter-day Saints first, and help others in the wider community when Church leaders ask us to. We give priority to:') %></p>
       <ul class="ac-tags"><% a.priorities.forEach(p => { %><li><%= p %></li><% }) %></ul>
     </div>
     <%
@@ -123,45 +123,45 @@
 
   <section class="ac-results" data-play data-duration="1700" aria-labelledby="results-heading">
     <div class="ac-results-head">
-      <p class="eyebrow"><%= t('accountability.live-approved-results', 'LIVE, APPROVED RESULTS') %></p>
-      <h2 id="results-heading"><%= t('accountability.counted-only-after-staff-approval', 'Counted only after staff approval.') %></h2>
+      <p class="eyebrow"><%- ui('accountability.live-approved-results', 'LIVE, APPROVED RESULTS') %></p>
+      <h2 id="results-heading"><%- ui('accountability.counted-only-after-staff-approval', 'Counted only after staff approval.') %></h2>
     </div>
     <dl class="ac-counters">
-      <div><dt><%= t('accountability.people-served-reports', 'People-served reports') %></dt><dd><%- odometer(metrics.people) %></dd></div>
-      <div><dt><%= t('accountability.project-visits', 'Project visits') %></dt><dd><%- odometer(metrics.visits) %></dd></div>
-      <div><dt><%= t('accountability.approved-field-entries', 'Approved field entries') %></dt><dd><%- odometer(metrics.entries) %></dd></div>
+      <div><dt><%- ui('accountability.people-served-reports', 'People-served reports') %></dt><dd><%- odometer(metrics.people) %></dd></div>
+      <div><dt><%- ui('accountability.project-visits', 'Project visits') %></dt><dd><%- odometer(metrics.visits) %></dd></div>
+      <div><dt><%- ui('accountability.approved-field-entries', 'Approved field entries') %></dt><dd><%- odometer(metrics.entries) %></dd></div>
     </dl>
-    <p class="ac-results-note">As of <%= formatDate(metrics.as_of) %>. People-served totals count reported service visits, not unique individuals. <a href="/impact-map"><%= t('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
+    <p class="ac-results-note"><%- ui('ui-accountability.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %><%- ui('ui-accountability.s-1c640dd3acfc', ". People-served totals count reported service visits, not unique individuals.") %> <a href="/impact-map"><%- ui('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
   </section>
 
   <%- include('partials/glance', { content }) %>
 
   <section class="ac-section" aria-labelledby="figures-heading">
-    <div class="section-heading"><div><p class="eyebrow"><%= t('accountability.where-our-numbers-come-from', 'WHERE OUR NUMBERS COME FROM') %></p><h2 id="figures-heading"><%= t('accountability.two-kinds-of-figures', 'Two kinds of figures.') %></h2></div></div>
+    <div class="section-heading"><div><p class="eyebrow"><%- ui('accountability.where-our-numbers-come-from', 'WHERE OUR NUMBERS COME FROM') %></p><h2 id="figures-heading"><%- ui('accountability.two-kinds-of-figures', 'Two kinds of figures.') %></h2></div></div>
     <div class="ac-labels">
-      <article class="ac-label" data-appear style="--k:0"><span class="ac-label-tag"><%= t('accountability.program-figure', 'Program figure') %></span><h3><%= t('accountability.from-srca-s-records', 'From SRCA’s records') %></h3><p>Totals such as children in school and W.A.S.H. stations built come from SRCA’s own program records (<%= content.glance.source %>). Each one is labeled with its source and date.</p></article>
-      <article class="ac-label" data-appear style="--k:1"><span class="ac-label-tag live"><%= t('accountability.approved-field-result', 'Approved field result') %></span><h3><%= t('accountability.from-the-field-after-review', 'From the field, after review') %></h3><p><%= t('accountability.live-counters-come-from-entries', 'Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.') %></p></article>
+      <article class="ac-label" data-appear style="--k:0"><span class="ac-label-tag"><%- ui('accountability.program-figure', 'Program figure') %></span><h3><%- ui('accountability.from-srca-s-records', 'From SRCA’s records') %></h3><p><%- ui('ui-accountability.s-55cb508068f7', "Totals such as children in school and W.A.S.H. stations built come from SRCA’s own program records (") %><%- inlineValue("content.glance.source", content.glance.source) %><%- ui('ui-accountability.s-33d40a2e264c', "). Each one is labeled with its source and date.") %></p></article>
+      <article class="ac-label" data-appear style="--k:1"><span class="ac-label-tag live"><%- ui('accountability.approved-field-result', 'Approved field result') %></span><h3><%- ui('accountability.from-the-field-after-review', 'From the field, after review') %></h3><p><%- ui('accountability.live-counters-come-from-entries', 'Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.') %></p></article>
     </div>
   </section>
 
   <section class="ac-section" aria-labelledby="docs-heading">
-    <div class="section-heading"><div><p class="eyebrow"><%= t('accountability.reports-and-governance', 'REPORTS AND GOVERNANCE') %></p><h2 id="docs-heading"><%= t('accountability.documents', 'Documents.') %></h2></div><p><%= t('accountability.documents-will-be-published-here', 'Documents will be published here once SRCA provides and approves them.') %></p></div>
+    <div class="section-heading"><div><p class="eyebrow"><%- ui('accountability.reports-and-governance', 'REPORTS AND GOVERNANCE') %></p><h2 id="docs-heading"><%- ui('accountability.documents', 'Documents.') %></h2></div><p><%- ui('accountability.documents-will-be-published-here', 'Documents will be published here once SRCA provides and approves them.') %></p></div>
     <ul class="ac-docs">
-      <li data-appear style="--k:0"><span><%= t('accountability.legal-registration-and-nonprofit-status', 'Legal registration and nonprofit status') %></span><span class="tag done">Registered, <%= a.registration.number %></span></li>
-      <li data-appear style="--k:1"><span><%= t('accountability.annual-report-and-where-the', 'Annual report and where the money goes') %></span><span class="tag"><%= t('accountability.coming-soon', 'Coming soon') %></span></li>
-      <li data-appear style="--k:2"><span><%= t('accountability.financial-statements', 'Financial statements') %></span><span class="tag"><%= t('accountability.coming-soon-2', 'Coming soon') %></span></li>
-      <li data-appear style="--k:3"><span><%= t('accountability.board-and-leadership', 'Board and leadership') %></span><span class="tag"><%= t('accountability.coming-soon-3', 'Coming soon') %></span></li>
+      <li data-appear style="--k:0"><span><%- ui('accountability.legal-registration-and-nonprofit-status', 'Legal registration and nonprofit status') %></span><span class="tag done"><%- ui('ui-accountability.s-7b5fbc4f3188', "Registered,") %> <%= a.registration.number %></span></li>
+      <li data-appear style="--k:1"><span><%- ui('accountability.annual-report-and-where-the', 'Annual report and where the money goes') %></span><span class="tag"><%- ui('accountability.coming-soon', 'Coming soon') %></span></li>
+      <li data-appear style="--k:2"><span><%- ui('accountability.financial-statements', 'Financial statements') %></span><span class="tag"><%- ui('accountability.coming-soon-2', 'Coming soon') %></span></li>
+      <li data-appear style="--k:3"><span><%- ui('accountability.board-and-leadership', 'Board and leadership') %></span><span class="tag"><%- ui('accountability.coming-soon-3', 'Coming soon') %></span></li>
       <% const f = a.foundation; %>
       <li data-appear style="--k:4" class="ac-doc-foundation"<%- edit('page:accountability-foundation', 'Founders’ foundation filings') %>>
         <div class="ac-doc-text"><span><%= f.title %></span><p><%= f.text %></p></div>
-        <span class="ac-doc-links"><% f.filings.forEach(filing => { %><a class="tag link" href="<%= filing.url %>" rel="noopener" aria-label="<%= filing.year %> Form 990-PF on ProPublica Nonprofit Explorer"><%= filing.year %> ↗</a><% }) %><a class="ac-doc-source" href="<%= f.profile %>" rel="noopener"><%= t('accountability.all-filings-on-propublica', 'All filings on ProPublica') %> ↗</a></span>
+        <span class="ac-doc-links"><% f.filings.forEach(filing => { %><a class="tag link" href="<%= filing.url %>" rel="noopener" aria-label="<%= filing.year %> Form 990-PF on ProPublica Nonprofit Explorer"><%= filing.year %> ↗</a><% }) %><a class="ac-doc-source" href="<%= f.profile %>" rel="noopener"><%- ui('accountability.all-filings-on-propublica', 'All filings on ProPublica') %> ↗</a></span>
       </li>
     </ul>
   </section>
 
   <section class="ac-cta" aria-labelledby="cta-heading">
-    <div><p class="eyebrow"><%= t('accountability.ask-us-anything', 'ASK US ANYTHING') %></p><h2 id="cta-heading"><%= t('accountability.questions-about-how-we-work', 'Questions about how we work or how funds are used?') %></h2></div>
-    <a class="button" href="/contact"><%= t('accountability.talk-with-our-team', 'Talk with our team →') %></a>
+    <div><p class="eyebrow"><%- ui('accountability.ask-us-anything', 'ASK US ANYTHING') %></p><h2 id="cta-heading"><%- ui('accountability.questions-about-how-we-work', 'Questions about how we work or how funds are used?') %></h2></div>
+    <a class="button" href="/contact"><%- ui('accountability.talk-with-our-team', 'Talk with our team →') %></a>
   </section>
 </div>
 <script src="<%= asset('motion.js') %>"></script>

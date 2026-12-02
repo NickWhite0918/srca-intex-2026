@@ -1,11 +1,11 @@
 <section class="glance reveal" aria-labelledby="glance-heading">
   <div class="glance-heading">
-    <p class="eyebrow"><%= t('shared.at-a-glance', 'AT A GLANCE') %></p>
-    <h2 id="glance-heading"><%= t('shared.solomon-rise-care-so-far', 'Solomon Rise & Care so far.') %></h2>
+    <p class="eyebrow"><%- ui('shared.at-a-glance', 'AT A GLANCE') %></p>
+    <h2 id="glance-heading"><%- ui('shared.solomon-rise-care-so-far', 'Solomon Rise & Care so far.') %></h2>
     <div class="glance-sky" aria-hidden="true"><div class="glance-glow"></div><div class="glance-sun"><span class="glance-rays"></span></div><div class="glance-horizon"></div></div>
   </div>
   <div class="stat-band">
     <% content.glance.stats.forEach(s => { %><article class="stat"><span class="stat-value" data-count><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %>
   </div>
-  <p class="source-note">Source: <%= content.glance.source %>.</p>
+  <p class="source-note"><%- ui('ui-partials-glance.s-c707ee4ecc24', "Source:") %> <%- inlineValue("content.glance.source", content.glance.source) %>.</p>
 </section>
