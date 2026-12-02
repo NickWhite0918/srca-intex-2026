@@ -13,10 +13,11 @@
   }
   function addPerson() {
     const row = document.createElement('div'); row.className = 'consent-person';
-    row.innerHTML = '<label>Person shown<input class="person-name" maxlength="120"></label><label>Who gave consent (leave blank if the adult shown gave their own consent)<input class="consented-by" maxlength="120"></label><label class="check"><input type="checkbox" class="guardian">A parent or guardian gave consent for a child.</label><button class="text-button remove-person" type="button">Remove this person</button>';
+    row.innerHTML = '<label>Person shown<input class="person-name" maxlength="120"></label><label>Who gave consent (leave blank if the adult shown gave their own consent)<input class="consented-by" maxlength="120"></label><label class="check"><input type="checkbox" class="child">The person shown is a child.</label><label class="check"><input type="checkbox" class="guardian">A parent or guardian gave consent for this photo.</label><button class="text-button remove-person" type="button">Remove this person</button>';
     for (const input of row.querySelectorAll('input')) input.id = `consent-${++personNumber}`;
-    row.querySelector('.remove-person').addEventListener('click', () => row.remove());
+    row.querySelector('.remove-person').addEventListener('click', () => { row.remove(); renderReadiness(); });
     $('#consent-people').append(row);
+    renderReadiness();
   }
   function clearErrors() {
     $('#entry-errors').hidden = true; $('#entry-error-list').replaceChildren();
@@ -46,6 +47,8 @@
       $('#entry-error-list').append(li);
     }
     $('#entry-errors').hidden = false; $('#entry-errors').focus();
+    const feedback = $('#save-feedback'); feedback.dataset.state = 'error'; feedback.textContent = `Entry was not saved. ${errors.map(error => error.message).join(' ')}`;
+    notice('Entry was not saved. Check the highlighted fields and the message beside Save.');
   }
   function entryErrors() {
     const errors = [], add = (selector, message) => errors.push({ control: $(selector), message });
@@ -66,12 +69,20 @@
       if (!people.length) add('#add-person', 'Add a consent record for every person shown.');
       if (people.length > 20) add('#add-person', 'Use no more than twenty consent records per entry.');
       for (const person of people) {
-        const name = person.querySelector('.person-name'), guardian = person.querySelector('.guardian'), consent = person.querySelector('.consented-by');
+        const name = person.querySelector('.person-name'), child = person.querySelector('.child'), guardian = person.querySelector('.guardian'), consent = person.querySelector('.consented-by');
         if (!name.value.trim()) errors.push({ control: name, message: 'Enter the name of each person shown.' });
+        if (child.checked && !guardian.checked) errors.push({ control: guardian, message: 'A parent or guardian must consent before a child’s photo can be shared.' });
         if (guardian.checked && !consent.value.trim()) errors.push({ control: consent, message: 'Enter the parent or guardian who gave consent.' });
       }
     }
     return errors;
+  }
+  function renderReadiness() {
+    const panel = $('#entry-readiness');
+    if (!panel || !bootstrap || !bootstrap.canSubmit) return;
+    const errors = entryErrors(); panel.replaceChildren();
+    const heading = document.createElement('strong'); heading.textContent = errors.length ? 'Still needed before saving:' : 'Ready to save on this device.'; panel.append(heading);
+    if (errors.length) { const list = document.createElement('ul'); for (const error of errors) { const li = document.createElement('li'); li.textContent = error.message; list.append(li); } panel.append(list); }
   }
   function savedDetails(row) {
     const details = document.createElement('details'), summary = document.createElement('summary');
@@ -126,8 +137,12 @@
     $('#sync').disabled = true;
     try {
       const result = await q.sync();
-      const pending = (await q.all()).filter(row => row.userId === bootstrap?.user.id).length;
+      const remaining = (await q.all()).filter(row => row.userId === bootstrap?.user.id), pending = remaining.length;
       notice(result.failed || pending ? `${result.synced} synced; ${pending} still saved on this device. Open the saved entries below for details.` : result.synced ? `${result.synced} entry or entries synced, including all photos. Staff can review them now.` : 'Everything is synced for the signed-in account.');
+      const feedback = $('#save-feedback');
+      if (feedback.dataset.entryId && !remaining.some(row => row.id === feedback.dataset.entryId)) {
+        feedback.dataset.state = 'success'; feedback.textContent = 'Success: your saved entry and all its photos have synced. Staff can review them now.';
+      }
     }
     catch (error) { notice(error.message); }
     finally { $('#sync').disabled = false; await renderQueue(); }
@@ -144,12 +159,13 @@
   }
   async function save(event) {
     event.preventDefault();
-    $('#save-feedback').textContent = ''; clearErrors();
+    $('#save-feedback').textContent = ''; delete $('#save-feedback').dataset.entryId; clearErrors();
     const errors = entryErrors();
     if (errors.length) { showErrors(errors); return; }
     const button = $('#save-entry'); button.disabled = true;
+    let locallySaved = false;
     try {
-      if (!bootstrap?.user || bootstrap.user.role === 'viewer') throw new Error('An editor or admin account is needed to record entries.');
+      if (!bootstrap?.user || !bootstrap.canSubmit) throw new Error('Your role needs field submission permission to record entries.');
       const initiative = bootstrap.initiatives.find(i => i.id === $('#initiative').value);
       if (!initiative) throw new Error('Choose a project or business.');
       if (!location && !$('#location-reason').value.trim()) throw new Error('Capture GPS or explain why the location could not be captured.');
@@ -158,10 +174,10 @@
       if (selected.length && !$('#photo-alt').value.trim()) throw new Error('Describe the photos before saving.');
       const hasPeople = selected.length > 0 && $('#photos-have-people').checked;
       const consents = hasPeople ? [...document.querySelectorAll('.consent-person')].map(row => {
-        const personName = row.querySelector('.person-name').value.trim(), guardianConsent = row.querySelector('.guardian').checked;
+        const personName = row.querySelector('.person-name').value.trim(), subjectIsChild = row.querySelector('.child').checked, guardianConsent = row.querySelector('.guardian').checked;
         const consentedBy = row.querySelector('.consented-by').value.trim();
-        if (!personName || (guardianConsent && !consentedBy)) throw new Error('Record each person and the guardian who gave consent for a child.');
-        return { id: crypto.randomUUID(), personName, consentedBy: consentedBy || personName, guardianConsent, consentedAt: new Date().toISOString() };
+        if (!personName || (subjectIsChild && (!guardianConsent || !consentedBy))) throw new Error('Record each person and the guardian who gave consent for a child.');
+        return { id: crypto.randomUUID(), personName, consentedBy: consentedBy || personName, subjectIsChild, guardianConsent, consentedAt: new Date().toISOString() };
       }) : [];
       if (selected.length && hasPeople && !consents.length) throw new Error('Add a consent record for every person shown.');
       const files = [];
@@ -173,8 +189,10 @@
         note: $('#entry-note').value, consents, photos: files.map(file => ({ id: file.id, hasPeople, altText: $('#photo-alt').value.trim() })) };
       if (body.type === 'business_metrics' && initiative.kind !== 'business') throw new Error('Choose a business for a business metrics report.');
       await q.put({ id, userId: bootstrap.user.id, projectName: initiative.name, body, files, savedAt: Date.now(), uploadedPhotos: [] });
+      locallySaved = true;
       event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; typeFields();
-      $('#save-feedback').textContent = 'Entry saved successfully on this device, including its photos. See Saved entries below. You can record another entry now.';
+      $('#save-feedback').dataset.state = 'success'; $('#save-feedback').dataset.entryId = id;
+      $('#save-feedback').textContent = 'Success: entry and photos saved safely on this device. They will sync when connected. You can record another entry now.';
       $('#save-feedback').focus(); notice('Saved safely on this device.'); await renderQueue();
       if ('serviceWorker' in navigator) {
         try { const registration = await navigator.serviceWorker.getRegistration('/field/'); if (registration && 'sync' in registration) await registration.sync.register('srca-field-outbox'); }
@@ -183,9 +201,10 @@
       if (navigator.onLine) await sync();
     } catch (error) {
       const message = error.name === 'QuotaExceededError' ? 'Device storage is full. Nothing was marked as saved. Free space or sync existing entries, then try again.' : error.message;
-      showErrors([{ message }]); notice(message);
+      if (locallySaved) { $('#save-feedback').dataset.state = 'success'; $('#save-feedback').textContent = 'Your entry was saved on this device. Sync or display could not finish; check Saved entries before recording it again.'; notice(message); }
+      else showErrors([{ message }]);
     }
-    finally { button.disabled = false; }
+    finally { button.disabled = false; renderReadiness(); }
   }
   async function start() {
     connection(); $('#entry-date').value = today();
@@ -197,21 +216,23 @@
       if (bootstrap) {
         $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
-        $('#entry-fields').disabled = bootstrap.user.role === 'viewer';
-        if (bootstrap.user.role === 'viewer') notice('Your account is read-only. Ask an administrator for editor access to record entries.');
+        $('#entry-fields').disabled = !bootstrap.canSubmit;
+        if (!bootstrap.canSubmit) notice('Your account is read-only. Ask an administrator for field submission permission to record entries.');
       }
       await renderQueue();
       if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' }); navigator.serviceWorker.addEventListener('message', () => renderQueue()); }
       if (navigator.onLine && bootstrap) await sync();
+      renderReadiness();
     } catch { notice('Device storage is unavailable. Use a regular browser window with storage enabled before recording entries.'); }
   }
   $('#entry-type').addEventListener('change', typeFields);
   $('#photos-have-people').addEventListener('change', event => { $('#consent-section').hidden = !event.target.checked; if (event.target.checked && !$('#consent-people').children.length) addPerson(); });
   $('#add-person').addEventListener('click', addPerson);
   $('#entry-form').addEventListener('submit', save); $('#sync').addEventListener('click', sync);
+  $('#entry-form').addEventListener('input', renderReadiness); $('#entry-form').addEventListener('change', renderReadiness);
   $('#get-location').addEventListener('click', () => {
     if (!navigator.geolocation) return notice('GPS is unavailable. Add a location note instead.');
-    navigator.geolocation.getCurrentPosition(position => { location = { latitude: position.coords.latitude, longitude: position.coords.longitude }; $('#gps-status').textContent = `GPS captured (accuracy approximately ${Math.round(position.coords.accuracy)} metres).`; }, () => { $('#gps-status').textContent = 'GPS was unavailable or permission was declined. Add a location note instead.'; }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+    navigator.geolocation.getCurrentPosition(position => { location = { latitude: position.coords.latitude, longitude: position.coords.longitude }; $('#gps-status').textContent = `GPS captured (accuracy approximately ${Math.round(position.coords.accuracy)} metres).`; renderReadiness(); }, () => { $('#gps-status').textContent = 'GPS was unavailable or permission was declined. Add a location note instead.'; renderReadiness(); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
   });
   window.addEventListener('online', () => { connection(); sync(); }); window.addEventListener('offline', connection);
   window.addEventListener('focus', () => { if (navigator.onLine && bootstrap) sync(); });

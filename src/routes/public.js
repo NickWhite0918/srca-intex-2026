@@ -10,6 +10,7 @@ const { slotForFile } = require('../site-sections');
 const wordingPages = { home: 'home', about: 'about', work: 'work', initiatives: 'initiatives', map: 'impact', businesses: 'businesses', initiative: 'initiative', pitch: 'pitch', 'pitch-thanks': 'pitch-thanks', involved: 'involved', contact: 'contact', 'thank-you': 'thank-you', accountability: 'accountability', stories: 'stories', story: 'story', 'donate-thanks': 'donate-thanks' };
 const { usdFor } = require('../external');
 const donations = require('../donations');
+const { PRIVACY_NOTICE_VERSION } = require('../privacy');
 const fs = require('node:fs');
 const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
@@ -43,7 +44,7 @@ function formValues(body) {
 }
 const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage = '/contact' }) => ({
   title: 'Contact', content, type, values, errors, gift, sourcePage, contactKey: contactKeyFor(type),
-  pillars: v.pillars, types: v.types, supportTypes: v.supportTypes,
+  pillars: v.pillars, types: v.types, supportTypes: v.supportTypes, privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
 });
 // Map markers for the home preview and the impact map: the Honiara team base plus approved sites,
 // spread apart where they would overlap.
@@ -79,10 +80,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     const { mapHeadquarters, mapSites } = await mapData(db);
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' }, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image(res, 'home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `pillar-${id}.webp`)])) });
   });
-  const pages = {
-    privacy: ['Privacy', 'Care for people includes care for their data', 'Inquiry details are used to respond to your request and manage our relationship with you. Newsletter subscription is optional. Field photos require recorded consent; staff can withdraw them from public view. Contact SRCA to request access, correction, or removal. Final organizational contact details and retention periods must be confirmed before launch.'],
-  };
-  for (const [slug, [title, heading, description]] of Object.entries(pages)) app.get(`/${slug}`, (req, res) => res.render('page', { title, heading, description }));
+  app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy', privacyNoticeVersion: PRIVACY_NOTICE_VERSION }));
   app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image(res, 'about-founders.webp'), team: image(res, 'about-team.webp'), fieldOfficers: image(res, 'about-field-officers.webp') } }));
   app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image(res, 'accountability-banner.webp') }));
   app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `work-${id}.webp`) || image(res, `pillar-${id}.webp`)])), repairImages: { before: image(res, 'repair-before.webp'), after: image(res, 'repair-after.webp') } }));
@@ -104,7 +102,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     businesses.forEach(business => { if (business.latest) business.latest.revenueUsd = usdFor(business.latest.monthly_revenue, rate); });
     res.render('businesses', { title: 'Businesses', content, businesses, banner: image(res, 'business-banner.webp'), rate });
   });
-  const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES });
+  const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES, privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
   app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
   app.post('/businesses/pitch', rateLimit(db, config, 'pitch', 5), async (req, res) => {
     const body = req.body || {};

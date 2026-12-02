@@ -17,7 +17,8 @@
     "check": "node scripts/check.js",
     "package:aws": "node scripts/package-aws.js",
     "test:browser": "node test/crm-browser.js",
-    "test:staff-browser": "node test/staff-browser.js"
+    "test:staff-browser": "node test/staff-browser.js",
+    "test:access-browser": "node test/access-browser.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",

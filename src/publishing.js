@@ -9,12 +9,15 @@
 //   Admins may publish their own work (recorded in the audit log like every other step).
 // - Stories need recorded consent to publish, and their photo must pass the same approval and consent
 //   checks as every other public photo (publicPhotos), both when publishing and every time it is shown.
+const access=require('./access');
+async function authorized(tx,user,key){const current=await access.current(tx,user);if(!access.can(current,key))throw fail('Your role does not allow this content action.',403);}
 const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
 const { readAdjustments } = require('./site-photos');
 const { publicPhotos, fail } = require('./services');
 const content = require('./content');
+const { PUBLICATION_CONSENT_VERSION } = require('./privacy');
 
 // Editable page sections and photo slots are defined in src/site-sections.js.
 const { SECTIONS: PAGE_SECTIONS, PHOTO_SLOTS, applyContent, wordingFor } = require('./site-sections');
@@ -58,10 +61,50 @@ function readFields(kind, key, body, options = {}) {
     field('body', () => v.text(body.body, 'story', 6000), 'Write the story (up to 6,000 characters).');
     field('pillar_id', () => (body.pillar_id ? v.choice(body.pillar_id, v.pillars, 'focus area') : ''), 'Choose a focus area from the list.');
     field('photo_id', () => (body.photo_id ? v.uuid(body.photo_id) : ''), 'Choose a photo from the list, or no photo.');
-    fields.consent_confirmed = body.consent_confirmed === 'yes';
-    field('consent_note', () => v.text(body.consent_note || '', 'consent note', 500, false), 'Use up to 500 characters for the consent note.');
   }
   return { errors, fields };
+}
+
+function readStoryConsent(body) {
+  const personName = v.text(body.person_name, 'person who gave consent', 120);
+  const subjectIsChild = body.subject_is_child === 'yes';
+  const guardianConsent = body.guardian_consent === 'yes';
+  if (subjectIsChild && !guardianConsent) throw fail('A parent or guardian must consent before a child’s story can be shared.');
+  if (!subjectIsChild && guardianConsent) throw fail('Mark the person as a child when recording guardian consent.');
+  const consentedBy = v.text(body.consented_by || (subjectIsChild ? '' : personName), 'person who gave consent', 120);
+  const at = new Date(body.consented_at);
+  if (Number.isNaN(at.valueOf()) || at > new Date(Date.now() + 86400000)) throw fail('Enter a valid consent date.');
+  return { personName, subjectIsChild, guardianConsent, consentedBy, consentedAt: at.toISOString() };
+}
+
+async function storyHasActiveConsent(db, itemId) {
+  const active = await db('story_consents').where({ content_item_id: itemId }).whereNull('withdrawn_at').first();
+  const withdrawn = await db('story_consents').where({ content_item_id: itemId }).whereNotNull('withdrawn_at').first();
+  return Boolean(active) && !withdrawn;
+}
+
+async function addStoryConsent(db, user, itemId, body) {
+  const consent = readStoryConsent(body);
+  await db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
+    const item = await tx('content_items').where({ id: itemId, kind: 'story' }).forUpdate().first();
+    if (!item) throw fail('Story not found.', 404);
+    await tx('story_consents').insert({ id: randomUUID(), content_item_id: item.id, person_name: consent.personName,
+      consented_by: consent.consentedBy, subject_is_child: consent.subjectIsChild, guardian_consent: consent.guardianConsent,
+      consented_at: consent.consentedAt, publication_consent_version: PUBLICATION_CONSENT_VERSION, recorded_by: user.id });
+    await audit(tx, user.id, 'story.consent-recorded', 'content_item', item.id, { subjectIsChild: consent.subjectIsChild });
+  });
+}
+
+async function withdrawStoryConsent(db, user, consentId) {
+  v.uuid(consentId);
+  await db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
+    const consent = await tx('story_consents').where({ id: consentId }).forUpdate().first();
+    if (!consent) throw fail('Story consent not found.', 404);
+    if (!consent.withdrawn_at) await tx('story_consents').where({ id: consent.id }).update({ withdrawn_at: tx.fn.now(), withdrawn_by: user.id });
+    await audit(tx, user.id, 'story.consent-withdrawn', 'content_item', consent.content_item_id, { consentId });
+  });
 }
 
 // Story fields that are private to staff and never sent to public pages.
@@ -101,6 +144,7 @@ async function itemFor(tx, user, kind, key) {
 // Saves a new draft revision. `version` is the item version the editor started from (0 for a new item).
 async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     let item;
     if (itemId) item = await lockItem(tx, itemId, body.version);
     else {
@@ -135,6 +179,7 @@ async function saveDraft(db, user, { itemId, kind, key }, body, options = {}) {
 // draft can never be published over newer work.
 async function changeState(db, user, itemId, body, action) {
   return db.transaction(async tx => {
+    await authorized(tx,user,action==='submit'?'content.edit':'content.publish');
     const item = await lockItem(tx, itemId, body.version);
     const revision = await latestRevision(tx, item.id);
     const number = Number.parseInt(body.number, 10);
@@ -149,9 +194,9 @@ async function changeState(db, user, itemId, body, action) {
       // Admins may publish a draft in one step ("Save and publish now"); everyone else needs review first.
       if (action === 'publish_direct' ? user.role !== 'admin' : revision.state !== 'in_review') throw fail(action === 'publish_direct' ? 'Only admins can publish without review.' : 'Send this draft for review before publishing it.', action === 'publish_direct' ? 403 : 409);
       if (!['draft', 'in_review'].includes(revision.state)) throw fail('This version can’t be published.', 409);
-      if (user.role === 'editor' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
+      if (user.role !== 'admin' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
       if (item.kind === 'story') {
-        if (!revision.fields.consent_confirmed) throw fail('Record that the people in this story agreed to share it before publishing.', 409);
+        if (!(await storyHasActiveConsent(tx, item.id))) throw fail('Active recorded consent is required before publishing this story.', 409);
         if (revision.fields.photo_id && !(await publicPhotos(tx, revision.fields.photo_id)).length) throw fail('This photo is not approved for public use, or its consent was withdrawn. Choose another photo or no photo.', 409);
       }
       if (item.published_revision_id) await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
@@ -167,6 +212,7 @@ async function changeState(db, user, itemId, body, action) {
 // profile changes stop showing. The revision stays in the history.
 async function unpublish(db, user, itemId, body) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.publish");
     const item = await lockItem(tx, itemId, body.version);
     if (!item.published_revision_id) throw fail('This content is not published.', 409);
     await tx('content_revisions').where({ id: item.published_revision_id }).update({ state: 'retired' });
@@ -179,6 +225,7 @@ async function unpublish(db, user, itemId, body) {
 // Restores an earlier version by copying it into a new draft. History is never rewritten.
 async function restore(db, user, itemId, body) {
   return db.transaction(async tx => {
+    await authorized(tx,user,"content.edit");
     const item = await lockItem(tx, itemId, body.version);
     const number = Number.parseInt(body.number, 10);
     const source = await tx('content_revisions').where({ item_id: item.id, number }).first();
@@ -223,7 +270,7 @@ async function defaultsFor(db, kind, key) {
   if (kind === 'page') return Object.fromEntries(PAGE_SECTIONS[key].fields.map(f => [f.name, f.default]));
   if (kind === 'photo') return { object_key: '', alt: content.photos[PHOTO_SLOTS[key].altKey]?.alt || '' };
   if (kind === 'business') { const business = await db('initiatives').where({ slug: key, kind: 'business' }).first(); return business ? { summary: business.summary, description: '' } : null; }
-  return { title: '', summary: '', body: '', pillar_id: '', photo_id: '', consent_confirmed: false, consent_note: '' };
+  return { title: '', summary: '', body: '', pillar_id: '', photo_id: '' };
 }
 
 // ---- Public reads: only published revisions, plus an optional staff preview of one unpublished revision.
@@ -252,18 +299,23 @@ async function withPhoto(db, story) {
 }
 async function publishedStories(db) {
   const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'story').orderBy('r.published_at', 'desc')
+    .whereExists(db('story_consents as active').whereRaw('active.content_item_id = c.id').whereNull('active.withdrawn_at'))
+    .whereNotExists(db('story_consents as revoked').whereRaw('revoked.content_item_id = c.id').whereNotNull('revoked.withdrawn_at'))
     .select('c.key', 'r.fields', 'r.published_at');
   return Promise.all(rows.map(row => withPhoto(db, { key: row.key, published_at: row.published_at, ...publicStoryFields(row.fields) })));
 }
 async function publishedStory(db, key, preview) {
   if (preview?.kind === 'story' && preview.key === key) return withPhoto(db, { key, published_at: null, ...publicStoryFields(preview.fields) });
-  const row = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where({ 'c.kind': 'story', 'c.key': key }).select('c.key', 'r.fields', 'r.published_at').first();
+  const row = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where({ 'c.kind': 'story', 'c.key': key })
+    .whereExists(db('story_consents as active').whereRaw('active.content_item_id = c.id').whereNull('active.withdrawn_at'))
+    .whereNotExists(db('story_consents as revoked').whereRaw('revoked.content_item_id = c.id').whereNotNull('revoked.withdrawn_at'))
+    .select('c.key', 'r.fields', 'r.published_at').first();
   return row ? withPhoto(db, { key: row.key, published_at: row.published_at, ...publicStoryFields(row.fields) }) : null;
 }
 
 // Loads a revision for a signed-in staff preview (?preview=<revision id>). Never used for signed-out visitors.
 async function previewRevision(db, user, id) {
-  if (!user || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
+  if (!access.can(user,'content.view') || !id || !/^[a-f0-9-]{36}$/i.test(id)) return null;
   return db('content_revisions as r').join('content_items as c', 'c.id', 'r.item_id').where('r.id', id)
     .select('r.id', 'r.number', 'r.fields', 'r.state', 'c.id as item_id', 'c.kind', 'c.key', 'c.label', 'c.initiative_id').first();
 }
@@ -295,6 +347,6 @@ async function photoRevision(db, user, id) {
 }
 
 module.exports = {
-  PAGE_SECTIONS, KIND_LABELS, STATE_LABELS, readFields, saveDraft, changeState, unpublish, restore, listContent, getContent, defaultsFor,
+  PAGE_SECTIONS, KIND_LABELS, STATE_LABELS, readFields, readStoryConsent, saveDraft, addStoryConsent, withdrawStoryConsent, changeState, unpublish, restore, listContent, getContent, defaultsFor,
   pageCopy, businessProfiles, publishedStories, publishedStory, previewRevision, publicPathFor, siteForRequest, photoRevision, PHOTO_SLOTS,
 };

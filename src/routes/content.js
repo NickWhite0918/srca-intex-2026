@@ -7,8 +7,10 @@ const publishing = require('../publishing');
 const { createSitePhotos, readAdjustments } = require('../site-photos');
 const v = require('../validation');
 const content = require('../content');
-const allStaff = requireRole('admin', 'editor', 'viewer');
-const editors = requireRole('admin', 'editor');
+const access=require('../access');
+const allStaff=access.requirePermission('content.view');
+const editors=access.requirePermission('content.edit');
+const publishers=access.requirePermission('content.publish');
 
 function mountContent(app, { db, storage }) {
   const sitePhotos = createSitePhotos(storage);
@@ -41,6 +43,7 @@ function mountContent(app, { db, storage }) {
       section: kind === 'page' ? publishing.PAGE_SECTIONS[key] : null,
       slot: kind === 'photo' ? publishing.PHOTO_SLOTS[key] : null,
       photos: kind === 'story' ? await publicPhotos(db) : [],
+      storyConsents: record?.item.kind === 'story' ? await db('story_consents').where({ content_item_id: record.item.id }).orderBy('consented_at', 'desc') : [],
       pillars: content.pillars, labels: publishing.KIND_LABELS, states: publishing.STATE_LABELS,
       publicPath: record ? publishing.publicPathFor(record.item) : kind === 'page' ? publishing.PAGE_SECTIONS[key]?.path : kind === 'photo' ? publishing.PHOTO_SLOTS[key]?.path : null,
     });
@@ -163,6 +166,16 @@ function mountContent(app, { db, storage }) {
     if (item.kind === 'photo') return savePhoto(req, res, publishing.PHOTO_SLOTS[item.key], { body: req.body, json: false });
     return save(req, res, { itemId: item.id }, { item, kind: item.kind, key: item.key, label: item.label });
   });
+  app.post('/admin/content/:id/story-consents', editors, async (req, res) => {
+    await publishing.addStoryConsent(db, req.user, req.params.id, req.body);
+    res.redirect(303, `/admin/content/${req.params.id}`);
+  });
+  app.post('/admin/story-consents/:id/withdraw', editors, async (req, res) => {
+    const consent = await db('story_consents').where({ id: v.uuid(req.params.id) }).first();
+    if (!consent) return res.sendStatus(404);
+    await publishing.withdrawStoryConsent(db, req.user, consent.id);
+    res.redirect(303, `/admin/content/${consent.content_item_id}`);
+  });
   app.get('/admin/content/:id/versions/:number', allStaff, async (req, res) => {
     const record = await publishing.getContent(db, v.uuid(req.params.id));
     const revision = record?.revisions.find(r => r.number === Number.parseInt(req.params.number, 10));
@@ -176,9 +189,9 @@ function mountContent(app, { db, storage }) {
     res.redirect(303, keep(res, `/admin/content/${req.params.id}`));
   };
   app.post('/admin/content/:id/submit', editors, step('submit'));
-  app.post('/admin/content/:id/send-back', editors, step('send_back'));
-  app.post('/admin/content/:id/publish', editors, step('publish'));
-  app.post('/admin/content/:id/unpublish', editors, async (req, res) => {
+  app.post('/admin/content/:id/send-back', publishers, step('send_back'));
+  app.post('/admin/content/:id/publish', publishers, step('publish'));
+  app.post('/admin/content/:id/unpublish', publishers, async (req, res) => {
     await publishing.unpublish(db, req.user, req.params.id, req.body);
     res.redirect(303, keep(res, `/admin/content/${req.params.id}`));
   });

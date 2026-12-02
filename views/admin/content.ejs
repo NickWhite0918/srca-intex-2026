@@ -51,7 +51,7 @@
 </section>
 
 <section class="content-group" aria-labelledby="stories-heading">
-  <div class="content-group-head"><div><h2 id="stories-heading">Stories</h2><p class="muted">Short stories from the field, shown on the Stories page and the Impact page. Each one needs recorded consent before it can be published.</p></div><% if (user.role !== 'viewer') { %><a class="button small" href="/admin/content/stories/new">New story</a><% } %></div>
+  <div class="content-group-head"><div><h2 id="stories-heading">Stories</h2><p class="muted">Short stories from the field, shown on the Stories page and the Impact page. Each one needs recorded consent before it can be published.</p></div><% if (can('content.edit')) { %><a class="button small" href="/admin/content/stories/new">New story</a><% } %></div>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Story</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col">Last changed</th></tr></thead>
     <tbody>

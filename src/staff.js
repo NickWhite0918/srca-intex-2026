@@ -1,7 +1,8 @@
 const crypto = require('node:crypto');
 const v = require('./validation');
 const { audit, hashPassword } = require('./security');
-const ROLES = Object.freeze(['viewer', 'editor', 'admin']);
+const access=require('./access');
+const ROLES = Object.freeze(Object.keys(access.PRESETS));
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const tokenHash = token => crypto.createHash('sha256').update(token).digest('hex');
 async function transaction(db, operation) {
@@ -19,11 +20,11 @@ function version(value) {
 function invitationInput(input) {
   const email = v.text(input.email || '', 'email', 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail('Enter a valid email address.');
-  return { email, display_name: v.text(input.display_name || '', 'name', 100), role: v.choice(input.role, ROLES, 'role') };
+  return { email, display_name: v.text(input.display_name || '', 'name', 100), role: v.text(input.role,'role',60) };
 }
 function accessInput(input) {
   if (!['true', 'false'].includes(String(input.active))) throw fail('Choose active or disabled access.');
-  return { role: v.choice(input.role, ROLES, 'role'), active: String(input.active) === 'true', version: version(input.version) };
+  return { role: v.text(input.role,'role',60), active: String(input.active) === 'true', version: version(input.version), permission_override: input.permission_mode==='custom'?access.normalize(input.permissions):null };
 }
 async function lockStaff(tx) {
   // Serialize access changes, invitations and acceptance, including the last-admin check.
@@ -36,7 +37,7 @@ async function administrator(tx, actor) {
 }
 async function staffList(db) {
   const [users, invitations] = await Promise.all([
-    db('staff_users').select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
+    db('staff_users').select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at', 'permission_override').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
     db('staff_invitations').whereNull('accepted_at').whereNull('revoked_at').select('id', 'display_name', 'email', 'role', 'expires_at', 'version').orderBy('created_at', 'desc'),
   ]);
   return { staff: users, invitations };
@@ -53,6 +54,7 @@ async function invite(db, actor, input, replaceId = null) {
       await tx('staff_invitations').where({ id: old.id }).update({ revoked_at: tx.fn.now(), revoked_by: actor.id, version: old.version + 1 });
       await audit(tx, actor.id, 'staff.invitation_replaced', 'staff_invitation', old.id);
     } else values = invitationInput(input);
+    if(!await tx('staff_roles').where({slug:values.role}).first())throw fail('Choose an available role.');
     if (await tx('staff_users').where({ email: values.email }).first()) throw fail('That email already has a staff account. Manage its access below.');
     const previous = await tx('staff_invitations').where({ email: values.email }).whereNull('accepted_at').whereNull('revoked_at').first();
     if (previous) throw fail('An invitation already exists for that email. Replace or revoke its link below.');
@@ -74,7 +76,9 @@ async function revoke(db, actor, id, expected) {
 }
 async function accessTarget(db, id, input) {
   const values = accessInput(input);
-  const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'role', 'active', 'version').first();
+  if(!await db('staff_roles').where({slug:values.role}).first())throw fail('Choose an available role.');
+  if(values.role==='admin')values.permission_override=null;
+  const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
   if (!target) throw fail('Staff account not found.', 404);
   if (target.version !== values.version) throw fail('Another administrator changed this account. Refresh Manage staff.', 409);
   return { target, values };
@@ -83,13 +87,13 @@ async function changeAccess(db, actor, id, input) {
   return transaction(db, async tx => {
     await administrator(tx, actor);
     const { target, values } = await accessTarget(tx, id, input);
-    if (target.role === values.role && target.active === values.active) return;
+    if (target.role === values.role && target.active === values.active && JSON.stringify(target.permission_override)===JSON.stringify(values.permission_override)) return;
     if (target.id === actor.id) throw fail('Ask another administrator to change your own access.');
     if (target.active && target.role === 'admin' && (!values.active || values.role !== 'admin')) {
       const { total } = await tx('staff_users').where({ active: true, role: 'admin' }).count('* as total').first();
       if (Number(total) <= 1) throw fail('Keep at least one active administrator.');
     }
-    await tx('staff_users').where({ id: target.id }).update({ role: values.role, active: values.active, version: target.version + 1, auth_version: tx.raw('auth_version + 1') });
+    await tx('staff_users').where({ id: target.id }).update({ role: values.role, active: values.active, permission_override:values.permission_override===null?null:JSON.stringify(values.permission_override), version: target.version + 1, auth_version: tx.raw('auth_version + 1') });
     await audit(tx, actor.id, 'staff.access_changed', 'staff', target.id, { previous_role: target.role, role: values.role, active: values.active });
   });
 }
