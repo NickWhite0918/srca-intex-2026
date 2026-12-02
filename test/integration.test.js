@@ -37,9 +37,10 @@ async function login(role = 'admin') {
   const page = await agent.get('/login').expect(200);
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
-  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
+  const mfaToken = totp(user.email, user.secret).generate();
+  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: mfaToken }).expect(302);
   const home = await agent.get('/admin').expect(200);
-  return { agent, token: csrf(home.text), user };
+  return { agent, token: csrf(home.text), user, mfaToken };
 }
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-tests-'));
@@ -721,12 +722,33 @@ test('CSRF, anonymous access, and viewer/editor export permissions are enforced 
   assert.match(csvCell('  =HYPERLINK("x")'), /^"'/);
 });
 test('MFA is required and a previously used authenticator code cannot be replayed', async () => {
-  const { agent } = await login(); await agent.get('/admin').expect(200);
+  const { agent, mfaToken } = await login(); await agent.get('/admin').expect(200);
   const second = request.agent(app), page = await second.get('/login');
   await second.post('/login').type('form').send({ _csrf: csrf(page.text), email: users.admin.email, password }).expect(302);
   await second.get('/admin').expect(302);
   const mfa = await second.get('/login/mfa');
-  await second.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.admin.email, users.admin.secret).generate() }).expect(401);
+  await second.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: mfaToken }).expect(401);
+});
+test('field location accepts complete coordinates or a nonblank reason', async () => {
+  const withCoordinates = entry();
+  const withoutCoordinates = entry({ latitude: null, longitude: null, locationUnavailableReason: 'GPS unavailable indoors' });
+  await submitEntry(db, users.editor, withCoordinates);
+  await submitEntry(db, users.editor, withoutCoordinates);
+  const row = await db('field_entries').where({ id: withoutCoordinates.id }).first();
+  assert.equal(row.location_unavailable_reason, 'GPS unavailable indoors');
+  assert.equal(row.latitude, null);
+  assert.equal(row.longitude, null);
+
+  for (const values of [
+    { latitude: null, longitude: null, location_unavailable_reason: null },
+    { latitude: null, longitude: null, location_unavailable_reason: '   ' },
+    { latitude: -9.43, longitude: null, location_unavailable_reason: 'Partial fix' }
+  ]) {
+    await assert.rejects(
+      db('field_entries').where({ id: withCoordinates.id }).update(values),
+      { code: '23514', constraint: 'field_entries_location_pair_or_reason_check' }
+    );
+  }
 });
 test('simultaneous retries create one entry; conflicting payloads preserve both versions', async () => {
   const body = entry();
