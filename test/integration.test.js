@@ -1212,6 +1212,58 @@ test('password reset: admin-issued one-time link, new password, sessions ended, 
   assert.ok(actions.includes('staff.password_reset_created') && actions.includes('staff.password_reset_completed'));
 });
 
+test('self-service password reset: email + authenticator code, new password, signed in, other sessions ended', async () => {
+  const secret = newMfaSecret(), email = `self-${crypto.randomUUID()}@example.test`, id = crypto.randomUUID();
+  await db('staff_users').insert({ id, email, display_name: 'Self Reset', role: 'editor', password_hash: await hashPassword(password), mfa_secret: encrypt(secret, config.encryptionKey) });
+  // An existing signed-in session on another device.
+  const other = request.agent(app);
+  const otherToken = csrf((await other.get('/login').expect(200)).text);
+  await other.post('/login').type('form').send({ _csrf: otherToken, email, password }).expect(302);
+  const otherMfa = await other.get('/login/mfa').expect(200);
+  const firstCode = totp(email, secret).generate();
+  await other.post('/login/mfa').type('form').send({ _csrf: csrf(otherMfa.text), token: firstCode }).expect(302);
+  await other.get('/admin').expect(200);
+
+  const login = (await request(app).get('/login').expect(200)).text;
+  assert.match(login, /href="\/login\/forgot"/);
+  const person = request.agent(app);
+  const page = (await person.get('/login/forgot').expect(200)).text;
+  const token = csrf(page);
+  // Unknown email, wrong code and a code already used all get the same answer.
+  const same = /don’t match an account we can reset/;
+  assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email: 'nobody@example.test', code: '123456' }).expect(400)).text, same);
+  const wrong = String((Number(totp(email, secret).generate()) + 1) % 1000000).padStart(6, '0');
+  assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: wrong }).expect(400)).text, same);
+  assert.equal((await db('staff_users').where({ id }).first()).failed_attempts, 1, 'a wrong code counts toward the lock');
+  assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: firstCode }).expect(400)).text, same, 'a used code is refused');
+  await person.get('/login/forgot/new').expect(302).expect('location', '/login/forgot');
+
+  // A fresh code (the next 30-second step) works.
+  const next = totp(email, secret).generate({ timestamp: Date.now() + 30000 });
+  await person.post('/login/forgot').type('form').send({ _csrf: token, email: email.toUpperCase(), code: next }).expect(303).expect('location', '/login/forgot/new');
+  const choose = (await person.get('/login/forgot/new').expect(200)).text;
+  assert.match(choose, /Choose a new password/); assert.match(choose, /Self Reset/);
+  const t2 = csrf(choose);
+  assert.match((await person.post('/login/forgot/new').type('form').send({ _csrf: t2, password: 'short', confirm_password: 'short' }).expect(400)).text, /between 12 and 200/);
+  assert.match((await person.post('/login/forgot/new').type('form').send({ _csrf: t2, password: 'a brand new password 7', confirm_password: 'something else entirely' }).expect(400)).text, /must match/);
+  await person.post('/login/forgot/new').type('form').send({ _csrf: t2, password: 'a brand new password 7', confirm_password: 'a brand new password 7' }).expect(303).expect('location', '/admin');
+  await person.get('/admin').expect(200); // signed in
+  await other.get('/admin').expect(302); // the other device is signed out
+  const after = await db('staff_users').where({ id }).first();
+  assert.equal(after.failed_attempts, 0); assert.equal(after.auth_version, 2); assert.ok(after.mfa_secret, 'the authenticator stays enrolled');
+  const fresh = request.agent(app);
+  const t3 = csrf((await fresh.get('/login').expect(200)).text);
+  await fresh.post('/login').type('form').send({ _csrf: t3, email, password }).expect(401);
+  await fresh.post('/login').type('form').send({ _csrf: t3, email, password: 'a brand new password 7' }).expect(302).expect('location', '/login/mfa');
+  const actions = (await db('audit_events').where({ entity_id: id }).select('action')).map(r => r.action);
+  assert.ok(actions.includes('staff.password_reset_verified') && actions.includes('staff.password_reset_self'));
+  // Accounts that never enrolled an authenticator can't self-reset.
+  const noMfa = `nomfa-${crypto.randomUUID()}@example.test`;
+  await db('staff_users').insert({ id: crypto.randomUUID(), email: noMfa, display_name: 'No MFA', role: 'viewer', password_hash: await hashPassword(password) });
+  const lone = request.agent(app); const t4 = csrf((await lone.get('/login/forgot').expect(200)).text);
+  assert.match((await lone.post('/login/forgot').type('form').send({ _csrf: t4, email: noMfa, code: '000000' }).expect(400)).text, same);
+});
+
 test('staff Overview shows what needs attention and the last 30 days, within each person’s permissions', async () => {
   const { businessDaysSince } = require('../src/dashboard');
   // Friday noon to the next Friday noon is 5 business days; a weekend adds none.

@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const v = require('./validation');
-const { audit, hashPassword } = require('./security');
+const { audit, hashPassword, decrypt, totp } = require('./security');
 const access=require('./access');
 const ROLES = Object.freeze(Object.keys(access.PRESETS));
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -173,4 +173,42 @@ async function completeReset(db, token, password, confirmation) {
     return { id: user.id, authVersion: user.auth_version + 1 };
   });
 }
-module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset };
+// ---- Self-service reset ("Forgot your password?" on the sign-in page). The person proves who they are with their
+// email and a fresh code from the authenticator they already enrolled, then chooses a new password. A wrong email,
+// an unenrolled account and a wrong code all get the same answer. Codes can't be reused (mfa_last_counter), and
+// failures count toward the same 15-minute lock as password sign-in. Someone who lost their authenticator still
+// needs an admin's reset link (createReset with reset_mfa).
+const selfResetFailed = () => fail('That email and authenticator code don’t match an account we can reset. Wait for a new code and try again. Lost your authenticator? Ask an SRCA administrator for a reset link.', 400);
+async function verifySelfReset(db, encryptionKey, input = {}) {
+  const email = String(input.email || '').trim().toLowerCase().slice(0, 254);
+  const code = String(input.code || '').replace(/\s+/g, '');
+  if (!email || !/^\d{6}$/.test(code)) throw selfResetFailed();
+  const result = await db.transaction(async tx => {
+    const user = await tx('staff_users').where({ email, active: true }).forUpdate().first();
+    if (!user || !user.mfa_secret || (user.locked_until && new Date(user.locked_until) > new Date())) return null;
+    const delta = totp(user.email, decrypt(user.mfa_secret, encryptionKey)).validate({ token: code, window: 1 });
+    const counter = Math.floor(Date.now() / 30000) + (delta || 0);
+    if (delta === null || (user.mfa_last_counter !== null && counter <= Number(user.mfa_last_counter))) {
+      await tx('staff_users').where({ id: user.id }).update({ failed_attempts: tx.raw('failed_attempts + 1'), locked_until: tx.raw("CASE WHEN failed_attempts >= 9 THEN now() + interval '15 minutes' ELSE locked_until END") });
+      return null;
+    }
+    await tx('staff_users').where({ id: user.id }).update({ mfa_last_counter: counter });
+    await audit(tx, user.id, 'staff.password_reset_verified', 'staff', user.id);
+    return { id: user.id, authVersion: user.auth_version, name: user.display_name };
+  });
+  if (!result) throw selfResetFailed();
+  return result;
+}
+async function completeSelfReset(db, verified, password, confirmation) {
+  checkPasswordChoice(password, confirmation);
+  const encoded = await hashPassword(password);
+  return transaction(db, async tx => {
+    await lockStaff(tx);
+    const user = await tx('staff_users').where({ id: verified.id, active: true }).forUpdate().first();
+    if (!user || user.auth_version !== verified.authVersion) throw fail('This reset expired because the account changed. Start again from “Forgot your password?”.', 400);
+    await tx('staff_users').where({ id: user.id }).update({ password_hash: encoded, auth_version: user.auth_version + 1, version: user.version + 1, failed_attempts: 0, locked_until: null });
+    await audit(tx, user.id, 'staff.password_reset_self', 'staff', user.id);
+    return { id: user.id, authVersion: user.auth_version + 1 };
+  });
+}
+module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset, verifySelfReset, completeSelfReset };

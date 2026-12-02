@@ -1,5 +1,6 @@
 const QRCode = require('qrcode');
 const { checkPassword, hashPassword, encrypt, decrypt, totp, newMfaSecret, audit, rateLimit } = require('../security');
+const staff = require('../staff');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountAuth(app, { db, config }) {
   const dummyHash = hashPassword('non-account-placeholder-for-timing-only');
@@ -60,6 +61,35 @@ function mountAuth(app, { db, config }) {
     req.session.userId = id;
     req.session.authVersion = authVersion;
     res.redirect('/admin');
+  });
+  // Forgot your password? Email + authenticator code, then a new password (src/staff.js verifySelfReset).
+  // The verified step lives in the session for 10 minutes only; finishing signs the person in and ends other sessions.
+  const forgot = (res, values = {}, status = 200) => res.status(status).render('login-forgot', { title: 'Reset your password', error: '', email: '', ...values });
+  app.get('/login/forgot', (req, res) => req.user ? res.redirect('/admin') : forgot(res));
+  app.post('/login/forgot', rateLimit(db, config, 'forgot', 10), async (req, res) => {
+    if (req.user) return res.redirect('/admin');
+    let verified;
+    try { verified = await staff.verifySelfReset(db, config.encryptionKey, req.body); }
+    catch (error) { if (error.status !== 400) throw error; return forgot(res, { error: error.message, email: String(req.body.email || '').slice(0, 254) }, 400); }
+    await regenerate(req);
+    req.session.selfReset = { ...verified, at: Date.now() };
+    res.redirect(303, '/login/forgot/new');
+  });
+  const selfResetPending = (req, res, next) => {
+    const pending = req.session.selfReset;
+    if (!pending || Date.now() - pending.at > 10 * 60000) { delete req.session.selfReset; return res.redirect('/login/forgot'); }
+    next();
+  };
+  const choose = (req, res, error = '', status = 200) => res.status(status).render('login-forgot-new', { title: 'Choose a new password', name: req.session.selfReset.name, error });
+  app.get('/login/forgot/new', selfResetPending, (req, res) => choose(req, res));
+  app.post('/login/forgot/new', rateLimit(db, config, 'forgot-new', 20), selfResetPending, async (req, res) => {
+    let result;
+    try { result = await staff.completeSelfReset(db, req.session.selfReset, req.body.password, req.body.confirm_password); }
+    catch (error) { if (error.status !== 400) throw error; return choose(req, res, error.message, 400); }
+    await regenerate(req);
+    req.session.userId = result.id;
+    req.session.authVersion = result.authVersion;
+    res.redirect(303, '/admin');
   });
   app.post('/logout', async (req, res) => {
     await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
