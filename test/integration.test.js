@@ -984,6 +984,50 @@ test('CRM permanent deletion is confirmed, admin-only, transactional and leaves 
   await admin.agent.get('/admin/contacts/'+contact.id).expect(404);
 });
 
+test('AI reply drafts use the staff member’s own account, send no personal details, and are shown once for review', async () => {
+  const sent = []; let reply = { subject: 'Thank you for reaching out', body: 'Dear [Name],\n\nThank you for your message about school supplies. A member of our team will follow up soon.\n\n[Your name]' };
+  const { app: aiApp, sessionStore: aiSessions } = createApp({ config, db, external: offline(), editorAi: { structured: async args => { sent.push(args); return reply; } } });
+  try {
+    const contactId = crypto.randomUUID();
+    await db('contacts').insert({ id: contactId, email: 'secret.person@example.test', display_name: 'Secret Person', country: 'Fiji', type: 'donor', status: 'New', phone: '+677 555 0199', organization: 'Hidden Org' });
+    const inquiryId = crypto.randomUUID();
+    await db('inquiries').insert({ id: inquiryId, contact_id: contactId, inquiry_type: 'donor', message: 'Can we fund school supplies? Email me at secret.person@example.test or call +677 555 0199. We are at -9.43120, 159.95540.', source_page: '/contact', consented_at: db.fn.now() });
+    await db('inquiry_pillars').insert({ inquiry_id: inquiryId, pillar_id: 'education' });
+    await db('inquiry_support_types').insert({ inquiry_id: inquiryId, support_type: 'funding' });
+    const user = users.admin, agent = request.agent(aiApp);
+    const page = await agent.get('/login').expect(200);
+    await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
+    const mfa = await agent.get('/login/mfa').expect(200);
+    await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
+    let contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    const token = csrf(contact);
+    assert.match(contact, /Connect your own AI account for this sign-in/);
+    await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl' }).expect(303);
+    assert.match((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /Confirm that drafts are charged to your own AI account/);
+    await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl', billing_consent: 'yes' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /value="openai:gpt-5\.4-mini"/); assert.doesNotMatch(contact, /sk-test-0123456789/);
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /value="Thank you for reaching out"/); assert.match(contact, /Nothing has been sent/);
+    assert.doesNotMatch((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /value="Thank you for reaching out"/, 'shown once');
+    // What left the server: the inquiry essentials only, with contact details and coordinates replaced.
+    assert.equal(sent.length, 1); assert.equal(sent[0].key, 'sk-test-0123456789abcdefghijkl'); assert.equal(sent[0].provider, 'openai');
+    const payload = JSON.stringify(sent[0].input);
+    for (const secret of ['Secret Person', 'secret.person@example.test', '555 0199', 'Hidden Org', '159.95540']) assert.ok(!payload.includes(secret), secret);
+    assert.match(payload, /\[email\]/); assert.match(payload, /\[phone\]/); assert.match(payload, /\[location\]/); assert.match(payload, /Education/);
+    // A draft that contains contact details is refused and shown as an error, not as a draft.
+    reply = { subject: 'Hi', body: 'Write to me at someone@example.test' };
+    await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini' }).expect(303);
+    contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
+    assert.match(contact, /<p class="error" role="alert">/); assert.doesNotMatch(contact, /someone@example\.test/);
+    assert.equal(await db('audit_events').where({ action: 'reply_ai.requested', entity_id: contactId }).count('* as n').first().then(r => Number(r.n)), 2);
+    // A viewer cannot ask for drafts.
+    const { agent: viewer, token: viewerToken } = await login('viewer');
+    await viewer.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: viewerToken, choice: 'openai:gpt-5.4-mini' }).expect(403);
+  } finally { await aiSessions.close(); }
+});
+
 test('CRM board and list paginate beyond 200 with accurate filters, escaped fragments and admin CSV', async () => {
   const admin = await login();
   const rows = Array.from({ length: 221 }, (_, i) => ({ id: crypto.randomUUID(), email: 'page-'+i+'@example.test',
