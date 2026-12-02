@@ -2,9 +2,21 @@
 <div class="gi">
   <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%= t('involved.get-involved', 'GET INVOLVED') %></p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
   <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
-  <nav class="gi-picker" aria-label="Ways to get involved">
-    <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
-  </nav>
+  <section class="gi-give" id="give-today" aria-labelledby="ways-heading">
+    <%- include('partials/give-box', { from: 'get-involved', formId: 'give' }) %>
+    <div class="gi-ways-all">
+      <p class="eyebrow"><%= t('involved.every-way-to-help', 'EVERY WAY TO HELP') %></p>
+      <h2 id="ways-heading"><%= t('involved.give-today-or-choose', 'Give today, or choose how you’d like to help.') %></h2>
+      <ul class="gi-help-list">
+        <li class="help-donors"><a href="#sponsor"><strong><%= t('involved.sponsor-something-specific', 'Sponsor something specific') %></strong><span><%= t('involved.sponsor-something-specific-text', 'A year of school, home repairs or a W.A.S.H. station for a family.') %></span></a></li>
+        <li class="help-donors"><a href="/contact?type=donor"><strong><%= t('involved.fund-a-focus-area', 'Fund a focus area or send a proposal') %></strong><span><%= t('involved.fund-a-focus-area-text', 'Larger gifts, foundations and institutions work with our donor team.') %></span></a></li>
+        <li class="help-universities"><a href="#universities"><strong><%= t('involved.partner-as-a-university', 'Partner as a university') %></strong><span><%= t('involved.partner-as-a-university-text', 'Student teams, faculty expertise and research.') %></span></a></li>
+        <li class="help-businesses"><a href="#businesses"><strong><%= t('involved.support-a-business', 'Mentor or support a business') %></strong><span><%= t('involved.support-a-business-text', 'Share know-how, or donate equipment and supplies.') %></span></a></li>
+        <li class="help-businesses"><a href="/businesses/pitch"><strong><%= t('involved.pitch-a-business-idea', 'Pitch a business idea') %></strong><span><%= t('involved.pitch-a-business-idea-text', 'For Solomon Islanders with an idea that could create local jobs.') %></span></a></li>
+        <li class="help-general"><a href="/contact?type=other"><strong><%= t('involved.volunteer-or-partner', 'Volunteer, or partner as a church or group') %></strong><span><%= t('involved.volunteer-or-partner-text', 'Tell us what you have in mind and a real person replies.') %></span></a></li>
+      </ul>
+    </div>
+  </section>
   <section class="sponsor" id="sponsor" aria-labelledby="sponsor-heading"<%- edit('page:sponsorships', 'Sponsor a need') %>>
     <p class="eyebrow"><%= t('involved.sponsor-a-need', 'SPONSOR A NEED') %></p>
     <h2 id="sponsor-heading"><%= content.sponsorships.heading %></h2>
@@ -13,6 +25,9 @@
     <%- include('partials/sponsor-cards', { options: content.sponsorships.options }) %>
     <p class="sponsor-note"><% if (content.sponsorships.note) { %><%= content.sponsorships.note %> <% } %><%= t('involved.sponsor-secure', 'Payment is handled securely by Stripe.') %><% if (sponsorDonate.testMode) { %> <%= t('involved.sponsor-test-mode', 'Test mode: no real money is charged.') %><% } %></p>
   </section>
+  <nav class="gi-picker" aria-label="Ways to get involved">
+    <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
+  </nav>
   <% content.involvement.forEach((path, index) => { const person = content.contacts[path.contact]; %>
   <section class="gi-path gi-<%= path.id %>" id="<%= path.id %>" aria-labelledby="gi-<%= path.id %>-heading" data-appear>
     <div class="gi-path-main"<%- edit(`page:involved-${path.id}`, `${path.label} path`) %>>
@@ -27,5 +42,5 @@
   <% }) %>
   <section class="gi-other"><h2><%= t('involved.something-else-in-mind', 'Something else in mind?') %></h2><p><%= t('involved.volunteers-churches-and-other-organizations', 'Volunteers, churches and other organizations are welcome too.') %></p><a class="button secondary" href="/contact?type=other"><%= t('involved.send-a-general-inquiry', 'Send a general inquiry →') %></a></section>
 </div>
-<script src="<%= asset('motion.js') %>"></script>
+<script src="<%= asset('give.js') %>" defer></script><script src="<%= asset('motion.js') %>"></script>
 <%- include('partials/footer') %>

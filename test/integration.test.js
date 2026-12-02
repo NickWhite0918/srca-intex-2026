@@ -974,6 +974,11 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const page = (await visitor.get('/get-involved').expect(200)).text;
   assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
   assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
+  // Get involved also has the Give box first, then every way to help, then sponsorships.
+  assert.ok(page.indexOf('id="give-today"') < page.indexOf('id="sponsor"'), 'Give box comes before sponsorships');
+  assert.match(page, /<form class="give-card" id="give" method="post" action="\/donate"/); assert.match(page, /name="from" value="get-involved"/);
+  for (const link of ['#sponsor', '/contact?type=donor', '#universities', '#businesses', '/businesses/pitch', '/contact?type=other']) assert.ok(page.includes(`href="${link}"`), link);
+  assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
   assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
   assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);
   const token = csrf(page);
@@ -985,8 +990,14 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.equal(created.get('line_items[0][price_data][unit_amount]'), '15000');
   assert.equal(created.get('line_items[0][price_data][product_data][name]'), 'Sponsorship: A year of school (Solomon Rise & Care Association)');
   assert.equal(created.get('metadata[sponsor]'), 'school-year');
-  assert.match(created.get('cancel_url'), /\/get-involved\?gift=cancelled#sponsor$/);
+  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#sponsor$/);
   await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'a-new-car' }).expect(400);
+  // A gift from the Get involved Give box returns there if the visitor cancels at Stripe.
+  await visitor.post('/donate').type('form').send({ _csrf: token, amount: '100', frequency: 'once', from: 'get-involved' }).expect(303);
+  const general = new URLSearchParams(calls.at(-1).body);
+  assert.equal(general.get('line_items[0][price_data][unit_amount]'), '10000');
+  assert.match(general.get('cancel_url'), /\/get-involved\?gift=cancelled#give$/); assert.equal(general.get('metadata[source]'), 'get-involved-give-box');
+  assert.match((await visitor.get('/get-involved?gift=cancelled').expect(200)).text, /No gift was made\. You can choose an amount/);
 
   // The thank-you page and the CRM record what the gift sponsors.
   assert.match((await visitor.get('/donate/thank-you?session_id=cs_test_school').expect(200)).text, /sponsors <strong>a year of school<\/strong>/);

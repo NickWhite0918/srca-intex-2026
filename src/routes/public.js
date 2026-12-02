@@ -170,7 +170,9 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     if (!story) return res.status(404).render('message', { title: 'Story not found', message: 'Choose a story from the Stories page.' });
     res.render('story', { title: story.title, content, story });
   });
-  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp'), sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' } }));
+  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp'), giftAmounts,
+    donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' },
+    sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'sponsor-cancelled' } }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
   app.get('/contact', (req, res) => {
     // Get involved paths and the home donate box link here with ?type=, &support=, &pillar= and gift details.

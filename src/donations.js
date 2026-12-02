@@ -38,7 +38,8 @@ function readGift(body = {}, content = null) {
   }
   const amount = Number.parseInt(body.amount === 'other' ? body.other_amount : body.amount, 10);
   if (!Number.isFinite(amount) || amount < MIN_USD || amount > MAX_USD) return null;
-  return { amount, frequency: body.frequency === 'monthly' ? 'monthly' : 'once' };
+  // `from` only chooses where Stripe sends someone who cancels: back to the page they gave from.
+  return { amount, frequency: body.frequency === 'monthly' ? 'monthly' : 'once', from: body.from === 'get-involved' ? 'get-involved' : 'home' };
 }
 
 // Stripe's form encoding for nested parameters: { a: { b: 1 } } -> a[b]=1.
@@ -86,8 +87,8 @@ function createStripe({ secretKey = '', webhookSecret = '', fetch = globalThis.f
         line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: gift.sponsor ? `Sponsorship: ${gift.sponsor.title} (Solomon Rise & Care Association)` : monthly ? 'Monthly gift to Solomon Rise & Care Association' : 'Gift to Solomon Rise & Care Association' }, recurring: monthly ? { interval: 'month' } : undefined } } },
         billing_address_collection: 'auto',
         success_url: `${origin}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: gift.sponsor ? `${origin}/get-involved?gift=cancelled#sponsor` : `${origin}/?gift=cancelled#give`,
-        metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: 'home-give-box' },
+        cancel_url: gift.sponsor ? `${origin}/get-involved?gift=sponsor-cancelled#sponsor` : gift.from === 'get-involved' ? `${origin}/get-involved?gift=cancelled#give` : `${origin}/?gift=cancelled#give`,
+        metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: gift.from === 'get-involved' ? 'get-involved-give-box' : 'home-give-box' },
       });
     },
     getCheckout(id) {
