@@ -974,10 +974,14 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const page = (await visitor.get('/get-involved').expect(200)).text;
   assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
   assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
-  // Get involved also has the Give box first, then every way to help, then sponsorships.
-  assert.ok(page.indexOf('id="give-today"') < page.indexOf('class="page-banner"') && page.indexOf('class="page-banner"') < page.indexOf('id="sponsor"'), 'Give box comes first, before the banner photo and sponsorships');
-  assert.match(page, /<form class="give-card" id="give" method="post" action="\/donate"/); assert.match(page, /name="from" value="get-involved"/);
-  for (const link of ['#sponsor', '/contact?type=donor', '#universities', '#businesses', '/businesses/pitch', '/contact?type=other']) assert.ok(page.includes(`href="${link}"`), link);
+  // Get involved: the photo, then a one-time and a monthly Give box with accepted payment methods, then sponsorships.
+  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"') && page.indexOf('class="gi-give"') < page.indexOf('id="sponsor"'), 'photo, Give boxes, then sponsorships');
+  assert.match(page, /<form class="give-card give-fixed give-once" id="give-once" method="post" action="\/donate"/);
+  assert.match(page, /<form class="give-card give-fixed give-monthly" id="give-monthly" method="post" action="\/donate"/);
+  assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
+  for (const method of ['VISA', 'Mastercard', 'AMERICAN EXPRESS', 'Apple Pay', 'Google Pay']) assert.ok(page.includes(`>${method}</li>`), method);
+  assert.doesNotMatch(page, /PayPal/, 'Stripe Checkout does not offer PayPal to US accounts');
+  assert.doesNotMatch(page, /class="gi-help-list"/);
   assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
   assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
   assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);

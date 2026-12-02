@@ -848,17 +848,36 @@ body.embed h1{font-size:1.8rem}
 /* Get involved: audience colors match the home bands (gold with navy text, blue and green with white). */
 .gi-pick,.gi-pick:hover{color:var(--pick-ink,#0b2a5b)}
 .gi-pick .card-number{color:inherit;opacity:.85}
-/* Get involved: the Give box beside every way to help. */
-.gi-give{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:48px;align-items:start;margin:0 0 40px;scroll-margin-top:20px}
-.gi-give .give-card{box-shadow:0 18px 44px rgba(11,42,91,.14);border:1px solid #dde3ec;border-top:6px solid #efc04a}
-.gi-ways-all h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:6px 0 18px}
-.gi-help-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.gi-help-list a{display:flex;flex-direction:column;gap:4px;height:100%;padding:16px 18px;background:#fff;border:1px solid #dde3ec;border-left:5px solid #0b2a5b;border-radius:12px;text-decoration:none;color:#0b2a5b;transition:box-shadow .2s,translate .2s}
-.gi-help-list .help-donors a{border-left-color:#efc04a}
-.gi-help-list .help-universities a{border-left-color:#2f5b9e}
-.gi-help-list .help-businesses a{border-left-color:#2e6a3d}
-.gi-help-list .help-general a{border-left-color:#0b2a5b}
-.gi-help-list a:hover,.gi-help-list a:focus-visible{translate:0 -2px;box-shadow:0 10px 24px rgba(11,42,91,.12)}
-.gi-help-list strong{font-size:15.5px}
-.gi-help-list span{font-size:13.5px;color:#3d4b63}
-@media(max-width:900px){.gi-give{grid-template-columns:1fr;gap:28px}.gi-help-list{grid-template-columns:1fr}}
+/* Get involved: a one-time and a monthly Give box side by side, with the payment methods Stripe Checkout offers. */
+.gi-give{margin:8px 0 40px;scroll-margin-top:20px}
+.gi-give-head h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin:6px 0 20px}
+.gi-give-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+.give-fixed{display:flex;flex-direction:column;padding:30px;box-shadow:0 18px 44px rgba(11,42,91,.12);border:1px solid #dde3ec}
+.give-fixed.give-once{border-top:6px solid #efc04a}
+.give-fixed.give-monthly{border-top:6px solid #2f5b9e}
+.give-fixed h2{margin:2px 0 8px}
+.give-kicker{margin:0;font-size:11px;font-weight:750;letter-spacing:.16em;color:#4e5a6e}
+.give-intro{margin:0 0 18px;color:#3d4b63}
+.give-fixed .amounts{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 14px}
+.give-fixed .other-amount{grid-column:1 / -1}
+.give-fixed .give-button{margin-top:auto}
+.give-fixed .give-note a{color:#0b2a5b;font-weight:650}
+.gi-pay{margin:20px 0 0;padding:18px 22px;background:#fff;border:1px solid #dde3ec;border-radius:14px}
+.gi-pay p{margin:0;font-size:13.5px;color:#3d4b63}
+.pay-badges{list-style:none;margin:12px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.pay-badges li{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:7px;border:1px solid #d5dbe5;background:#fff;font-size:13px;font-weight:800;letter-spacing:.01em;color:#0b2a5b}
+.pay-badges .pay-visa{color:#1a1f71;font-style:italic;letter-spacing:.06em}
+.pay-badges .pay-mastercard{color:#231f20}
+.pay-badges .pay-mastercard:before{content:'';width:22px;height:14px;margin-right:7px;background:radial-gradient(circle at 7px 7px,#eb001b 6.5px,transparent 7px),radial-gradient(circle at 15px 7px,#f79e1b 6.5px,transparent 7px)}
+.pay-badges .pay-amex{background:#1f72cd;border-color:#1f72cd;color:#fff;font-size:11px;letter-spacing:.06em}
+.pay-badges .pay-discover{color:#231f20;letter-spacing:.05em}
+.pay-badges .pay-discover:after{content:'';width:9px;height:9px;margin-left:5px;border-radius:50%;background:#f58220}
+.pay-badges .pay-apple{background:#000;border-color:#000;color:#fff}
+.pay-badges .pay-google{color:#3c4043}
+.pay-badges .pay-link{background:#00d66f;border-color:#00d66f;color:#011e0f}
+.pay-badges .pay-cashapp{background:#00d632;border-color:#00d632;color:#fff}
+.pay-badges .pay-amazon{background:#ffd814;border-color:#f2c200;color:#0f1111}
+.pay-badges .pay-bank{color:#3d4b63}
+.gi-pay-note{font-size:12.5px!important;color:#4e5a6e!important}
+.gi-pay .give-test{margin-top:10px}
+@media(max-width:900px){.gi-give-grid{grid-template-columns:1fr}.give-fixed{padding:24px}}

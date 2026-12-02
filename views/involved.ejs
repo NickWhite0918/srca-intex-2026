@@ -1,22 +1,25 @@
 <%- include('partials/header') %>
 <div class="gi">
   <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%= t('involved.get-involved', 'GET INVOLVED') %></p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
-  <section class="gi-give" id="give-today" aria-labelledby="ways-heading">
-    <%- include('partials/give-box', { from: 'get-involved', formId: 'give' }) %>
-    <div class="gi-ways-all">
-      <p class="eyebrow"><%= t('involved.every-way-to-help', 'EVERY WAY TO HELP') %></p>
-      <h2 id="ways-heading"><%= t('involved.give-today-or-choose', 'Give today, or choose how you’d like to help.') %></h2>
-      <ul class="gi-help-list">
-        <li class="help-donors"><a href="#sponsor"><strong><%= t('involved.sponsor-something-specific', 'Sponsor something specific') %></strong><span><%= t('involved.sponsor-something-specific-text', 'A year of school, home repairs or a W.A.S.H. station for a family.') %></span></a></li>
-        <li class="help-donors"><a href="/contact?type=donor"><strong><%= t('involved.fund-a-focus-area', 'Fund a focus area or send a proposal') %></strong><span><%= t('involved.fund-a-focus-area-text', 'Larger gifts, foundations and institutions work with our donor team.') %></span></a></li>
-        <li class="help-universities"><a href="#universities"><strong><%= t('involved.partner-as-a-university', 'Partner as a university') %></strong><span><%= t('involved.partner-as-a-university-text', 'Student teams, faculty expertise and research.') %></span></a></li>
-        <li class="help-businesses"><a href="#businesses"><strong><%= t('involved.support-a-business', 'Mentor or support a business') %></strong><span><%= t('involved.support-a-business-text', 'Share know-how, or donate equipment and supplies.') %></span></a></li>
-        <li class="help-businesses"><a href="/businesses/pitch"><strong><%= t('involved.pitch-a-business-idea', 'Pitch a business idea') %></strong><span><%= t('involved.pitch-a-business-idea-text', 'For Solomon Islanders with an idea that could create local jobs.') %></span></a></li>
-        <li class="help-general"><a href="/contact?type=other"><strong><%= t('involved.volunteer-or-partner', 'Volunteer, or partner as a church or group') %></strong><span><%= t('involved.volunteer-or-partner-text', 'Tell us what you have in mind and a real person replies.') %></span></a></li>
-      </ul>
-    </div>
-  </section>
   <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
+  <section class="gi-give" id="give" aria-labelledby="give-heading">
+    <div class="gi-give-head"><p class="eyebrow"><%= t('involved.give', 'GIVE') %></p><h2 id="give-heading"><%= t('involved.give-once-or-every-month', 'Give once, or every month.') %></h2></div>
+    <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%= t('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
+    <div class="gi-give-grid">
+      <%- include('partials/give-fixed', { mode: 'once', amounts: [25, 50, 100, 250, 500, 1000], defaultAmount: 100 }) %>
+      <%- include('partials/give-fixed', { mode: 'monthly', amounts: [10, 25, 50, 100, 250, 500], defaultAmount: 25 }) %>
+    </div>
+    <% if (donate.enabled) { %>
+    <div class="gi-pay">
+      <p><span class="give-lock" aria-hidden="true">🔒</span> <%= t('involved.pay-securely-with', 'Pay securely with Stripe. Card details go straight to Stripe and never reach SRCA’s servers.') %></p>
+      <ul class="pay-badges" aria-label="Accepted payment methods">
+        <li class="pay-visa">VISA</li><li class="pay-mastercard">Mastercard</li><li class="pay-amex">AMERICAN EXPRESS</li><li class="pay-discover">DISCOVER</li><li class="pay-apple">Apple Pay</li><li class="pay-google">Google Pay</li><li class="pay-link">Link</li><li class="pay-cashapp">Cash App Pay</li><li class="pay-amazon">Amazon Pay</li><li class="pay-bank">Bank account</li>
+      </ul>
+      <p class="gi-pay-note"><%= t('involved.pay-methods-note', 'Stripe shows the options that work for your device and gift. Apple Pay and Google Pay appear on devices that support them, and some options are for one-time gifts only.') %></p>
+      <% if (donate.testMode) { %><p class="give-test"><%= t('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
+    </div>
+    <% } else { %><p class="give-note"><%= t('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
+  </section>
   <section class="sponsor" id="sponsor" aria-labelledby="sponsor-heading"<%- edit('page:sponsorships', 'Sponsor a need') %>>
     <p class="eyebrow"><%= t('involved.sponsor-a-need', 'SPONSOR A NEED') %></p>
     <h2 id="sponsor-heading"><%= content.sponsorships.heading %></h2>

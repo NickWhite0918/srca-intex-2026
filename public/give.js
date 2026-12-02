@@ -6,7 +6,8 @@ document.querySelectorAll('form.give-card').forEach(form => {
   if (!label || !other) return;
   const update = () => {
     const choice = form.querySelector('input[name="amount"]:checked');
-    const monthly = form.querySelector('input[name="frequency"]:checked')?.value === 'monthly';
+    // The Home box has a one-time/monthly switch; the Get involved boxes each have a fixed (hidden) frequency.
+    const monthly = (form.querySelector('input[name="frequency"]:checked') || form.querySelector('input[name="frequency"][type="hidden"]'))?.value === 'monthly';
     const isOther = choice?.value === 'other';
     form.classList.toggle('show-other', isOther);
     other.required = isOther;
