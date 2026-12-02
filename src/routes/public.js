@@ -5,6 +5,9 @@ const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
 const publishing = require('../publishing');
+const { slotForFile } = require('../site-sections');
+// Views and the wording section (src/site-copy.js) each one uses.
+const wordingPages = { home: 'home', about: 'about', work: 'work', initiatives: 'initiatives', map: 'impact', businesses: 'businesses', initiative: 'initiative', pitch: 'pitch', 'pitch-thanks': 'pitch-thanks', involved: 'involved', contact: 'contact', 'thank-you': 'thank-you', accountability: 'accountability', stories: 'stories', story: 'story', 'donate-thanks': 'donate-thanks' };
 const { usdFor } = require('../external');
 const donations = require('../donations');
 const { PRIVACY_NOTICE_VERSION } = require('../privacy');
@@ -13,7 +16,8 @@ const path = require('node:path');
 // Optional photos: drop consented, compressed WebP files into public/images/ and the pages pick them up.
 // Until a file exists, the page shows its illustrated fallback instead of a broken image.
 const imageDirectory = path.join(__dirname, '../../public/images');
-const image = name => fs.existsSync(path.join(imageDirectory, name)) ? `/assets/images/${name}` : null;
+// A published page photo (src/site-sections.js PHOTO_SLOTS) replaces the bundled file for that slot.
+const image = (res, name) => res.locals.sitePhotos?.[slotForFile[name]]?.url || (fs.existsSync(path.join(imageDirectory, name)) ? `/assets/images/${name}` : null);
 const giftAmounts = [25, 50, 100, 250];
 // Reads the home-page donate box (GET /contact?type=donor&amount=50&frequency=monthly) into a safe, bounded value.
 function giftFrom(query) {
@@ -57,18 +61,29 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     if (req.method !== 'GET' || /^\/(admin|api|field|media|login|logout|healthz|readyz)(\/|$)/.test(req.path)) return next();
     try {
       res.locals.preview = await publishing.previewRevision(db, req.user, typeof req.query.preview === 'string' ? req.query.preview : null);
-      res.locals.copy = await publishing.pageCopy(db, res.locals.preview);
+      const site = await publishing.siteForRequest(db, res.locals.preview);
+      res.locals.copy = site.copy;
+      res.locals.sitePhotos = site.photos;
+      res.locals.siteContent = site.content;
+      // Fixed page wording (t('page.key', 'Default')) with any published edits applied (src/site-copy.js).
+      res.locals.t = (key, text) => site.words[key] ?? text;
+      // Routes pass the shared content module to views; swap in the copy with published text applied.
+      const render = res.render.bind(res);
+      res.render = (view, options = {}, callback) => {
+        res.locals.wordingPage = wordingPages[view] || null; // which page's wording the edit-mode banner opens
+        return render(view, options.content === content ? { ...options, content: site.content } : options, callback);
+      };
       next();
     } catch (error) { next(error); }
   });
   app.get('/', async (req, res) => {
     const { mapHeadquarters, mapSites } = await mapData(db);
-    res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' }, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image('home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`pillar-${id}.webp`)])) });
+    res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' }, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image(res, 'home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `pillar-${id}.webp`)])) });
   });
   app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy', privacyNoticeVersion: PRIVACY_NOTICE_VERSION }));
-  app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image('about-founders.webp'), team: image('about-team.webp'), fieldOfficers: image('about-field-officers.webp') } }));
-  app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image('accountability-banner.webp') }));
-  app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(`work-${id}.webp`) || image(`pillar-${id}.webp`)])), repairImages: { before: image('repair-before.webp'), after: image('repair-after.webp') } }));
+  app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image(res, 'about-founders.webp'), team: image(res, 'about-team.webp'), fieldOfficers: image(res, 'about-field-officers.webp') } }));
+  app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image(res, 'accountability-banner.webp') }));
+  app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `work-${id}.webp`) || image(res, `pillar-${id}.webp`)])), repairImages: { before: image(res, 'repair-before.webp'), after: image(res, 'repair-after.webp') } }));
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
@@ -85,7 +100,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     // Public pages never wait on the rate service: they use today's cached rate, or show SBD only.
     const rate = await external.rate();
     businesses.forEach(business => { if (business.latest) business.latest.revenueUsd = usdFor(business.latest.monthly_revenue, rate); });
-    res.render('businesses', { title: 'Businesses', content, businesses, banner: image('business-banner.webp'), rate });
+    res.render('businesses', { title: 'Businesses', content, businesses, banner: image(res, 'business-banner.webp'), rate });
   });
   const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES, privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
   app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
@@ -121,7 +136,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     const sitePhotos = {};
     photos.forEach(photo => { sitePhotos[photo.slug] ||= photo; });
     const pillarResults = await Promise.all(Object.keys(content.pillars).map(async id => ({ id, metrics: await publicMetrics(db, id), sites: sites.filter(site => site.pillar_id === id).length })));
-    res.render('map', { title: 'Impact', content, stories: (await publishing.publishedStories(db)).slice(0, 3), banner: image('impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
+    res.render('map', { title: 'Impact', content, stories: (await publishing.publishedStories(db)).slice(0, 3), banner: image(res, 'impact-banner.webp'), mapHeadquarters, mapSites, sites, sitePhotos, photos: photos.slice(0, 8), metrics: await publicMetrics(db), pillarResults });
   });
   // Online gifts (src/donations.js): send the visitor to Stripe Checkout. Without Stripe configured, or if
   // Stripe can't be reached, the gift falls back to the prefilled donor inquiry so nobody hits a dead end.
@@ -153,7 +168,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     if (!story) return res.status(404).render('message', { title: 'Story not found', message: 'Choose a story from the Stories page.' });
     res.render('story', { title: story.title, content, story });
   });
-  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image('involved-banner.webp') }));
+  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp') }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
   app.get('/contact', (req, res) => {
     // Get involved paths and the home donate box link here with ?type=, &support=, &pillar= and gift details.
@@ -183,7 +198,13 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/contact/thank-you', (req, res) => {
     const type = v.types.includes(req.query.type) ? req.query.type : 'other';
     const key = contactKeyFor(type);
-    res.render('thank-you', { title: 'Thank you', content, person: key ? content.contacts[key] : null });
+    res.render('thank-you', { title: 'Thank you', content, person: key ? res.locals.siteContent.contacts[key] : null });
+  });
+  // Published page photos (and, for signed-in staff, unpublished ones for preview). Stored privately like field photos.
+  app.get('/site-photo/:id', async (req, res) => {
+    const revision = await publishing.photoRevision(db, req.user, req.params.id);
+    if (!revision?.fields?.object_key) return res.sendStatus(404);
+    res.type('webp').set('Cache-Control', req.user ? 'no-store' : 'public, max-age=300').send(await storage.get(revision.fields.object_key));
   });
   app.get('/media/:id', async (req, res) => {
     if (!/^[a-f0-9-]{36}$/i.test(req.params.id)) return res.sendStatus(404);

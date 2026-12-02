@@ -23,7 +23,7 @@ async function main() {
   const db = createDatabase(loadConfig());
   try {
     const id = randomUUID();
-    await db.transaction(async tx => { await tx('staff_users').insert({ id, email, display_name: name, role, password_hash: await hashPassword(password) }); await audit(tx, null, 'staff.provisioned', 'staff', id, { role }); });
+    await db.transaction(async tx => { await tx.raw('SELECT pg_advisory_xact_lock(20261201, 2)'); if(!await tx('staff_roles').where({slug:role}).whereNull('deleted_at').first())throw new Error('That role is unavailable. Use Manage staff to choose an active role.'); await tx('staff_users').insert({ id, email, display_name: name, role, password_hash: await hashPassword(password) }); await audit(tx, null, 'staff.provisioned', 'staff', id, { role }); });
     console.log('Staff account created. The user enrolls their own authenticator on first sign-in.');
   } finally { password = null; await db.destroy(); }
 }

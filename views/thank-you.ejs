@@ -1,9 +1,9 @@
 <%- include('partials/header') %>
 <section class="page-intro thank-you">
-  <p class="eyebrow">INQUIRY RECEIVED</p>
-  <h1>Thank you. We’ve got it.</h1>
-  <p class="lead" role="status">Your inquiry is saved in our team’s workspace. A member of our team will read it and reply to the email address you gave us.</p>
-  <% if (person) { %><div class="thank-you-contact"><p class="gi-side-label">Who will follow up</p><%- include('partials/contact-card', { person, current: true }) %></div><% } %>
-  <div class="actions"><a class="button" href="/our-work">See our work →</a><a class="quiet-link" href="/">Return home</a></div>
+  <p class="eyebrow"><%= t('thank-you.inquiry-received', 'INQUIRY RECEIVED') %></p>
+  <h1><%= t('thank-you.thank-you-we-ve-got', 'Thank you. We’ve got it.') %></h1>
+  <p class="lead" role="status"><%= t('thank-you.your-inquiry-is-saved-in', 'Your inquiry is saved in our team’s workspace. A member of our team will read it and reply to the email address you gave us.') %></p>
+  <% if (person) { %><div class="thank-you-contact"><p class="gi-side-label"><%= t('thank-you.who-will-follow-up', 'Who will follow up') %></p><%- include('partials/contact-card', { person, current: true }) %></div><% } %>
+  <div class="actions"><a class="button" href="/our-work"><%= t('thank-you.see-our-work', 'See our work →') %></a><a class="quiet-link" href="/"><%= t('thank-you.return-home', 'Return home') %></a></div>
 </section>
 <%- include('partials/footer') %>

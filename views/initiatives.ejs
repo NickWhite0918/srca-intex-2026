@@ -1,4 +1,4 @@
-<%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow">OUR WORK</p><h1><%= locals.pillarContent ? pillarContent.name : title %></h1><p class="lead"><%= locals.pillarContent ? pillarContent.intro : description %></p></section>
+<%- include('partials/header') %><section class="page-intro compact"><p class="eyebrow"><%= t('initiatives.our-work', 'OUR WORK') %></p><h1><%= locals.pillarContent ? pillarContent.name : title %></h1><p class="lead"><%= locals.pillarContent ? pillarContent.intro : description %></p></section>
 <% if (locals.pillarContent) { const p = pillarContent; %>
 <section class="pillar-detail" aria-label="What this focus area includes">
   <div class="pillar-detail-head"><div><span class="card-number"><%= p.number %> / WHAT WE DO</span><h2><%= p.heading %></h2></div><div class="pillar-big-stat"><span class="stat-value"><%= p.stat.value %></span><span class="stat-label"><%= p.stat.label %></span></div></div>
@@ -6,6 +6,6 @@
   <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
   <p class="source-note">Source: <%= p.source %>.</p>
 </section>
-<h2 class="results-heading">Approved field results</h2>
+<h2 class="results-heading"><%= t('initiatives.approved-field-results', 'Approved field results') %></h2>
 <% } %>
-<% if(metrics){ %><%- include('partials/metrics', {metrics}) %><% } %><div class="card-grid"><% initiatives.forEach(i=>{ %><article class="card"><% if(i.is_demo){ %><span class="tag">Example content</span><% } %><h2><a href="/initiatives/<%= i.slug %>"><%= i.name %></a></h2><p><%= i.summary %></p><small><%= i.locality %></small></article><% }) %></div><%- include('partials/footer') %>
+<% if(metrics){ %><%- include('partials/metrics', {metrics}) %><% } %><div class="card-grid"><% initiatives.forEach(i=>{ %><article class="card"><% if(i.is_demo){ %><span class="tag"><%= t('initiatives.example-content', 'Example content') %></span><% } %><h2><a href="/initiatives/<%= i.slug %>"><%= i.name %></a></h2><p><%= i.summary %></p><small><%= i.locality %></small></article><% }) %></div><%- include('partials/footer') %>

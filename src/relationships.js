@@ -3,7 +3,7 @@ const crm=require('./crm');
 const { audit }=require('./security');
 const v=require('./validation');
 async function eligibleStaff(db,permission='crm.contact'){
-  const rows=await db('staff_users as u').join('staff_roles as r','r.slug','u.role').where('u.active',true).select('u.id','u.display_name','u.role','u.permission_override','r.permissions');
+  const rows=await db('staff_users as u').join('staff_roles as r','r.slug','u.role').where('u.active',true).whereNull('r.deleted_at').select('u.id','u.display_name','u.role','u.permission_override','r.permissions');
   return rows.filter(p=>access.can({...p,permissions:p.permission_override||p.permissions},permission)).map(({id,display_name})=>({id,display_name})).sort((a,b)=>a.display_name.localeCompare(b.display_name));
 }
 async function share(db,actor,id,body){

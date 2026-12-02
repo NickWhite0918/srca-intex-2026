@@ -8,31 +8,31 @@
   };
 %>
 <section class="home-hero<%= heroImage ? ' has-photo' : '' %>" aria-labelledby="hero-heading">
-  <% if (heroImage) { const hp = content.photos.hero; %><img class="home-hero-photo" src="<%= heroImage %>" srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px" alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
+  <% if (heroImage) { const hp = content.photos.hero; %><img<%- edit('photo:home-hero', 'Home banner photo') %> class="home-hero-photo" src="<%= heroImage %>" <% if (heroImage.startsWith('/assets/')) { %>srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
   <div class="home-hero-inner">
-    <div class="home-hero-copy">
-      <p class="eyebrow">SOLOMON ISLANDS · COMMUNITY FIRST</p>
+    <div class="home-hero-copy"<%- edit('page:home-hero', 'Home opening') %>>
+      <p class="eyebrow"><%= t('home.solomon-islands-community-first', 'SOLOMON ISLANDS · COMMUNITY FIRST') %></p>
       <h1 id="hero-heading"><%= copy['home-hero'].heading %></h1>
       <p class="lead"><%= copy['home-hero'].lead %></p>
-      <a class="quiet-link" href="#our-work">See how we help ↓</a>
+      <a class="quiet-link" href="#our-work"><%= t('home.see-how-we-help', 'See how we help ↓') %></a>
     </div>
     <% if (donate.enabled) { %><form class="give-card" id="give" method="post" action="/donate" aria-labelledby="give-heading"><input type="hidden" name="_csrf" value="<%= csrf %>">
     <% } else { %><form class="give-card" id="give" method="get" action="/contact" aria-labelledby="give-heading"><input type="hidden" name="type" value="donor"><% } %>
-      <h2 id="give-heading">Give to SRCA</h2>
+      <h2 id="give-heading"><%= t('home.give-to-srca', 'Give to SRCA') %></h2>
       <div class="segmented" role="radiogroup" aria-label="How often">
-        <label><input type="radio" name="frequency" value="once" checked><span>One time</span></label>
-        <label><input type="radio" name="frequency" value="monthly"><span>Monthly</span></label>
+        <label><input type="radio" name="frequency" value="once" checked><span><%= t('home.one-time', 'One time') %></span></label>
+        <label><input type="radio" name="frequency" value="monthly"><span><%= t('home.monthly', 'Monthly') %></span></label>
       </div>
       <div class="amounts" role="radiogroup" aria-label="Amount in US dollars">
         <% giftAmounts.forEach(a => { %><label><input type="radio" name="amount" value="<%= a %>" <%= a === 50 ? 'checked' : '' %>><span>$<%= a %></span></label><% }) %>
-        <label class="other-amount"><input type="radio" name="amount" value="other"><span>Other amount</span></label>
+        <label class="other-amount"><input type="radio" name="amount" value="other"><span><%= t('home.other-amount', 'Other amount') %></span></label>
       </div>
-      <label class="other-input">Other amount (USD)<input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
-      <button class="button give-button" type="submit"><span data-give-label>Give $50</span> <span aria-hidden="true">→</span></button>
-      <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status">No gift was made. You can choose an amount and try again whenever you like.</p><% } %>
-      <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> Secure payment by Stripe. Card details go straight to Stripe and never reach SRCA’s servers. Monthly gifts can be cancelled anytime.</p>
-      <% if (donate.testMode) { %><p class="give-test">Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.</p><% } %>
-      <% } else { %><p class="give-note">Online payment is coming soon. For now, our team will contact you personally to complete your gift.</p><% } %>
+      <label class="other-input"><%= t('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
+      <button class="button give-button" type="submit"><span data-give-label><%= t('home.give-50', 'Give $50') %></span> <span aria-hidden="true">→</span></button>
+      <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%= t('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
+      <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> <%= t('home.secure-payment-by-stripe-card', 'Secure payment by Stripe. Card details go straight to Stripe and never reach SRCA’s servers. Monthly gifts can be cancelled anytime.') %></p>
+      <% if (donate.testMode) { %><p class="give-test"><%= t('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
+      <% } else { %><p class="give-note"><%= t('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
     </form>
   </div>
 </section>
@@ -40,10 +40,10 @@
 <%- include('partials/glance', { content }) %>
 
 <section class="pillar-stack" id="our-work" aria-labelledby="work-heading">
-  <div class="section-heading reveal"><div><p class="eyebrow">OUR WORK</p><h2 id="work-heading">Three focus areas,<br>one goal: self-reliance.</h2></div><p>Education, clean water and shelter, and steady work reinforce one another.</p></div>
+  <div class="section-heading reveal"><div><p class="eyebrow"><%= t('home.our-work', 'OUR WORK') %></p><h2 id="work-heading"><%= t('home.three-focus-areas', 'Three focus areas,') %><br><%= t('home.one-goal-self-reliance', 'one goal: self-reliance.') %></h2></div><p><%= t('home.education-clean-water-and-shelter', 'Education, clean water and shelter, and steady work reinforce one another.') %></p></div>
   <% Object.entries(content.pillars).forEach(([id, p], index) => { %>
   <article class="pillar-panel pillar-<%= id %>" style="--stack:<%= index %>">
-    <div class="pillar-panel-copy">
+    <div class="pillar-panel-copy"<%- edit(`page:focus-${id}`, `${p.name} text`) %>>
       <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
       <h3><%= p.heading %></h3>
       <p><%= p.intro %></p>
@@ -51,7 +51,7 @@
       <a class="pillar-link" href="/our-work/<%= id %>">Explore <%= p.name.toLowerCase() %> <span aria-hidden="true">→</span></a>
     </div>
     <div class="pillar-panel-media">
-      <% if (pillarImages[id]) { const pp = content.photos[id]; %><img src="<%= pillarImages[id] %>" alt="<%= pp.alt %>" loading="lazy" width="900" height="700"><% } else { %><div class="pillar-art"><%- art[id] %></div><% } %>
+      <% if (pillarImages[id]) { const pp = content.photos[id]; %><img<%- edit(`photo:pillar-${id}`, `${p.name} panel photo`) %> src="<%= pillarImages[id] %>" alt="<%= pp.alt %>" loading="lazy" width="900" height="700"><% } else { %><div class="pillar-art"><%- art[id] %></div><% } %>
       <div class="pillar-panel-stat"><span class="stat-value" data-count><%= p.stat.value %></span><span><%= p.stat.label %></span></div>
     </div>
   </article>
@@ -60,14 +60,14 @@
 
 <section class="impact-teaser reveal" id="where-we-work" aria-labelledby="map-heading">
   <div class="impact-teaser-copy">
-    <p class="eyebrow">WHERE WE WORK</p>
-    <h2 id="map-heading">See the work, island by island.</h2>
-    <p>Every point on our impact map comes from field visits our staff have recorded and approved.</p>
+    <p class="eyebrow"><%= t('home.where-we-work', 'WHERE WE WORK') %></p>
+    <h2 id="map-heading"><%= t('home.see-the-work-island-by', 'See the work, island by island.') %></h2>
+    <p><%= t('home.every-point-on-our-impact', 'Every point on our impact map comes from field visits our staff have recorded and approved.') %></p>
     <dl class="impact-teaser-stats">
-      <div><dt>Sites with approved results</dt><dd><%= mapSites.length %></dd></div>
-      <div><dt>People-served reports</dt><dd><%= Number(metrics.people || 0).toLocaleString('en-US') %></dd></div>
+      <div><dt><%= t('home.sites-with-approved-results', 'Sites with approved results') %></dt><dd><%= mapSites.length %></dd></div>
+      <div><dt><%= t('home.people-served-reports', 'People-served reports') %></dt><dd><%= Number(metrics.people || 0).toLocaleString('en-US') %></dd></div>
     </dl>
-    <a class="button" href="/impact-map">Explore the impact map →</a>
+    <a class="button" href="/impact-map"><%= t('home.explore-the-impact-map', 'Explore the impact map →') %></a>
   </div>
   <a class="impact-teaser-map" href="/impact-map" tabindex="-1" aria-hidden="true">
     <span class="impact-teaser-canvas"><img src="/assets/images/solomon-islands.svg" alt="" width="1000" height="734" loading="lazy">
@@ -78,15 +78,15 @@
 
 <figure class="quote big-quote reveal"><blockquote>“<%= content.quote.text %>”</blockquote><figcaption>— <%= content.quote.author %></figcaption></figure>
 
-<section class="results-panel reveal"><p class="eyebrow">RESULTS WITH A SOURCE</p><h2>Progress, recorded where<br>the work happens.</h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/accountability">How we check our results →</a></section>
+<section class="results-panel reveal"><p class="eyebrow"><%= t('home.results-with-a-source', 'RESULTS WITH A SOURCE') %></p><h2><%= t('home.progress-recorded-where', 'Progress, recorded where') %><br><%= t('home.the-work-happens', 'the work happens.') %></h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/accountability"><%= t('home.how-we-check-our-results', 'How we check our results →') %></a></section>
 
 <section class="section paths" aria-labelledby="paths-heading">
-  <div class="section-heading reveal"><div><p class="eyebrow">GET INVOLVED</p><h2 id="paths-heading">Find your way to help.</h2></div></div>
+  <div class="section-heading reveal"><div><p class="eyebrow"><%= t('home.get-involved', 'GET INVOLVED') %></p><h2 id="paths-heading"><%= t('home.find-your-way-to-help', 'Find your way to help.') %></h2></div></div>
   <div class="card-grid">
-    <a class="card path-card reveal" href="#give"><span class="card-number">DONORS</span><h3>Give once or monthly.</h3><p>Help keep children in school, build clean water and create local jobs.</p><span class="arrow">↗</span></a>
-    <a class="card path-card reveal" href="/contact?type=university"><span class="card-number">UNIVERSITIES</span><h3>Bring a student team.</h3><p>Work on real problems with SRCA staff in the Solomon Islands.</p><span class="arrow">↗</span></a>
-    <a class="card path-card reveal" href="/contact?type=business"><span class="card-number">BUSINESSES</span><h3>Partner with us.</h3><p>Share expertise, mentoring or in-kind support with new local businesses.</p><span class="arrow">↗</span></a>
+    <a class="card path-card reveal" href="#give"><span class="card-number"><%= t('home.donors', 'DONORS') %></span><h3><%= t('home.give-once-or-monthly', 'Give once or monthly.') %></h3><p><%= t('home.help-keep-children-in-school', 'Help keep children in school, build clean water and create local jobs.') %></p><span class="arrow">↗</span></a>
+    <a class="card path-card reveal" href="/contact?type=university"><span class="card-number"><%= t('home.universities', 'UNIVERSITIES') %></span><h3><%= t('home.bring-a-student-team', 'Bring a student team.') %></h3><p><%= t('home.work-on-real-problems-with', 'Work on real problems with SRCA staff in the Solomon Islands.') %></p><span class="arrow">↗</span></a>
+    <a class="card path-card reveal" href="/contact?type=business"><span class="card-number"><%= t('home.businesses', 'BUSINESSES') %></span><h3><%= t('home.partner-with-us', 'Partner with us.') %></h3><p><%= t('home.share-expertise-mentoring-or-in', 'Share expertise, mentoring or in-kind support with new local businesses.') %></p><span class="arrow">↗</span></a>
   </div>
 </section>
-<script src="/assets/home.js" defer></script>
+<script src="<%= asset('home.js') %>" defer></script>
 <%- include('partials/footer') %>

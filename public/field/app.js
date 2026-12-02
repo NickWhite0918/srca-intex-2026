@@ -112,7 +112,7 @@
         const reader = new FileReader();
         reader.onload = () => { if (img.isConnected) img.src = reader.result; };
         reader.onerror = () => { caption.textContent = 'Photo preview unavailable. The saved photo remains queued for upload.'; };
-        caption.textContent = (photo?.altText || 'Saved field photo') + ((row.uploadedPhotos || []).includes(file.id) ? ' · Uploaded' : ' · Waiting to upload');
+        caption.textContent = (photo?.altText || 'Saved field photo') + ((row.uploadedPhotos || []).includes(file.id) ? ' · Uploaded' : row.uploadProgress?.[file.id] ? ` · ${row.uploadProgress[file.id]}% uploaded, will continue` : ' · Waiting to upload');
         figure.append(img, caption); details.append(figure);
         reader.readAsDataURL(file.blob);
       }

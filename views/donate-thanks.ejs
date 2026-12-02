@@ -1,16 +1,16 @@
 <%- include('partials/header') %>
 <section class="page-intro compact donate-thanks">
   <% if (gift) { const amount = (gift.amount_cents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); %>
-  <p class="eyebrow">GIFT RECEIVED</p>
-  <h1>Thank you for your gift.</h1>
+  <p class="eyebrow"><%= t('donate-thanks.gift-received', 'GIFT RECEIVED') %></p>
+  <h1><%= t('donate-thanks.thank-you-for-your-gift', 'Thank you for your gift.') %></h1>
   <p class="lead" role="status">Your <%= gift.frequency === 'monthly' ? 'monthly ' : '' %>gift of <strong>$<%= amount %></strong><%= gift.frequency === 'monthly' ? ' a month' : '' %> helps keep children in school, build clean water and create local jobs in the Solomon Islands.</p>
-  <% if (!gift.livemode) { %><p class="give-test">This was a test-mode gift. No real money was charged.</p><% } %>
+  <% if (!gift.livemode) { %><p class="give-test"><%= t('donate-thanks.this-was-a-test-mode', 'This was a test-mode gift. No real money was charged.') %></p><% } %>
   <p>Stripe will email your receipt<%= gift.donor_email ? ` to ${gift.donor_email}` : '' %>. <%= gift.frequency === 'monthly' ? 'You can cancel a monthly gift anytime by contacting our team.' : '' %></p>
   <% } else { %>
-  <p class="eyebrow">GIFT</p>
-  <h1>We couldn’t confirm this gift yet.</h1>
-  <p class="lead" role="status">If you completed the payment, Stripe will email your receipt and our team will see your gift shortly. If not, no money was taken.</p>
+  <p class="eyebrow"><%= t('donate-thanks.gift', 'GIFT') %></p>
+  <h1><%= t('donate-thanks.we-couldn-t-confirm-this', 'We couldn’t confirm this gift yet.') %></h1>
+  <p class="lead" role="status"><%= t('donate-thanks.if-you-completed-the-payment', 'If you completed the payment, Stripe will email your receipt and our team will see your gift shortly. If not, no money was taken.') %></p>
   <% } %>
-  <div class="actions"><a class="button" href="/impact-map">See what your support does →</a><a class="quiet-link" href="/contact?type=donor">Questions about your gift?</a></div>
+  <div class="actions"><a class="button" href="/impact-map"><%= t('donate-thanks.see-what-your-support-does', 'See what your support does →') %></a><a class="quiet-link" href="/contact?type=donor"><%= t('donate-thanks.questions-about-your-gift', 'Questions about your gift?') %></a></div>
 </section>
 <%- include('partials/footer') %>

@@ -297,6 +297,25 @@ Kind regards,
       RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
     END $$;
     CREATE TRIGGER staff_roles_protect_admin BEFORE UPDATE OR DELETE ON staff_roles FOR EACH ROW EXECUTE FUNCTION protect_admin_role();
+    ALTER TABLE content_items DROP CONSTRAINT content_items_kind_check;
+    ALTER TABLE content_items ADD CONSTRAINT content_items_kind_check CHECK (kind IN ('page','business','story','photo'));
+
+    CREATE TABLE photo_uploads (
+      asset_id uuid PRIMARY KEY REFERENCES entry_assets(id) ON DELETE CASCADE,
+      total_bytes integer NOT NULL CHECK (total_bytes BETWEEN 1 AND 5242880),
+      received_bytes integer NOT NULL DEFAULT 0 CHECK (received_bytes BETWEEN 0 AND total_bytes),
+      data bytea NOT NULL DEFAULT ''::bytea,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE sync_conflicts
+      ADD COLUMN candidate_hash text,
+      ADD COLUMN resolution text CHECK (resolution IN ('kept_current', 'used_incoming')),
+      ADD COLUMN resolved_by uuid REFERENCES staff_users(id),
+      ADD COLUMN resolution_note text,
+      ADD COLUMN previous jsonb,
+      ADD CONSTRAINT sync_conflicts_resolution_complete CHECK (resolution IS NULL OR resolved_at IS NOT NULL);
+    CREATE INDEX sync_conflicts_open_idx ON sync_conflicts(entry_id, candidate_hash) WHERE resolved_at IS NULL;
+  ALTER TABLE staff_roles ADD COLUMN deleted_at timestamptz, ADD COLUMN deleted_by uuid;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;
