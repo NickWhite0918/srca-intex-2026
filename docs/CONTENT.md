@@ -43,7 +43,7 @@ Anything never edited shows its default text or photo, which is what the page us
   - Accountability registration, review steps, village steps, priorities and values
 
   Figures are SRCA's reported numbers, so update them together with their source.
-- **Not editable:** the main menu, staff and login screens, layout, colors and animations.
+- **Not editable through wording mode:** business-record values, layout, colors and animations. The inline editor below also supports registered navigation and Admin interface wording.
 
 ## Edit mode (editing on the page)
 
@@ -143,3 +143,7 @@ All changes use registered page fields, ordinary escaped text, existing numbered
 `ui(key, default)` registers and renders literal wording; `inlineField(target, field, value)` and `inlineValue(contentPath, value)` bind existing public content fields. `src/site-copy.js` discovers literal calls in templates. `scripts/mark-inline-copy.js` is an explicit source-maintenance helper for literal HTML text and accessibility attributes. It never converts EJS record expressions, scripts, input values or textarea contents into copy. Keys are stable after registration; do not regenerate keys merely because defaults change. New wording requires no migration: it uses existing page content items/revisions. See `src/inline-copy.js` and `/api/content/inline` for bindings and permission checks. No arbitrary selector, HTML or business-record update endpoint exists.
 
 Focused `_test` integration checks cover drafts/publication, sibling preservation, escaping, invalid targets, CSRF, Admin-only admin copy, viewer/editor limits and simultaneous versions. Actual Chromium desktop and iPhone WebKit flows cover keyboard editing, save without reload, refresh, private previews, publication, cancel, failed requests, stale tabs and normal record forms in Browse mode. These are browser-emulation checks; physical-iPhone acceptance remains separate.
+
+## Personal AI wording assistant
+
+**Ask AI** in edit mode lets each editor connect a personal OpenAI, Claude or Gemini API key for that sign-in, choose a supported model and ask about selected descriptive wording. Suggestions have an editable before/after preview and Apply to draft; they never publish automatically or change record forms/permissions. Paid API usage is charged to the connected account, with explicit consent, bounded requests and no shared SRCA fallback. Keys are encrypted in the existing session and never returned. See [setup, billing, privacy and acceptance limits](EDITOR-AI.md).

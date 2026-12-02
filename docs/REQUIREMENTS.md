@@ -72,3 +72,5 @@ Admin usability: [compact work pages](ADMIN-NAVIGATION.md) replace the tab group
 
 
 December 2 usability update: click-to-edit public wording and Admin-only admin-interface wording reuse the existing draft/review/publish/history workflow. Records and permissions retain their own forms. Focused API and desktop/iPhone WebKit checks passed; physical-device acceptance remains team review. See [CONTENT.md](CONTENT.md). This does not complete unrelated requirements or course acceptance evidence.
+
+Personal AI editing extension: [Ask AI](EDITOR-AI.md) supports selected wording via the editor's own OpenAI/Claude/Gemini API account, with encrypted session-only keys, billing consent and editable draft suggestions. This is separate from inquiry triage/replies/donor-update automation in requirements 38–41. Provider mocks cover local checks; real provider/model/billing acceptance and ChatGPT subscription-sharing eligibility remain pending. No schema/dependency change is required.
