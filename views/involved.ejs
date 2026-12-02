@@ -1,7 +1,6 @@
 <%- include('partials/header') %>
 <div class="gi">
   <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%= t('involved.get-involved', 'GET INVOLVED') %></p><h1><%= copy['involved-intro'].heading %></h1><p class="lead"><%= copy['involved-intro'].lead %></p></section>
-  <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
   <section class="gi-give" id="give-today" aria-labelledby="ways-heading">
     <%- include('partials/give-box', { from: 'get-involved', formId: 'give' }) %>
     <div class="gi-ways-all">
@@ -17,6 +16,7 @@
       </ul>
     </div>
   </section>
+  <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
   <section class="sponsor" id="sponsor" aria-labelledby="sponsor-heading"<%- edit('page:sponsorships', 'Sponsor a need') %>>
     <p class="eyebrow"><%= t('involved.sponsor-a-need', 'SPONSOR A NEED') %></p>
     <h2 id="sponsor-heading"><%= content.sponsorships.heading %></h2>

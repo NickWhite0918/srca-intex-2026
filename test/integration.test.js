@@ -975,7 +975,7 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
   assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
   // Get involved also has the Give box first, then every way to help, then sponsorships.
-  assert.ok(page.indexOf('id="give-today"') < page.indexOf('id="sponsor"'), 'Give box comes before sponsorships');
+  assert.ok(page.indexOf('id="give-today"') < page.indexOf('class="page-banner"') && page.indexOf('class="page-banner"') < page.indexOf('id="sponsor"'), 'Give box comes first, before the banner photo and sponsorships');
   assert.match(page, /<form class="give-card" id="give" method="post" action="\/donate"/); assert.match(page, /name="from" value="get-involved"/);
   for (const link of ['#sponsor', '/contact?type=donor', '#universities', '#businesses', '/businesses/pitch', '/contact?type=other']) assert.ok(page.includes(`href="${link}"`), link);
   assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
