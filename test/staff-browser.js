@@ -79,7 +79,9 @@ async function main() {
         await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/team?saved=yes#people');
         await page.reload(); assert.equal(await card.getByLabel('Role', { exact: true }).inputValue(), 'editor');
         await invited.goto('/admin'); await invited.waitForURL('**/login');
-        await card.getByLabel('Account access').selectOption('false'); await card.getByRole('button', { name: 'Review access change' }).click();
+        const accessControl = card.getByLabel('Account access');
+        if (!await accessControl.isVisible()) await card.getByText('Manage account', { exact: true }).click();
+        await accessControl.selectOption('false'); await card.getByRole('button', { name: 'Review access change' }).click();
         await page.getByLabel('I confirm this access change.').check(); await page.getByRole('button', { name: 'Save staff access' }).click(); await page.waitForURL('**/admin/team?saved=yes#people');
         assert.equal((await db('staff_users').where({ id: user.id }).first()).active, false);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
