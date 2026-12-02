@@ -153,6 +153,8 @@ async function reviewEntry(db, actor, id, status, version, note = '') {
     const entry = await tx('field_entries').where({ id }).forUpdate().first();
     if (!entry) throw fail('Entry not found.', 404);
     if (entry.version !== expectedVersion) throw fail('Someone changed this entry. Reload and review the current version.', 409);
+    // The field team needs to know what to fix, so rejecting requires a reason.
+    if (status === 'rejected' && !String(note || '').trim()) throw fail('Add a short review note so the field team knows why this was rejected.', 400);
     const incomplete = await tx('entry_assets').where({ entry_id: id }).whereNull('uploaded_at').first();
     if (status === 'approved' && incomplete) throw fail('Wait for every photo to finish syncing before approval.', 409);
     if (status === 'approved') {

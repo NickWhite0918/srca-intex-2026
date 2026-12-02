@@ -48,7 +48,10 @@ function rateLimit(db, config, name, maximum) {
       const result = await db.raw(`INSERT INTO request_limits(key,hits,reset_at) VALUES (?,1,now() + interval '15 minutes')
         ON CONFLICT (key) DO UPDATE SET hits = CASE WHEN request_limits.reset_at <= now() THEN 1 ELSE request_limits.hits+1 END,
         reset_at = CASE WHEN request_limits.reset_at <= now() THEN now()+interval '15 minutes' ELSE request_limits.reset_at END RETURNING hits`, [key]);
-      if (result.rows[0].hits > maximum) return res.status(429).send('Too many attempts. Please try again in 15 minutes.');
+      if (result.rows[0].hits > maximum) {
+        const message = 'Too many attempts. Please wait 15 minutes and try again.';
+        return req.path.startsWith('/api/') ? res.status(429).json({ error: message }) : res.status(429).render('message', { title: 'Please wait a moment', message });
+      }
       next();
     } catch (error) { next(error); }
   };

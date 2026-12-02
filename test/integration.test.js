@@ -1231,3 +1231,37 @@ test('text responses are compressed for clients that accept it, and served plain
   assert.equal(health.headers['content-encoding'], undefined, 'tiny responses stay plain');
   assert.match((await request(app).get('/').expect(200)).text, /<title>/, 'normal clients still read pages');
 });
+
+test('errors use plain wording, link back, and keep a reviewer’s note on the entry', async () => {
+  const { agent: admin, token } = await login('admin');
+  // A database constraint error (note on a contact that doesn't exist) never shows SQL or internals.
+  const missing = await admin.post(`/admin/contacts/${crypto.randomUUID()}/notes`).set('Referer', `${config.origin}/admin/contacts`).type('form').send({ _csrf: token, body: 'Hello' });
+  assert.ok([400, 404].includes(missing.status), `status ${missing.status}`);
+  assert.doesNotMatch(missing.text, /insert into|violates|constraint|syntax|relation "/i);
+  assert.match(missing.text, /href="\/admin\/contacts">← Go back</);
+  // Unreadable JSON gets plain wording.
+  const parse = await admin.post('/api/crm/contacts/00000000-0000-4000-8000-000000000000/stage').set('X-CSRF-Token', token).set('content-type', 'application/json').send('{bad json');
+  assert.equal(parse.status, 400); assert.doesNotMatch(parse.text, /Unexpected token|JSON at position/);
+
+  // Review: a stale version or a rejection without a reason shows on the entry page, keeping the typed note.
+  const initiative = await db('initiatives').first();
+  const entryId = crypto.randomUUID();
+  await db('field_entries').insert({ id: entryId, initiative_id: initiative.id, recorded_by: users.admin.id, occurred_on: db.raw('current_date'), entry_type: 'visit', location_unavailable_reason: 'Test', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
+  const page = (await admin.get(`/admin/entries/${entryId}`).expect(200)).text;
+  assert.match(page, /Required when rejecting/);
+  const noReason = await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '1', status: 'rejected', review_note: '  ' }).expect(400);
+  assert.match(noReason.text, /Add a short review note/); assert.match(noReason.text, /Review field entry/);
+  const stale = await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '7', status: 'approved', review_note: 'Looks good to me' }).expect(409);
+  assert.match(stale.text, /Someone changed this entry/); assert.match(stale.text, />Looks good to me<\/textarea>/);
+  await admin.post(`/admin/entries/${entryId}/review`).type('form').send({ _csrf: token, version: '1', status: 'rejected', review_note: 'Missing the photo' }).expect(303);
+  assert.equal((await db('field_entries').where({ id: entryId }).first()).status, 'rejected');
+  // A missing entry gets a page with a way back, not a bare "Not Found".
+  assert.match((await admin.get(`/admin/entries/${crypto.randomUUID()}`).expect(404)).text, /Entry not found[\s\S]*href="\/admin\/review">← Go back/);
+
+  // Going over a rate limit shows a readable page.
+  const visitor = request.agent(app);
+  const loginToken = csrf((await visitor.get('/login').expect(200)).text);
+  let last;
+  for (let i = 0; i < 22; i++) last = await visitor.post('/login').type('form').send({ _csrf: loginToken, email: 'nobody@example.test', password: 'not the password' });
+  assert.equal(last.status, 429); assert.match(last.text, /Please wait a moment/); assert.match(last.text, /<html lang="en">/);
+});
