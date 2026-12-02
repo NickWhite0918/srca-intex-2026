@@ -52,7 +52,7 @@ Sources checked 2026-11-30: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/)
 | STORAGE_DRIVER / S3_BUCKET / AWS_REGION | s3 / PhotoBucket output / us-east-2 |
 | TRUST_PROXY_HOPS | 2 (ALB + nginx; recheck if topology changes) |
 
-Do not set `DATABASE_URL` alongside separate production DB variables. Do not run schema migrations from every app startup. There are no GitHub AWS credentials and no automatic cloud deployment workflow in this foundation.
+Do not set `DATABASE_URL` alongside separate production DB variables. Do not run schema migrations from every app startup. The original foundation uses manual operator releases. The approved site-change extension now uses a GitHub App and a separate main-only AWS OIDC deployment role, with explicit human approval; there are no long-lived AWS keys in GitHub. See [SITE-CHANGES.md](SITE-CHANGES.md) and infra/site-deploy.yaml for the applied setup.
 
 The professor DNS portal currently offers A/CNAME only. SPF/DMARC TXT records require instructor help or another controlled sending domain. Do not claim email authentication completed because the website's CNAME works.
 
