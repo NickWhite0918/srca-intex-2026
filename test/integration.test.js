@@ -957,3 +957,56 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
 });
+
+test('sponsorships: fixed published amounts, tamper-proof checkout, recorded designation and staff-edited prices', async () => {
+  await db.raw('TRUNCATE donations, content_items, content_revisions CASCADE');
+  const calls = [];
+  const sessions = { cs_test_school: { id: 'cs_test_school', object: 'checkout.session', status: 'complete', payment_status: 'paid', mode: 'payment', amount_total: 15000, currency: 'usd', livemode: false, payment_intent: 'pi_1', metadata: { source: 'sponsorship', sponsor: 'school-year', designation: 'A year of school' }, customer_details: { email: 'sponsor@example.test', name: 'School Sponsor', address: { country: 'US' } } } };
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, ...init });
+    const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
+    if (init.method === 'POST') return json(200, { id: 'cs_test_school', url: 'https://checkout.stripe.com/c/pay/cs_test_school' });
+    const id = url.split('/').pop();
+    return sessions[id] ? json(200, sessions[id]) : json(404, { error: { type: 'invalid_request_error' } });
+  };
+  const live = createApp({ config, db, external: offline(), stripe: createStripe({ secretKey: 'sk_test_fake123', webhookSecret: 'whsec_x', fetch: fakeFetch }) });
+  const visitor = request.agent(live.app);
+  const page = (await visitor.get('/get-involved').expect(200)).text;
+  assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
+  assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
+  assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
+  assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);
+  const token = csrf(page);
+
+  // The price comes from the server: an amount sent with the form is ignored, and unknown options are refused.
+  await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'school-year', amount: '1', other_amount: '1' }).expect(303).expect('location', 'https://checkout.stripe.com/c/pay/cs_test_school');
+  const created = new URLSearchParams(calls.at(-1).body);
+  assert.equal(created.get('mode'), 'payment');
+  assert.equal(created.get('line_items[0][price_data][unit_amount]'), '15000');
+  assert.equal(created.get('line_items[0][price_data][product_data][name]'), 'Sponsorship: A year of school (Solomon Rise & Care Association)');
+  assert.equal(created.get('metadata[sponsor]'), 'school-year');
+  assert.match(created.get('cancel_url'), /\/get-involved\?gift=cancelled#sponsor$/);
+  await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'a-new-car' }).expect(400);
+
+  // The thank-you page and the CRM record what the gift sponsors.
+  assert.match((await visitor.get('/donate/thank-you?session_id=cs_test_school').expect(200)).text, /sponsors <strong>a year of school<\/strong>/);
+  const gift = await db('donations').where({ stripe_session_id: 'cs_test_school' }).first();
+  assert.equal(gift.designation, 'A year of school'); assert.equal(gift.amount_cents, 15000);
+  const note = await db('contact_notes').where({ contact_id: gift.contact_id }).first();
+  assert.match(note.body, /to sponsor: A year of school/);
+  const { agent: admin, token: adminToken } = await login('admin');
+  assert.match((await admin.get('/admin/donations').expect(200)).text, /Sponsors: A year of school/);
+
+  // Staff change a price in Site content; amounts must be whole dollars.
+  const form = (await admin.get('/admin/content/page/sponsorships/edit').expect(200)).text;
+  assert.match(form, /Option 1 amount \(US dollars\)/);
+  const fields = { _csrf: adminToken, version: '1', option0_amount: 'about 150' };
+  assert.match((await admin.post('/admin/content/page/sponsorships').type('form').send(fields).expect(400)).text, /whole dollars from 1 to 100,000/);
+  await admin.post('/admin/content/page/sponsorships').type('form').send({ ...fields, option0_amount: '$180', note: '', publish_now: 'yes' }).expect(303);
+  const after = (await request(live.app).get('/get-involved').expect(200)).text;
+  assert.match(after, /Sponsor for \$180/); assert.doesNotMatch(after, /Amounts are estimates to be confirmed/);
+  const again = request.agent(live.app);
+  const againToken = csrf((await again.get('/get-involved').expect(200)).text);
+  await again.post('/donate').type('form').send({ _csrf: againToken, sponsor: 'school-year' }).expect(303);
+  assert.equal(new URLSearchParams(calls.at(-1).body).get('line_items[0][price_data][unit_amount]'), '18000');
+});

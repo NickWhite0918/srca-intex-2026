@@ -41,8 +41,10 @@ function readFields(kind, key, body, options = {}) {
         const sent = body[f.name] === undefined ? (options.previous?.[f.name] ?? f.default ?? '') : body[f.name];
         const value = v.text(sent ?? '', what, f.max, !f.optional);
         if (f.email && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error();
+        if (f.amount && !(/^\d{1,6}$/.test(value.replace(/[$,\s]/g, '')) && Number(value.replace(/[$,\s]/g, '')) >= 1 && Number(value.replace(/[$,\s]/g, '')) <= 100000)) throw new Error();
+        if (f.amount) return String(Number(value.replace(/[$,\s]/g, '')));
         return f.email ? value.toLowerCase() : value;
-      }, f.email ? `Enter a valid email for ${what}, or leave it empty.` : f.optional ? `Use up to ${f.max.toLocaleString('en-US')} characters for ${what}.` : `Enter the ${what} (up to ${f.max.toLocaleString('en-US')} characters).`);
+      }, f.amount ? `Enter the ${what} as whole dollars from 1 to 100,000, for example 150.` : f.email ? `Enter a valid email for ${what}, or leave it empty.` : f.optional ? `Use up to ${f.max.toLocaleString('en-US')} characters for ${what}.` : `Enter the ${what} (up to ${f.max.toLocaleString('en-US')} characters).`);
     }
   } else if (kind === 'photo') {
     // The original and the cropped photo are produced by the server (src/site-photos.js); only the

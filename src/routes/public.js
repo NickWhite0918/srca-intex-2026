@@ -87,7 +87,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
-    res.render('initiatives', { title: pillar.name, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
+    res.render('initiatives', { title: pillar.name, content, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], pillarId: pillar.id, sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode }, initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
   });
   app.get('/businesses', async (req, res) => {
     const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');
@@ -141,8 +141,10 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   // Online gifts (src/donations.js): send the visitor to Stripe Checkout. Without Stripe configured, or if
   // Stripe can't be reached, the gift falls back to the prefilled donor inquiry so nobody hits a dead end.
   app.post('/donate', rateLimit(db, config, 'donate', 10), async (req, res) => {
-    const gift = donations.readGift(req.body);
-    if (!gift) return res.status(400).render('message', { title: 'Choose an amount', message: 'Choose a gift amount between $1 and $1,000,000, then try again.' });
+    // Sponsorship prices come from the published content (staff can change them), loaded here because page-copy
+    // loading only runs for page views.
+    const gift = donations.readGift(req.body, req.body?.sponsor !== undefined ? (await publishing.siteForRequest(db)).content : content);
+    if (!gift) return res.status(400).render('message', { title: req.body?.sponsor !== undefined ? 'Choose what to sponsor' : 'Choose an amount', message: req.body?.sponsor !== undefined ? 'That sponsorship isn’t available. Choose one from Get involved.' : 'Choose a gift amount between $1 and $1,000,000, then try again.' });
     const fallback = `/contact?type=donor&amount=${gift.amount}&frequency=${gift.frequency}`;
     if (!stripe.enabled) return res.redirect(303, fallback);
     try {
@@ -168,7 +170,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     if (!story) return res.status(404).render('message', { title: 'Story not found', message: 'Choose a story from the Stories page.' });
     res.render('story', { title: story.title, content, story });
   });
-  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp') }));
+  app.get('/get-involved', (req, res) => res.render('involved', { title: 'Get involved', content, banner: image(res, 'involved-banner.webp'), sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' } }));
   app.get('/university-projects', (req, res) => res.render('page', { title: 'University project board', heading: 'Bring your learning to real problems', description: 'Open university projects, applications, scoring, and milestone reporting will appear here as the team completes this workflow.' }));
   app.get('/contact', (req, res) => {
     // Get involved paths and the home donate box link here with ?type=, &support=, &pillar= and gift details.

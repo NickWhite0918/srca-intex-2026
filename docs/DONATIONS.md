@@ -72,3 +72,12 @@ Index: received_at descending.
   - the webhook against Stripe's real servers, which needs a public URL or the Stripe CLI, so it's covered by the signed-event test
   - a monthly gift through real checkout
   - live keys, and SRCA's own Stripe account
+
+## Sponsor a need
+
+Get involved (`#sponsor`), each focus-area page and a link under the home Give box offer fixed-amount, one-time sponsorships: a year of school, repairs for a family home and a W.A.S.H. station.
+
+- **Price:** comes from the server's published content (`content.sponsorships`), never from the form. A tampered amount is ignored, and an unknown option is refused (400).
+- **Checkout:** the Stripe product is named "Sponsorship: …" and its metadata carries the option id and title. The gift is recorded with `donations.designation` (migration `202612010012`), and the thank-you page, CRM note, audit event and Donations list show what was sponsored.
+- **Editing:** staff edit titles, descriptions and amounts in **Site content → Giving → Sponsor a need**. Amounts must be whole dollars from 1 to 100,000.
+- **Draft amounts:** the starting amounts are estimates. A year of school comes from the Ministry of Education's urban primary fee limit (SBD 1,200 ≈ $150); home repair ($1,500) and a W.A.S.H. station ($2,500) are placeholders. The note "Amounts are estimates to be confirmed by SRCA" shows until staff clear it after SRCA confirms the costs.

@@ -27,7 +27,15 @@ const MIN_USD = 1, MAX_USD = 1000000;
 const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]+$/;
 
 // Reads the Give box (amount 25/50/100/250 or other_amount, frequency once/monthly) into a bounded gift.
-function readGift(body = {}) {
+// A sponsorship (body.sponsor = an option id from content.sponsorships) is a one-time gift of exactly the
+// published amount: the price comes from the server's content, never from the form.
+function readGift(body = {}, content = null) {
+  if (body.sponsor !== undefined) {
+    const option = content?.sponsorships?.options?.find(o => o.id === body.sponsor);
+    const amount = Number.parseInt(option?.amount, 10);
+    if (!option || !Number.isFinite(amount) || amount < MIN_USD || amount > MAX_USD) return null;
+    return { amount, frequency: 'once', sponsor: { id: option.id, title: option.title.slice(0, 120) } };
+  }
   const amount = Number.parseInt(body.amount === 'other' ? body.other_amount : body.amount, 10);
   if (!Number.isFinite(amount) || amount < MIN_USD || amount > MAX_USD) return null;
   return { amount, frequency: body.frequency === 'monthly' ? 'monthly' : 'once' };
@@ -75,11 +83,11 @@ function createStripe({ secretKey = '', webhookSecret = '', fetch = globalThis.f
       return call('POST', '/checkout/sessions', {
         mode: monthly ? 'subscription' : 'payment',
         submit_type: monthly ? undefined : 'donate',
-        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: monthly ? 'Monthly gift to Solomon Rise & Care Association' : 'Gift to Solomon Rise & Care Association' }, recurring: monthly ? { interval: 'month' } : undefined } } },
+        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: gift.sponsor ? `Sponsorship: ${gift.sponsor.title} (Solomon Rise & Care Association)` : monthly ? 'Monthly gift to Solomon Rise & Care Association' : 'Gift to Solomon Rise & Care Association' }, recurring: monthly ? { interval: 'month' } : undefined } } },
         billing_address_collection: 'auto',
         success_url: `${origin}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/?gift=cancelled#give`,
-        metadata: { frequency: gift.frequency, source: 'home-give-box' },
+        cancel_url: gift.sponsor ? `${origin}/get-involved?gift=cancelled#sponsor` : `${origin}/?gift=cancelled#give`,
+        metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: 'home-give-box' },
       });
     },
     getCheckout(id) {
@@ -116,18 +124,18 @@ async function recordDonation(db, session) {
   return db.transaction(async tx => {
     // Claim the session first: if the webhook and the thank-you page arrive together, only one inserts the
     // gift, and only that one writes the CRM note and audit event.
-    const row = { id: crypto.randomUUID(), stripe_session_id: session.id, stripe_reference: session.subscription || session.payment_intent || null, frequency, amount_cents: session.amount_total, currency: (session.currency || 'usd').toLowerCase(), donor_name: name, donor_email: email, livemode: Boolean(session.livemode) };
+    const row = { id: crypto.randomUUID(), stripe_session_id: session.id, stripe_reference: session.subscription || session.payment_intent || null, frequency, amount_cents: session.amount_total, currency: (session.currency || 'usd').toLowerCase(), donor_name: name, donor_email: email, livemode: Boolean(session.livemode) , designation: typeof session.metadata?.designation === 'string' && session.metadata.designation.trim() ? session.metadata.designation.trim().slice(0, 120) : null };
     const [inserted] = await tx('donations').insert(row).onConflict('stripe_session_id').ignore().returning('*');
     if (!inserted) return tx('donations').where({ stripe_session_id: session.id }).first();
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       const created = await tx('contacts').insert({ id: crypto.randomUUID(), email, display_name: name || email, country: session.customer_details?.address?.country || 'Not given', type: 'donor', status: 'Partner/Donor' }).onConflict('email').ignore().returning('id');
       const contact = await tx('contacts').where({ email }).first();
-      await tx('contact_notes').insert({ id: crypto.randomUUID(), contact_id: contact.id, author_id: null, body: `Gave ${amount}${frequency === 'monthly' ? ' monthly' : ' (one time)'} online through Stripe${session.livemode ? '' : ' (test mode, no real money)'}.` });
+      await tx('contact_notes').insert({ id: crypto.randomUUID(), contact_id: contact.id, author_id: null, body: `Gave ${amount}${frequency === 'monthly' ? ' monthly' : ' (one time)'}${inserted.designation ? ` to sponsor: ${inserted.designation}` : ''} online through Stripe${session.livemode ? '' : ' (test mode, no real money)'}.` });
       await tx('donations').where({ id: inserted.id }).update({ contact_id: contact.id });
       inserted.contact_id = contact.id;
       if (created.length) await enqueue(tx, 'lead', contact.id, contact.id);
     }
-    await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode });
+    await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode, designation: inserted.designation });
     await enqueue(tx, 'donation', inserted.id, inserted.contact_id);
     return inserted;
   });

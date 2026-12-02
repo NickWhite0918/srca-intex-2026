@@ -5,6 +5,13 @@
   <div class="item-grid"><% p.items.forEach(i => { %><article><h3><%= i.title %></h3><p><%= i.text %></p></article><% }) %></div>
   <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
   <p class="source-note">Source: <%= p.source %>.</p>
+  <% const sponsorOptions = (content.sponsorships?.options || []).filter(o => o.pillar === locals.pillarId); if (sponsorOptions.length) { %>
+  <div class="sponsor sponsor-inline" aria-labelledby="sponsor-inline-heading">
+    <h3 id="sponsor-inline-heading"><%= t('initiatives.sponsor-this-work', 'Sponsor this work') %></h3>
+    <%- include('partials/sponsor-cards', { options: sponsorOptions }) %>
+    <p class="sponsor-note"><% if (content.sponsorships.note) { %><%= content.sponsorships.note %> <% } %><a href="/get-involved#sponsor"><%= t('initiatives.see-every-sponsorship', 'See every sponsorship') %> →</a></p>
+  </div>
+  <% } %>
 </section>
 <h2 class="results-heading"><%= t('initiatives.approved-field-results', 'Approved field results') %></h2>
 <% } %>

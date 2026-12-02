@@ -5,6 +5,14 @@
   <nav class="gi-picker" aria-label="Ways to get involved">
     <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
   </nav>
+  <section class="sponsor" id="sponsor" aria-labelledby="sponsor-heading"<%- edit('page:sponsorships', 'Sponsor a need') %>>
+    <p class="eyebrow"><%= t('involved.sponsor-a-need', 'SPONSOR A NEED') %></p>
+    <h2 id="sponsor-heading"><%= content.sponsorships.heading %></h2>
+    <p class="lead"><%= content.sponsorships.intro %></p>
+    <% if (sponsorDonate.cancelled) { %><p class="give-note give-cancelled" role="status"><%= t('involved.no-gift-was-made', 'No gift was made. You can choose a sponsorship and try again whenever you like.') %></p><% } %>
+    <%- include('partials/sponsor-cards', { options: content.sponsorships.options }) %>
+    <p class="sponsor-note"><% if (content.sponsorships.note) { %><%= content.sponsorships.note %> <% } %><%= t('involved.sponsor-secure', 'Payment is handled securely by Stripe.') %><% if (sponsorDonate.testMode) { %> <%= t('involved.sponsor-test-mode', 'Test mode: no real money is charged.') %><% } %></p>
+  </section>
   <% content.involvement.forEach((path, index) => { const person = content.contacts[path.contact]; %>
   <section class="gi-path gi-<%= path.id %>" id="<%= path.id %>" aria-labelledby="gi-<%= path.id %>-heading" data-appear>
     <div class="gi-path-main"<%- edit(`page:involved-${path.id}`, `${path.label} path`) %>>

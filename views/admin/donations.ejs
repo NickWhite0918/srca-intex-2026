@@ -14,7 +14,7 @@
   <thead><tr><th scope="col">Received</th><th scope="col">Amount</th><th scope="col">How often</th><th scope="col">Donor</th><th scope="col">Mode</th></tr></thead>
   <tbody>
     <% if (!gifts.length) { %><tr><td colspan="5">No online gifts yet.</td></tr><% } %>
-    <% gifts.forEach(g => { %><tr><td><%= formatDate(g.received_at) %></td><td class="donation-amount"><%= usd(g.amount_cents) %></td><td><%= g.frequency === 'monthly' ? 'Monthly' : 'One time' %></td>
+    <% gifts.forEach(g => { %><tr><td><%= formatDate(g.received_at) %></td><td class="donation-amount"><%= usd(g.amount_cents) %></td><td><%= g.frequency === 'monthly' ? 'Monthly' : 'One time' %><% if (g.designation) { %><br><small>Sponsors: <%= g.designation %></small><% } %></td>
       <td><% if (g.contact) { %><a href="/admin/contacts/<%= g.contact %>"><%= g.donor_name || g.donor_email %></a><% } else { %><%= g.donor_name || g.donor_email || 'Not given' %><% } %></td>
       <td><span class="tag <%= g.livemode ? 'approved' : '' %>"><%= g.livemode ? 'Real' : 'Test' %></span></td></tr><% }) %>
   </tbody>
