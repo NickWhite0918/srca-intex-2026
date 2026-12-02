@@ -81,6 +81,8 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     res.render('home', { title: 'Solomon Rise & Care Association', content, giftAmounts, donate: { enabled: stripe.enabled, testMode: stripe.testMode, cancelled: req.query.gift === 'cancelled' }, mapSites, mapHeadquarters, metrics: await publicMetrics(db), heroImage: image(res, 'home-hero.webp'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `pillar-${id}.webp`)])) });
   });
   app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy', privacyNoticeVersion: PRIVACY_NOTICE_VERSION }));
+  app.get('/terms', (req, res) => res.render('terms', { title: 'Terms of use and giving' }));
+  app.get('/cookies', (req, res) => res.render('cookies', { title: 'Cookies' }));
   app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image(res, 'about-founders.webp'), team: image(res, 'about-team.webp'), fieldOfficers: image(res, 'about-field-officers.webp') } }));
   app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image(res, 'accountability-banner.webp') }));
   app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `work-${id}.webp`) || image(res, `pillar-${id}.webp`)])), repairImages: { before: image(res, 'repair-before.webp'), after: image(res, 'repair-after.webp') } }));
