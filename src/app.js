@@ -18,11 +18,23 @@ const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
+const { compressAssets, compressResponses } = require('./compression');
 
 // Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
 // so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
 const assetDirectory = path.join(__dirname, '../public');
 const assetVersions = new Map();
+// Public pages carry the stylesheet inline: on slow mobile networks a separate stylesheet costs a whole extra
+// round trip (about 2 s on slow 3G) before any text can appear. Compressed, it adds about 19 KB per page.
+const inlineCache = new Map();
+function inlineAsset(file, production) {
+  if (!production || !inlineCache.has(file)) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(assetDirectory, file), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch { /* missing file: nothing inline */ }
+    inlineCache.set(file, text);
+  }
+  return inlineCache.get(file);
+}
 function assetUrl(file, production) {
   if (!production || !assetVersions.has(file)) {
     let version = '';
@@ -44,6 +56,7 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.use((req, res, next) => {
     res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path; res.locals.edit = () => ''; res.locals.editMode = false; res.locals.t = (key, text) => text;
     res.locals.asset = file => assetUrl(file, config.production);
+    res.locals.inlineAsset = file => inlineAsset(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
@@ -54,7 +67,10 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
     catch { res.status(503).json({ status: 'unavailable' }); }
   });
   if (config.production) app.use((req, res, next) => req.secure ? next() : res.redirect(308, `${config.origin}${req.originalUrl}`));
+  // Text assets are sent compressed (src/compression.js); images and everything else come from express.static.
+  app.use('/assets', compressAssets(path.join(__dirname, '../public'), { maxAgeSeconds: config.production ? 3600 : 0 }));
   app.use('/assets', express.static(path.join(__dirname, '../public'), { maxAge: config.production ? '1h' : 0, index: false }));
+  app.use(compressResponses());
   // Browsers and bookmark tools also ask for /favicon.ico directly; answer with the current logo icon.
   app.get('/favicon.ico', (req, res) => res.type('png').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, '../public/favicon.png')));
   // Stripe webhook: registered before the body parsers and session/CSRF checks, because Stripe signs the raw

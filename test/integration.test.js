@@ -63,13 +63,18 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
-  for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
+  // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
+  for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); const sent = require('node:zlib').brotliCompressSync(result.text).length; assert.ok(sent < 60000, `${page} sends ${sent} bytes`); }
   assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
-  // CSS and scripts are linked with a content version, so browsers fetch new files right after a deploy.
+  // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
+  // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
   const linked = (await request(app).get('/').expect(200)).text;
-  const cssLink = linked.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
-  assert.ok(cssLink, 'site.css is versioned'); assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
+  assert.match(linked, /<style>[^<]*\.site-header\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
+  assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
+  const { agent: staffAgent } = await login('admin');
+  const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
+  assert.ok(cssLink, 'staff pages link a versioned site.css');
   await request(app).get(`/assets/site.css?v=${cssLink[1]}`).expect(200).expect('Content-Type', /css/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
   await request(app).get('/assets/srca-icon.png').expect(200);
@@ -81,7 +86,7 @@ test('public page shells render, escape content, and stay under the first-load b
   const accountability = await request(app).get('/accountability').expect(200);
   assert.match(accountability.text, /CT 134 of 2026/);
   assert.match(accountability.text, /<a href="\/accountability" data-label="Accountability" aria-current="page">/);
-  assert.equal((accountability.text.match(/aria-current="page"/g) || []).length, 1, 'only the current page is marked in the menu');
+  assert.equal((accountability.text.match(/ aria-current="page">/g) || []).length, 1, 'only the current page is marked in the menu');
   assert.match((await request(app).get('/businesses/pitch').expect(200)).text, /<a href="\/businesses" data-label="Businesses" aria-current="page">/);
   assert.equal((accountability.text.match(/<dd><span class="visually-hidden">0<\/span>/g) || []).length, 3, 'live counters show only approved entries');
   const field = await request(app).get('/field/offline.html').expect(200);
@@ -464,7 +469,7 @@ test('edit mode outlines editable parts for editors, opens the right editor in a
   assert.match(home, /src="\/assets\/edit-mode\.js\?v=[a-f0-9]{10}"/);
   assert.match((await editor.get('/get-involved').expect(200)).text, /data-edit="page:contact-teams"/);
   // Visitors and viewers never see edit outlines.
-  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|edit-mode-banner/);
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|class="edit-mode-banner"/);
   assert.doesNotMatch((await viewer.get('/').expect(200)).text, /data-edit=/);
 
   // The Edit button opens the matching editor in the compact panel layout.
@@ -956,4 +961,42 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
     assert.equal(outcomes[0].reason.status,409); assert.equal(survivor.id,current.id); assert.equal(survivor.owner_id,users.editor.id);
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
+});
+
+test('text responses are compressed for clients that accept it, and served plain otherwise', async () => {
+  const zlib = require('node:zlib');
+  const { encodingFor } = require('../src/compression');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'gzip, deflate, br' } }), 'br');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'gzip' } }), 'gzip');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'br;q=0, gzip' } }), 'gzip');
+  assert.equal(encodingFor({ headers: {} }), null);
+  // Read raw bytes without superagent's own decompression.
+  const raw = (url, encoding, extra = {}) => new Promise((resolve, reject) => {
+    const server = app.listen(0, () => {
+      require('node:http').get({ port: server.address().port, path: url, headers: { ...(encoding ? { 'Accept-Encoding': encoding } : {}), ...extra } }, res => {
+        const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => { server.close(); resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
+      }).on('error', error => { server.close(); reject(error); });
+    });
+  });
+  const css = await fs.readFile(path.join(__dirname, '../public/site.css'));
+  const br = await raw('/assets/site.css?v=test', 'br, gzip');
+  assert.equal(br.status, 200); assert.equal(br.headers['content-encoding'], 'br'); assert.match(br.headers.vary, /Accept-Encoding/i);
+  assert.match(br.headers['content-type'], /text\/css/);
+  assert.ok(br.body.length < css.length / 3, 'stylesheet shrinks to under a third');
+  assert.deepEqual(zlib.brotliDecompressSync(br.body), css);
+  const gz = await raw('/assets/site.css', 'gzip');
+  assert.equal(gz.headers['content-encoding'], 'gzip'); assert.deepEqual(zlib.gunzipSync(gz.body), css);
+  const notModified = await raw('/assets/site.css', 'br', { 'If-None-Match': br.headers.etag });
+  assert.equal(notModified.status, 304);
+  const plain = await raw('/assets/site.css');
+  assert.equal(plain.headers['content-encoding'], undefined); assert.deepEqual(plain.body, css);
+  // Images are untouched; a path outside public/ is never served.
+  assert.equal((await raw('/assets/images/logo-mark.webp', 'br')).headers['content-encoding'], undefined);
+  assert.equal((await raw('/assets/%2e%2e/server.js', 'br')).status, 404);
+  // Pages and JSON are compressed on the fly.
+  const home = await raw('/', 'br');
+  assert.equal(home.headers['content-encoding'], 'br'); assert.match(zlib.brotliDecompressSync(home.body).toString(), /<title>/);
+  const health = await raw('/healthz', 'gzip');
+  assert.equal(health.headers['content-encoding'], undefined, 'tiny responses stay plain');
+  assert.match((await request(app).get('/').expect(200)).text, /<title>/, 'normal clients still read pages');
 });
