@@ -58,3 +58,9 @@ Migrations preserve contacts, staff credentials/MFA, invitations, ownership, rel
 Demo: Admin → Roles & access → preview Field worker → observe no CRM/Slack guidance → exit → create a relationship role → Manage staff → assign role or personal exception → CRM → owner/collaborators → compare view/edit scopes → Donors & partners → Messages & alerts → privately configure the Slack invite link. Use synthetic local `_test` fixtures for role checks, not real staff accounts.
 
 Verification is recorded in the PR. Focused checks cover SQL-scoped reads/counts, direct URLs, share/write restrictions, permission changes/session revocation, protected Admin, CSRF, personal exceptions and preview write blocking. Physical-device and real-team acceptance remain separate.
+
+## Deleting and restoring a role
+
+Every non-Admin role has a Delete role option. Nothing is cleaned up automatically. Review all assigned staff, including disabled accounts, choose an active non-Admin replacement, and confirm using the role name. Personal exceptions remain; staff sessions are invalidated and outstanding invitation links are revoked. The review fingerprint rejects stale role, replacement or membership changes. Full Admin grants use the separate Manage staff review.
+
+Deleted roles are hidden from assignments, invitations and previews. Restore makes the role selectable again, without moving staff back or reviving invitations. The role row is retained for historical references. Migration 202612010010_role_deletion adds deleted_at/deleted_by; Admin remains protected by the existing SQL trigger.
