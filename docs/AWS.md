@@ -57,3 +57,13 @@ Do not set `DATABASE_URL` alongside separate production DB variables. Do not run
 The professor DNS portal currently offers A/CNAME only. SPF/DMARC TXT records require instructor help or another controlled sending domain. Do not claim email authentication completed because the website's CNAME works.
 
 References: [EB Node platform](https://docs.aws.amazon.com/elasticbeanstalk/latest/platforms/platforms-supported.html#platforms-supported.nodejs), [EB environment secrets](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/AWSHowTo.secrets.env-vars.html), [RDS TLS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html), [SSM port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html).
+
+
+## Optional integration secret grants — December 2, 2026
+
+The existing srca-eb-app instance role also has exact-secret inline grants for optional integrations: SrcaGitHubAppSigningKey reads the site GitHub App signing-key secret described in SITE-CHANGES.md; SrcaStripeSecrets reads only the two Stripe secrets below. Nick explicitly approved the Stripe grant, AWS validation passed, and applied-policy readback plus individual access simulations matched. Existing runtime policies were preserved.
+
+- arn:aws:secretsmanager:us-east-2:024505387065:secret:srca-intex/stripe-secret-key-jWxfHX
+- arn:aws:secretsmanager:us-east-2:024505387065:secret:srca-intex/stripe-webhook-secret-sZaMKq
+
+The Stripe grant allows only secretsmanager:GetSecretValue. These are applied additions outside the original foundation template; preserve/reapply the exact-secret grants after role or secret replacement. Jackson reported sandbox credentials and owns STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET environment-secret setup and checkout/webhook acceptance. Granting access alone does not configure Stripe or establish successful payment handling. Never place secret values in ordinary Beanstalk environment settings, Git or handoff documents.

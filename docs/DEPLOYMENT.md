@@ -10,7 +10,7 @@ Deployment date: 2026-11-30. Owner authorization: use AWS credits with a $35 fir
 | Application / environment | `srca-intex` / `srca-intex-web` |
 | Environment ID | `e-wmut2e9bjw` |
 | EB hostname | `srca-intex-306.us-east-2.elasticbeanstalk.com` |
-| Deployed application version / source commit | `staff-76f2d71-20261201` / `0f15941b8400d49c8bd8d8210171701cff7ade51` |
+| Deployed application version / source commit | `team-five-22668c1-20261202` / `22668c16d9bf092035424ebb778c940ffe84cb1d` (December 2 update; latest verification below) |
 | Platform | Node 24 on AL2023, 6.12.4 |
 | Infrastructure stack | `srca-intex-core` |
 | VPC | `10.20.0.0/16`; two public and two private subnets, no NAT |
@@ -215,3 +215,16 @@ At 22:05 UTC AWS reported **Ready / Green** on this version, standard CPU credit
 The owner stored the PEM privately; the web role reads only that signing-key secret, injected through EB environment secrets. The deployment role separately accesses the owner secret during private TLS migrations. The final scoped role and immutable OIDC subject are reproducible in `infra/site-deploy.yaml`; its SHA-256 matches the applied template (`5fd95f83f4974816946a41fe3e67c165c5a4eaab850795c6644d2bdf751d2f94`). No bucket-policy write grant was added. See [SITE-CHANGES.md](SITE-CHANGES.md) for permissions, limits and handoff.
 
 Previous application version **ai-errors-d122916-20261202** is retained for operator recovery. No live wording, messages, invitations, role assignments or Trello cards were changed for acceptance. A follow-up limited to infra/documentation records the applied setup and requires no new application rollout.
+
+
+## Five Jackson PRs deployed — December 2, 2026
+
+Nick authorized merging only passing PRs **#44, #46, #51, #52 and #54**, with #46 before its dependent #54, while excluding Tye’s separate UI/logo work and leaving Trello unchanged. All five merged cleanly. Their combined source `22668c16d9bf092035424ebb778c940ffe84cb1d`, tree `c4e6356dceed263951180f83d21a8f301cba9ba6`, is live as **team-five-22668c1-20261202**. PR #48 (policy documents) and #55 (donor/university/reply features and its migration) remain outside this release. Tanner’s already-merged changes are preserved.
+
+This adds authenticator-based self-service password recovery, usability/error handling, the documented accessibility corrections, overdue-inquiry flags/filtering, field sync progress and CRM inline errors. Favicon cache versioning uses the existing assets; this release contains no new logo image files. No migration or dependency change was introduced.
+
+Source key `srca/team-five-22668c1-20261202.zip` in `elasticbeanstalk-us-east-2-024505387065`; 2,964,076 bytes; SHA-256 `9df18b065594f88a768f4159e888d889d82d40e8b0e3d296e1b63ddd60c0edef`. All 209 packaged files were checked against their exact GitHub tree blob hashes; S3 readback matched the bundle checksum. Changed JavaScript syntax and all 73 EJS templates compiled successfully. Reused the passing checks on the five unchanged PR heads; no broad test suite, production test data or current Lighthouse audit was repeated.
+
+At 23:28 UTC AWS reported **Ready / Green / Ok** on the matching version with standard CPU credits. HTTPS readiness, Home, /login/forgot, the existing AI editor asset and v11 field worker returned 200; anonymous code-status access returned 401. Actual signed-in CRM board, overdue list filter and Review queue opened successfully, including the new Replies selector and Waiting column. No live password reset, inquiry, staff change, payment, field sync or message was performed for verification. Physical-phone sync/progress and full accessibility acceptance remain team QA.
+
+Only the Beanstalk VersionLabel was updated. Configuration settings matched before/after activation, preserving current secret injection and other environment settings. The previous version **site-pr53-1f0ceffda5-1796248994** remains available for application rollback. No database snapshot/migration was necessary because the approved source changes no schema. This follow-up records the release and requires no further application rollout.
