@@ -1,5 +1,8 @@
-document.getElementById('copy-invitation')?.addEventListener('click', async () => {
-  const input = document.getElementById('staff-invite-link'), status = document.getElementById('copy-status');
-  try { await navigator.clipboard.writeText(input.value); status.textContent = 'Invitation link copied. Send it privately to the invited person.'; }
-  catch { input.focus(); input.select(); status.textContent = 'Select and copy the invitation link above.'; }
-});
+// Copy buttons for private links on Manage staff (invitations and password resets).
+for (const [button, field, label] of [['copy-invitation', 'staff-invite-link', 'Invitation'], ['copy-reset', 'staff-reset-link', 'Password reset']]) {
+  document.getElementById(button)?.addEventListener('click', async () => {
+    const input = document.getElementById(field), status = document.getElementById(button + '-status') || document.getElementById('copy-status');
+    try { await navigator.clipboard.writeText(input.value); status.textContent = `${label} link copied. Send it privately to that person.`; }
+    catch { input.focus(); input.select(); status.textContent = `Select and copy the ${label.toLowerCase()} link above.`; }
+  });
+}

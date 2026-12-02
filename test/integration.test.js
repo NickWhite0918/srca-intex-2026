@@ -63,13 +63,18 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
-  for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
+  // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
+  for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); const sent = require('node:zlib').brotliCompressSync(result.text).length; assert.ok(sent < 60000, `${page} sends ${sent} bytes`); }
   assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
-  // CSS and scripts are linked with a content version, so browsers fetch new files right after a deploy.
+  // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
+  // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
   const linked = (await request(app).get('/').expect(200)).text;
-  const cssLink = linked.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
-  assert.ok(cssLink, 'site.css is versioned'); assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
+  assert.match(linked, /<style>[^<]*\.site-header\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
+  assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
+  const { agent: staffAgent } = await login('admin');
+  const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
+  assert.ok(cssLink, 'staff pages link a versioned site.css');
   await request(app).get(`/assets/site.css?v=${cssLink[1]}`).expect(200).expect('Content-Type', /css/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
   await request(app).get('/assets/srca-icon.png').expect(200);
@@ -81,7 +86,7 @@ test('public page shells render, escape content, and stay under the first-load b
   const accountability = await request(app).get('/accountability').expect(200);
   assert.match(accountability.text, /CT 134 of 2026/);
   assert.match(accountability.text, /<a href="\/accountability" data-label="Accountability" aria-current="page">/);
-  assert.equal((accountability.text.match(/aria-current="page"/g) || []).length, 1, 'only the current page is marked in the menu');
+  assert.equal((accountability.text.match(/ aria-current="page">/g) || []).length, 1, 'only the current page is marked in the menu');
   assert.match((await request(app).get('/businesses/pitch').expect(200)).text, /<a href="\/businesses" data-label="Businesses" aria-current="page">/);
   assert.equal((accountability.text.match(/<dd><span class="visually-hidden">0<\/span>/g) || []).length, 3, 'live counters show only approved entries');
   const field = await request(app).get('/field/offline.html').expect(200);
@@ -369,7 +374,7 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
     const list = (await staff.get('/admin/donations').expect(200)).text;
     assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
-    assert.match((await staff.get('/admin').expect(200)).text, /Permitted gifts, last 30 days/);
+    assert.match((await staff.get('/admin').expect(200)).text, /given online/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
@@ -379,7 +384,7 @@ test('admins edit more page text and page photos, can publish directly, and phot
   const { agent: admin, token: adminToken } = await login('admin');
   const { agent: viewer, token: viewerToken } = await login('viewer');
   const list = (await admin.get('/admin/content').expect(200)).text;
-  assert.match(list, /Focus area · Education/); assert.match(list, /Contact teams/); assert.match(list, /Home · Banner/);
+  assert.match(list, /Focus area · Education/); assert.match(list, /Contact teams/); assert.match((await admin.get('/admin/content?section=photos').expect(200)).text, /Home · Banner/);
 
   // Focus-area text: an admin saves and publishes in one step; it shows on the home page and Our work.
   const form = (await admin.get('/admin/content/page/focus-education/edit').expect(200)).text;
@@ -464,7 +469,7 @@ test('edit mode outlines editable parts for editors, opens the right editor in a
   assert.match(home, /src="\/assets\/edit-mode\.js\?v=[a-f0-9]{10}"/);
   assert.match((await editor.get('/get-involved').expect(200)).text, /data-edit="page:contact-teams"/);
   // Visitors and viewers never see edit outlines.
-  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|edit-mode-banner/);
+  assert.doesNotMatch((await request(app).get('/').expect(200)).text, /data-edit=|class="edit-mode-banner"/);
   assert.doesNotMatch((await viewer.get('/').expect(200)).text, /data-edit=/);
 
   // The Edit button opens the matching editor in the compact panel layout.
@@ -489,6 +494,9 @@ test('all fixed page wording and content figures are editable, and unedited word
   const { SECTIONS } = require('../src/site-sections');
   // Every public page's fixed wording is registered from its t() calls.
   for (const page of ['home', 'about', 'work', 'impact', 'businesses', 'pitch', 'involved', 'contact', 'accountability', 'shared']) assert.ok(SECTIONS[`copy-${page}`]?.fields.length > 0, page);
+  // Form consent sentences are editable too (the privacy notice version stays fixed in code).
+  assert.ok(SECTIONS['copy-contact'].fields.some(f => f.default.startsWith('I agree that SRCA may store these details')), 'contact consent is editable');
+  assert.ok(SECTIONS['copy-pitch'].fields.some(f => f.default.startsWith('I agree that SRCA may store my idea')), 'pitch consent is editable');
   const homeWords = SECTIONS['copy-home'].fields;
   const heading = homeWords.find(f => f.default === 'Find your way to help.');
   assert.ok(heading, 'home paths heading is editable');
@@ -956,4 +964,222 @@ test('CRM inquiry matching is atomic with simultaneous archive reopen and confir
     assert.equal(outcomes[0].reason.status,409); assert.equal(survivor.id,current.id); assert.equal(survivor.owner_id,users.editor.id);
   } else assert.notEqual(survivor.id,current.id);
   assert.ok((await db('inquiries').where({contact_id:survivor.id})).some(row=>row.message==='Inquiry racing a confirmed delete'));
+});
+
+test('a page section and a page photo that share a key can both be saved and published', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const { agent: admin, token } = await login('admin');
+  // Home opening text first, then the Home banner photo (both use the key home-hero).
+  await admin.post('/admin/content/page/home-hero').type('form').send({ _csrf: token, version: '1', heading: 'Opportunity starts with neighbours.', lead: 'Shared key check.', publish_now: 'yes' }).expect(303);
+  const png = await sharp({ create: { width: 1800, height: 1200, channels: 3, background: { r: 200, g: 120, b: 40 } } }).png().toBuffer();
+  const upload = await admin.post('/admin/content/photo/home-hero/upload?alt=Shared%20key%20banner&version=1&publish_now=yes').set('x-csrf-token', token).set('content-type', 'image/png').send(png).expect(200);
+  assert.match(upload.body.redirect, /published=1/);
+  const items = await db('content_items').where({ key: 'home-hero' }).orderBy('kind');
+  assert.deepEqual(items.map(i => i.kind), ['page', 'photo']);
+  assert.ok(items.every(i => i.published_revision_id));
+  const home = (await request(app).get('/').expect(200)).text;
+  assert.match(home, /Opportunity starts with neighbours\./); assert.match(home, /class="home-hero-photo" src="\/site-photo\//);
+});
+
+test('sponsorships: fixed published amounts, tamper-proof checkout, recorded designation and staff-edited prices', async () => {
+  await db.raw('TRUNCATE donations, content_items, content_revisions CASCADE');
+  const calls = [];
+  const sessions = { cs_test_school: { id: 'cs_test_school', object: 'checkout.session', status: 'complete', payment_status: 'paid', mode: 'payment', amount_total: 15000, currency: 'usd', livemode: false, payment_intent: 'pi_1', metadata: { source: 'sponsorship', sponsor: 'school-year', designation: 'A year of school' }, customer_details: { email: 'sponsor@example.test', name: 'School Sponsor', address: { country: 'US' } } } };
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, ...init });
+    const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
+    if (init.method === 'POST') return json(200, { id: 'cs_test_school', url: 'https://checkout.stripe.com/c/pay/cs_test_school' });
+    const id = url.split('/').pop();
+    return sessions[id] ? json(200, sessions[id]) : json(404, { error: { type: 'invalid_request_error' } });
+  };
+  const live = createApp({ config, db, external: offline(), stripe: createStripe({ secretKey: 'sk_test_fake123', webhookSecret: 'whsec_x', fetch: fakeFetch }) });
+  const visitor = request.agent(live.app);
+  const page = (await visitor.get('/get-involved').expect(200)).text;
+  assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
+  assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
+  // Get involved: the photo, then a one-time and a monthly Give box with accepted payment methods, then sponsorships.
+  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"') && page.indexOf('class="gi-give"') < page.indexOf('id="sponsor"'), 'photo, Give boxes, then sponsorships');
+  assert.match(page, /<form class="give-card give-fixed give-once" id="give-once" method="post" action="\/donate"/);
+  assert.match(page, /<form class="give-card give-fixed give-monthly" id="give-monthly" method="post" action="\/donate"/);
+  assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
+  for (const method of ['Visa', 'Mastercard', 'American Express', 'Discover', 'Apple Pay', 'Google Pay', 'Cash App Pay', 'Amazon Pay']) assert.ok(page.includes(`aria-label="${method}"`), method);
+  assert.ok(page.includes('>Link</li>') && page.includes('>Bank account</li>'));
+  assert.doesNotMatch(page, /PayPal/, 'Stripe Checkout does not offer PayPal to US accounts');
+  assert.doesNotMatch(page, /class="gi-help-list"/);
+  assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
+  assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
+  assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);
+  const token = csrf(page);
+
+  // The price comes from the server: an amount sent with the form is ignored, and unknown options are refused.
+  await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'school-year', amount: '1', other_amount: '1' }).expect(303).expect('location', 'https://checkout.stripe.com/c/pay/cs_test_school');
+  const created = new URLSearchParams(calls.at(-1).body);
+  assert.equal(created.get('mode'), 'payment');
+  assert.equal(created.get('line_items[0][price_data][unit_amount]'), '15000');
+  assert.equal(created.get('line_items[0][price_data][product_data][name]'), 'Sponsorship: A year of school (Solomon Rise & Care Association)');
+  assert.equal(created.get('metadata[sponsor]'), 'school-year');
+  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#sponsor$/);
+  await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'a-new-car' }).expect(400);
+  // A gift from the Get involved Give box returns there if the visitor cancels at Stripe.
+  await visitor.post('/donate').type('form').send({ _csrf: token, amount: '100', frequency: 'once', from: 'get-involved' }).expect(303);
+  const general = new URLSearchParams(calls.at(-1).body);
+  assert.equal(general.get('line_items[0][price_data][unit_amount]'), '10000');
+  assert.match(general.get('cancel_url'), /\/get-involved\?gift=cancelled#give$/); assert.equal(general.get('metadata[source]'), 'get-involved-give-box');
+  assert.match((await visitor.get('/get-involved?gift=cancelled').expect(200)).text, /No gift was made\. You can choose an amount/);
+
+  // The thank-you page and the CRM record what the gift sponsors.
+  assert.match((await visitor.get('/donate/thank-you?session_id=cs_test_school').expect(200)).text, /sponsors <strong>a year of school<\/strong>/);
+  const gift = await db('donations').where({ stripe_session_id: 'cs_test_school' }).first();
+  assert.equal(gift.designation, 'A year of school'); assert.equal(gift.amount_cents, 15000);
+  const note = await db('contact_notes').where({ contact_id: gift.contact_id }).first();
+  assert.match(note.body, /to sponsor: A year of school/);
+  const { agent: admin, token: adminToken } = await login('admin');
+  assert.match((await admin.get('/admin/donations').expect(200)).text, /Sponsors: A year of school/);
+
+  // Staff change a price in Site content; amounts must be whole dollars.
+  const form = (await admin.get('/admin/content/page/sponsorships/edit').expect(200)).text;
+  assert.match(form, /Option 1 amount \(US dollars\)/);
+  const fields = { _csrf: adminToken, version: '1', option0_amount: 'about 150' };
+  assert.match((await admin.post('/admin/content/page/sponsorships').type('form').send(fields).expect(400)).text, /whole dollars from 1 to 100,000/);
+  await admin.post('/admin/content/page/sponsorships').type('form').send({ ...fields, option0_amount: '$180', note: '', publish_now: 'yes' }).expect(303);
+  const after = (await request(live.app).get('/get-involved').expect(200)).text;
+  assert.match(after, /Sponsor for \$180/); assert.doesNotMatch(after, /Amounts are estimates to be confirmed/);
+  const again = request.agent(live.app);
+  const againToken = csrf((await again.get('/get-involved').expect(200)).text);
+  await again.post('/donate').type('form').send({ _csrf: againToken, sponsor: 'school-year' }).expect(303);
+  assert.equal(new URLSearchParams(calls.at(-1).body).get('line_items[0][price_data][unit_amount]'), '18000');
+});
+
+test('Accountability links the founders’ foundation IRS filings with honest, staff-editable wording', async () => {
+  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
+  const page = (await request(app).get('/accountability').expect(200)).text;
+  assert.match(page, /Orchard Charities \(IRS Form 990-PF\)/);
+  assert.match(page, /They are not SRCA’s own accounts/);
+  for (const id of ['202523219349108607', '202412139349100231', '202303139349101890']) assert.match(page, new RegExp(`href="https://projects\\.propublica\\.org/nonprofits/organizations/871167341/${id}/full"`));
+  const { agent: admin, token } = await login('admin');
+  await admin.post('/admin/content/page/accountability-foundation').type('form').send({ _csrf: token, version: '1', title: 'Founders’ foundation filings', text: 'Public returns for the Lindleys’ foundation.', publish_now: 'yes' }).expect(303);
+  assert.match((await request(app).get('/accountability').expect(200)).text, /Public returns for the Lindleys’ foundation\./);
+});
+
+test('password reset: admin-issued one-time link, new password, sessions ended, optional authenticator reset', async () => {
+  const secret = newMfaSecret(), email = `reset-${crypto.randomUUID()}@example.test`, id = crypto.randomUUID();
+  await db('staff_users').insert({ id, email, display_name: 'Reset Tester', role: 'editor', password_hash: await hashPassword(password), mfa_secret: encrypt(secret, config.encryptionKey) });
+  const signIn = async (pass, code) => {
+    const agent = request.agent(app);
+    const page = await agent.get('/login').expect(200);
+    const res = await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email, password: pass });
+    if (res.status !== 302) return null;
+    const mfa = await agent.get('/login/mfa').expect(200);
+    if (code) await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: code }).expect(302);
+    return { agent, mfa: mfa.text };
+  };
+  const before = await signIn(password, totp(email, secret).generate());
+  await before.agent.get('/admin').expect(200);
+  assert.match((await request(app).get('/login').expect(200)).text, /Ask an SRCA administrator for a private password reset link/);
+
+  // Only admins create links; never for themselves.
+  const { agent: editor, token: editorToken } = await login('editor');
+  await editor.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: editorToken }).expect(403);
+  const { agent: admin, token, user: adminUser } = await login('admin');
+  assert.match((await admin.post(`/admin/staff/${adminUser.id}/password-reset`).type('form').send({ _csrf: token }).expect(400)).text, /Ask another administrator/);
+  const first = (await admin.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: token }).expect(200)).text;
+  const firstLink = first.match(/id="staff-reset-link" value="[^"]*#([A-Za-z0-9_-]{43})"/)[1];
+  const created = (await admin.post(`/admin/staff/${id}/password-reset`).type('form').send({ _csrf: token, reset_mfa: 'yes' }).expect(200)).text;
+  assert.match(created, /Password reset link for Reset Tester/); assert.match(created, /authenticator will also be reset/);
+  const link = created.match(/id="staff-reset-link" value="[^"]*\/staff\/reset#([A-Za-z0-9_-]{43})"/)[1];
+  const stored = await db('staff_password_resets').where({ staff_id: id }).orderBy('created_at');
+  assert.equal(stored.length, 2); assert.ok(stored[0].revoked_at, 'the earlier link is revoked');
+  assert.ok(stored.every(r => r.token_hash !== link && r.token_hash.length === 64), 'only a hash is stored');
+
+  // The person opens the link without signing in.
+  const person = request.agent(app);
+  const open = await person.get('/staff/reset').expect(200);
+  assert.equal(open.headers['referrer-policy'], 'no-referrer');
+  await person.post('/staff/reset/open').type('form').send({ _csrf: csrf(open.text), token: firstLink }).expect(400);
+  const form = (await person.post('/staff/reset/open').type('form').send({ _csrf: csrf(open.text), token: link }).expect(200)).text;
+  assert.match(form, /New password for Reset Tester/);
+  assert.match((await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'short', confirm_password: 'short' }).expect(400)).text, /between 12 and 200/);
+  assert.match((await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'a new long password 1', confirm_password: 'different long pass 2' }).expect(400)).text, /must match/);
+  await person.post('/staff/reset').type('form').send({ _csrf: csrf(form), token: link, password: 'a new long password 1', confirm_password: 'a new long password 1' }).expect(303).expect('location', '/login/mfa');
+  // Authenticator reset: the next step is enrolling a new one, not a code from the old one.
+  assert.match((await person.get('/login/mfa').expect(200)).text, /Set up your authenticator/);
+
+  const after = await db('staff_users').where({ id }).first();
+  assert.equal(after.mfa_secret, null); assert.equal(after.auth_version, 2);
+  await before.agent.get('/admin').expect(302); // signed out everywhere
+  assert.equal(await signIn(password), null, 'old password no longer works');
+  assert.ok(await signIn('a new long password 1'), 'new password works');
+  const reopen = request.agent(app); const page = await reopen.get('/staff/reset').expect(200);
+  await reopen.post('/staff/reset/open').type('form').send({ _csrf: csrf(page.text), token: link }).expect(400); // used once
+  const actions = (await db('audit_events').where({ entity_id: id }).select('action')).map(r => r.action);
+  assert.ok(actions.includes('staff.password_reset_created') && actions.includes('staff.password_reset_completed'));
+});
+
+test('staff Overview shows what needs attention and the last 30 days, within each person’s permissions', async () => {
+  const { businessDaysSince } = require('../src/dashboard');
+  // Friday noon to the next Friday noon is 5 business days; a weekend adds none.
+  assert.equal(businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-12-04T12:00:00Z')), 5);
+  assert.equal(businessDaysSince('2026-11-27T12:00:00Z', new Date('2026-11-30T12:00:00Z')), 1);
+  // One inquiry answered, one waiting two days, one waiting well over 5 business days.
+  const contact = { id: crypto.randomUUID(), email: `dash-${crypto.randomUUID()}@example.test`, display_name: 'Dashboard Donor', country: 'US', type: 'donor', status: 'New' };
+  await db('contacts').insert(contact);
+  const inquiry = (days, answered) => ({ id: crypto.randomUUID(), contact_id: contact.id, inquiry_type: 'donor', message: 'Hello', source_page: '/contact', consented_at: db.fn.now(),
+    created_at: db.raw(`now() - interval '${days} days'`), staff_responded_at: answered ? db.fn.now() : null });
+  await db('inquiries').insert([inquiry(1, true), inquiry(2, false), inquiry(20, false)]);
+  const { agent: admin } = await login('admin');
+  const page = (await admin.get('/admin').expect(200)).text;
+  assert.match(page, /Needs attention/); assert.match(page, /Last 30 days/);
+  const unanswered = await db('inquiries').whereNull('staff_responded_at').count('* as n').first();
+  assert.match(page, new RegExp(`<span class="dash-number">${unanswered.n}</span><span class="dash-label">inquiries waiting for a reply</span>`));
+  assert.match(page, /is-urgent" href="\/admin\/contacts"/);
+  assert.match(page, /over 5 business days old/);
+  assert.match(page, /field entries to review/); assert.match(page, /sync conflicts to resolve/); assert.match(page, /site edits waiting for review/);
+  // A field worker sees only field figures, not CRM, pitches, gifts or content.
+  const fieldWorker = { id: crypto.randomUUID(), email: `fw-${crypto.randomUUID()}@example.test`, display_name: 'Field Worker', role: 'field-worker', password_hash: await hashPassword(password), mfa_secret: encrypt(users.admin.secret, config.encryptionKey) };
+  await db('staff_users').insert(fieldWorker);
+  const agent = request.agent(app); const loginPage = await agent.get('/login');
+  await agent.post('/login').type('form').send({ _csrf: csrf(loginPage.text), email: fieldWorker.email, password }).expect(302);
+  const mfa = await agent.get('/login/mfa');
+  await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(fieldWorker.email, users.admin.secret).generate() }).expect(302);
+  const limited = (await agent.get('/admin').expect(200)).text;
+  assert.match(limited, /of your entries awaiting review/); assert.doesNotMatch(limited, /field entries to review/);
+  assert.doesNotMatch(limited, /inquiries waiting|new business pitches|given online|site edits waiting|new contacts/);
+});
+
+test('text responses are compressed for clients that accept it, and served plain otherwise', async () => {
+  const zlib = require('node:zlib');
+  const { encodingFor } = require('../src/compression');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'gzip, deflate, br' } }), 'br');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'gzip' } }), 'gzip');
+  assert.equal(encodingFor({ headers: { 'accept-encoding': 'br;q=0, gzip' } }), 'gzip');
+  assert.equal(encodingFor({ headers: {} }), null);
+  // Read raw bytes without superagent's own decompression.
+  const raw = (url, encoding, extra = {}) => new Promise((resolve, reject) => {
+    const server = app.listen(0, () => {
+      require('node:http').get({ port: server.address().port, path: url, headers: { ...(encoding ? { 'Accept-Encoding': encoding } : {}), ...extra } }, res => {
+        const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => { server.close(); resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); });
+      }).on('error', error => { server.close(); reject(error); });
+    });
+  });
+  const css = await fs.readFile(path.join(__dirname, '../public/site.css'));
+  const br = await raw('/assets/site.css?v=test', 'br, gzip');
+  assert.equal(br.status, 200); assert.equal(br.headers['content-encoding'], 'br'); assert.match(br.headers.vary, /Accept-Encoding/i);
+  assert.match(br.headers['content-type'], /text\/css/);
+  assert.ok(br.body.length < css.length / 3, 'stylesheet shrinks to under a third');
+  assert.deepEqual(zlib.brotliDecompressSync(br.body), css);
+  const gz = await raw('/assets/site.css', 'gzip');
+  assert.equal(gz.headers['content-encoding'], 'gzip'); assert.deepEqual(zlib.gunzipSync(gz.body), css);
+  const notModified = await raw('/assets/site.css', 'br', { 'If-None-Match': br.headers.etag });
+  assert.equal(notModified.status, 304);
+  const plain = await raw('/assets/site.css');
+  assert.equal(plain.headers['content-encoding'], undefined); assert.deepEqual(plain.body, css);
+  // Images are untouched; a path outside public/ is never served.
+  assert.equal((await raw('/assets/images/logo-mark.webp', 'br')).headers['content-encoding'], undefined);
+  assert.equal((await raw('/assets/%2e%2e/server.js', 'br')).status, 404);
+  // Pages and JSON are compressed on the fly.
+  const home = await raw('/', 'br');
+  assert.equal(home.headers['content-encoding'], 'br'); assert.match(zlib.brotliDecompressSync(home.body).toString(), /<title>/);
+  const health = await raw('/healthz', 'gzip');
+  assert.equal(health.headers['content-encoding'], undefined, 'tiny responses stay plain');
+  assert.match((await request(app).get('/').expect(200)).text, /<title>/, 'normal clients still read pages');
 });

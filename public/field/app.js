@@ -79,7 +79,7 @@
   }
   function renderReadiness() {
     const panel = $('#entry-readiness');
-    if (!panel || !bootstrap || !bootstrap.canSubmit) return;
+    if (!panel || !bootstrap || bootstrap.canSubmit === false) return;
     const errors = entryErrors(); panel.replaceChildren();
     const heading = document.createElement('strong'); heading.textContent = errors.length ? 'Still needed before saving:' : 'Ready to save on this device.'; panel.append(heading);
     if (errors.length) { const list = document.createElement('ul'); for (const error of errors) { const li = document.createElement('li'); li.textContent = error.message; list.append(li); } panel.append(list); }
@@ -165,7 +165,7 @@
     const button = $('#save-entry'); button.disabled = true;
     let locallySaved = false;
     try {
-      if (!bootstrap?.user || !bootstrap.canSubmit) throw new Error('Your role needs field submission permission to record entries.');
+      if (!bootstrap?.user || bootstrap.canSubmit === false) throw new Error('Your role needs field submission permission to record entries.');
       const initiative = bootstrap.initiatives.find(i => i.id === $('#initiative').value);
       if (!initiative) throw new Error('Choose a project or business.');
       if (!location && !$('#location-reason').value.trim()) throw new Error('Capture GPS or explain why the location could not be captured.');
@@ -212,12 +212,13 @@
     typeFields();
     try {
       bootstrap = await q.get('bootstrap');
-      try { bootstrap = await q.bootstrap(); } catch (error) { notice(bootstrap ? error.message : 'Sign in online once to load your project list, then return here.'); }
+      try { bootstrap = await q.bootstrap(); } catch (error) { notice(!bootstrap ? 'Sign in online once to load your project list, then return here.' : navigator.onLine ? error.message : 'Offline: using the project list saved on this device. New entries save here and sync later.'); }
       if (bootstrap) {
         $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
-        $('#entry-fields').disabled = !bootstrap.canSubmit;
-        if (!bootstrap.canSubmit) notice('Your account is read-only. Ask an administrator for field submission permission to record entries.');
+        // Copies saved before canSubmit was cached have no value: allow saving on the device; the server checks on sync.
+        $('#entry-fields').disabled = bootstrap.canSubmit === false;
+        if (bootstrap.canSubmit === false) notice('Your account is read-only. Ask an administrator for field submission permission to record entries.');
       }
       await renderQueue();
       if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('/field/sw.js', { scope: '/field/' }); navigator.serviceWorker.addEventListener('message', () => renderQueue()); }
@@ -234,7 +235,8 @@
     if (!navigator.geolocation) return notice('GPS is unavailable. Add a location note instead.');
     navigator.geolocation.getCurrentPosition(position => { location = { latitude: position.coords.latitude, longitude: position.coords.longitude }; $('#gps-status').textContent = `GPS captured (accuracy approximately ${Math.round(position.coords.accuracy)} metres).`; renderReadiness(); }, () => { $('#gps-status').textContent = 'GPS was unavailable or permission was declined. Add a location note instead.'; renderReadiness(); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
   });
-  window.addEventListener('online', () => { connection(); sync(); }); window.addEventListener('offline', connection);
+  // Back online: refresh the account's access (it may have changed) before syncing.
+  window.addEventListener('online', async () => { connection(); try { bootstrap = await q.bootstrap(); $('#entry-fields').disabled = bootstrap.canSubmit === false; } catch { /* sync() reports access problems */ } sync(); }); window.addEventListener('offline', connection);
   window.addEventListener('focus', () => { if (navigator.onLine && bootstrap) sync(); });
   start();
 })();

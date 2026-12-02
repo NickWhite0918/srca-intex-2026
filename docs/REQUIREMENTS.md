@@ -4,6 +4,8 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 
 **Core path:** public inquiry → CRM → field record/photos → review → approved public results. Add features in small branches through these shared modules.
 
+Admin usability: related tools are consolidated into [permission-aware sections and tabs](ADMIN-NAVIGATION.md). Existing roles, individual exceptions, record scope and action checks are unchanged. Public pages and the installable field shell are unchanged; no migration is required. Physical-device acceptance remains separate from local desktop/iPhone WebKit checks.
+
 | # | Feature | Foundation status / next work |
 |---|---|---|
 | 1 | Logo variants | Team logo in use: compact mark (header, favicon, app icons) and full logo (footer, About), built by scripts/build-logos.js; one-color black/white versions, editable source files and client approval still needed |
@@ -48,7 +50,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 40 | Draft replies | Pending; human must approve sending |
 | 41 | Donor drafts from field data | Pending; use approved data and review before sending |
 | 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
-| 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
+| 43 | Threat model | SECURITY.md covers forms, staff accounts, roles, offline sync and conflicts, publication and consent, uploads, site editing, Stripe donations, third-party APIs, Slack alerts, AWS and dependencies; audit events record actor, action and time (browser-checked Dec 1) |
 | 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
 | 45 | Privacy / form consent | `/privacy` publishes a clearly labeled, versioned draft. Inquiries and pitches require consent and retain the accepted notice version; newsletter remains optional and records its opt-in time. The [approval worksheet](PRIVACY-APPROVAL.md) lists the contact, retention and final-approval decisions SRCA still needs to make. |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |

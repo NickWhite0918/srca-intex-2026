@@ -16,24 +16,7 @@
       <p class="lead"><%= copy['home-hero'].lead %></p>
       <a class="quiet-link" href="#our-work"><%= t('home.see-how-we-help', 'See how we help ↓') %></a>
     </div>
-    <% if (donate.enabled) { %><form class="give-card" id="give" method="post" action="/donate" aria-labelledby="give-heading"><input type="hidden" name="_csrf" value="<%= csrf %>">
-    <% } else { %><form class="give-card" id="give" method="get" action="/contact" aria-labelledby="give-heading"><input type="hidden" name="type" value="donor"><% } %>
-      <h2 id="give-heading"><%= t('home.give-to-srca', 'Give to SRCA') %></h2>
-      <div class="segmented" role="radiogroup" aria-label="How often">
-        <label><input type="radio" name="frequency" value="once" checked><span><%= t('home.one-time', 'One time') %></span></label>
-        <label><input type="radio" name="frequency" value="monthly"><span><%= t('home.monthly', 'Monthly') %></span></label>
-      </div>
-      <div class="amounts" role="radiogroup" aria-label="Amount in US dollars">
-        <% giftAmounts.forEach(a => { %><label><input type="radio" name="amount" value="<%= a %>" <%= a === 50 ? 'checked' : '' %>><span>$<%= a %></span></label><% }) %>
-        <label class="other-amount"><input type="radio" name="amount" value="other"><span><%= t('home.other-amount', 'Other amount') %></span></label>
-      </div>
-      <label class="other-input"><%= t('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
-      <button class="button give-button" type="submit"><span data-give-label><%= t('home.give-50', 'Give $50') %></span> <span aria-hidden="true">→</span></button>
-      <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%= t('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
-      <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> <%= t('home.secure-payment-by-stripe-card', 'Secure payment by Stripe. Card details go straight to Stripe and never reach SRCA’s servers. Monthly gifts can be cancelled anytime.') %></p>
-      <% if (donate.testMode) { %><p class="give-test"><%= t('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
-      <% } else { %><p class="give-note"><%= t('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
-    </form>
+    <%- include('partials/give-box', { from: 'home' }) %>
   </div>
 </section>
 
@@ -88,5 +71,5 @@
     <a class="card path-card reveal" href="/contact?type=business"><span class="card-number"><%= t('home.businesses', 'BUSINESSES') %></span><h3><%= t('home.partner-with-us', 'Partner with us.') %></h3><p><%= t('home.share-expertise-mentoring-or-in', 'Share expertise, mentoring or in-kind support with new local businesses.') %></p><span class="arrow">↗</span></a>
   </div>
 </section>
-<script src="<%= asset('home.js') %>" defer></script>
+<script src="<%= asset('give.js') %>" defer></script><script src="<%= asset('home.js') %>" defer></script>
 <%- include('partials/footer') %>

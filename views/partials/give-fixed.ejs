@@ -1,0 +1,20 @@
+<%#
+  One Give box with a fixed frequency. Get involved shows a one-time box and a monthly box side by side.
+  Locals: mode ('once' or 'monthly'), amounts (whole dollars), defaultAmount, donate ({ enabled }), csrf.
+  public/give.js shows the chosen amount on the button. Without Stripe, the box opens the donor inquiry instead.
+%>
+<% const monthly = mode === 'monthly', id = monthly ? 'give-monthly' : 'give-once'; %>
+<% if (donate.enabled) { %><form class="give-card give-fixed give-<%= mode %>" id="<%= id %>" method="post" action="/donate" aria-labelledby="<%= id %>-heading"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="from" value="get-involved">
+<% } else { %><form class="give-card give-fixed give-<%= mode %>" id="<%= id %>" method="get" action="/contact" aria-labelledby="<%= id %>-heading"><input type="hidden" name="type" value="donor"><% } %>
+  <input type="hidden" name="frequency" value="<%= mode %>">
+  <p class="give-kicker"><%= monthly ? t('involved.every-month', 'EVERY MONTH') : t('involved.one-time', 'ONE TIME') %></p>
+  <h2 id="<%= id %>-heading"><%= monthly ? t('involved.give-monthly', 'Give monthly') : t('involved.give-once', 'Give once') %></h2>
+  <p class="give-intro"><%= monthly ? t('involved.give-monthly-text', 'Steady monthly support lets SRCA plan school years and keep local crews working.') : t('involved.give-once-text', 'Your gift goes to school fees, W.A.S.H. stations and local jobs in the Solomon Islands.') %></p>
+  <div class="amounts" role="radiogroup" aria-label="<%= monthly ? 'Monthly amount' : 'Amount' %> in US dollars">
+    <% amounts.forEach(a => { %><label><input type="radio" name="amount" value="<%= a %>" <%= a === defaultAmount ? 'checked' : '' %>><span>$<%= a.toLocaleString('en-US') %></span></label><% }) %>
+    <label class="other-amount"><input type="radio" name="amount" value="other"><span><%= t('home.other-amount', 'Other amount') %></span></label>
+  </div>
+  <label class="other-input"><%= t('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="<%= monthly ? 20 : 75 %>"></label>
+  <button class="button give-button" type="submit"><span data-give-label>Give $<%= defaultAmount.toLocaleString('en-US') %><%= monthly ? ' monthly' : '' %></span> <span aria-hidden="true">→</span></button>
+  <p class="give-note"><%= monthly ? t('involved.give-monthly-note', 'Charged once a month. Cancel anytime by contacting our team.') : t('involved.give-once-note', 'Stripe emails your receipt right away.') %><% if (!monthly) { %> <a href="#sponsor"><%= t('involved.year-of-school-link', 'A year of school is about $150') %> →</a><% } %></p>
+</form>

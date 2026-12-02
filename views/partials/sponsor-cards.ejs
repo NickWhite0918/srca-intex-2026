@@ -1,0 +1,21 @@
+<%#
+  Sponsor a need: one card per option, each a one-time gift of exactly the published amount.
+  Locals: options (from content.sponsorships.options), sponsorDonate ({ enabled, testMode }), csrf.
+  Without Stripe, the button opens the prefilled donor inquiry instead.
+%>
+<div class="sponsor-grid">
+  <% options.forEach(o => { const amount = Number(o.amount).toLocaleString('en-US'); %>
+  <article class="sponsor-card sponsor-<%= o.pillar %>">
+    <h3><%= o.title %></h3>
+    <p class="sponsor-amount"><span>$<%= amount %></span> <small><%= t('sponsor.one-time', 'one time') %></small></p>
+    <p><%= o.text %></p>
+    <% if (o.basis) { %><p class="sponsor-basis"><%= o.basis %></p><% } %>
+    <% if (sponsorDonate.enabled) { %>
+    <form method="post" action="/donate"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="sponsor" value="<%= o.id %>">
+      <button class="button sponsor-button" type="submit"><%= t('sponsor.sponsor-for', 'Sponsor for') %> $<%= amount %> <span aria-hidden="true">→</span></button></form>
+    <% } else { %>
+    <a class="button sponsor-button" href="/contact?type=donor&amount=<%= encodeURIComponent(o.amount) %>&frequency=once"><%= t('sponsor.sponsor-for', 'Sponsor for') %> $<%= amount %> <span aria-hidden="true">→</span></a>
+    <% } %>
+  </article>
+  <% }) %>
+</div>

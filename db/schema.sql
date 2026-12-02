@@ -316,6 +316,25 @@ Kind regards,
       ADD CONSTRAINT sync_conflicts_resolution_complete CHECK (resolution IS NULL OR resolved_at IS NOT NULL);
     CREATE INDEX sync_conflicts_open_idx ON sync_conflicts(entry_id, candidate_hash) WHERE resolved_at IS NULL;
   ALTER TABLE staff_roles ADD COLUMN deleted_at timestamptz, ADD COLUMN deleted_by uuid;
+    ALTER TABLE content_items DROP CONSTRAINT content_items_key_key;
+    ALTER TABLE content_items ADD CONSTRAINT content_items_kind_key_key UNIQUE (kind, key);
+  ALTER TABLE donations ADD COLUMN designation text CHECK (designation IS NULL OR char_length(designation) BETWEEN 1 AND 120);
+    CREATE TABLE staff_password_resets (
+      id uuid PRIMARY KEY,
+      staff_id uuid NOT NULL REFERENCES staff_users(id),
+      token_hash text NOT NULL UNIQUE,
+      reset_mfa boolean NOT NULL DEFAULT false,
+      created_by uuid NOT NULL REFERENCES staff_users(id),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL,
+      used_at timestamptz,
+      revoked_at timestamptz,
+      revoked_by uuid REFERENCES staff_users(id),
+      CHECK (expires_at > created_at),
+      CHECK (NOT (used_at IS NOT NULL AND revoked_at IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX staff_password_resets_open_idx ON staff_password_resets(staff_id) WHERE used_at IS NULL AND revoked_at IS NULL;
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

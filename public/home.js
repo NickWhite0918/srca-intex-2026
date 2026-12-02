@@ -1,24 +1,5 @@
-// Home page enhancements. The page works without this file: the donate form submits normally
-// and the scroll transitions are pure CSS. This only adds the live button label and count-up numbers.
+// Home page enhancements: count-up numbers. The page works without this file. The Give box label is in public/give.js.
 (function () {
-  const form = document.querySelector('#give');
-  if (form) {
-    const label = form.querySelector('[data-give-label]');
-    const other = form.querySelector('input[name="other_amount"]');
-    const update = () => {
-      const choice = form.querySelector('input[name="amount"]:checked');
-      const monthly = form.querySelector('input[name="frequency"]:checked')?.value === 'monthly';
-      const isOther = choice?.value === 'other';
-      form.classList.toggle('show-other', isOther);
-      other.required = isOther;
-      const amount = isOther ? Number.parseInt(other.value, 10) : Number(choice?.value);
-      label.textContent = Number.isFinite(amount) && amount > 0 ? `Give $${amount.toLocaleString('en-US')}${monthly ? ' monthly' : ''}` : 'Choose an amount';
-    };
-    form.addEventListener('input', update);
-    form.addEventListener('change', event => { if (event.target.value === 'other') other.focus(); });
-    update();
-  }
-
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Count headline numbers up from zero the first time they scroll into view.

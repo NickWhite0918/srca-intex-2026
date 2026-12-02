@@ -12,6 +12,7 @@
 %>
 <section class="page-intro compact"><p class="eyebrow">SITE CONTENT</p><h1>Content</h1><p class="lead">Edit page text, business profiles and stories as drafts. A draft goes live only after another editor or an admin reviews and publishes it. Every version is kept.</p></section>
 
+<% if(contentSection === 'pages'){ %>
 <section class="content-group" aria-labelledby="pages-heading">
   <div class="content-group-head"><h2 id="pages-heading">Page text</h2><p class="muted">Introductions, focus areas, Get involved paths, contacts, founders and the Accountability rows. Figures and their sources stay as published by SRCA.</p></div>
   <div class="table-wrap"><table>
@@ -23,8 +24,9 @@
       <% }) %>
     </tbody>
   </table></div>
-</section>
+</section><% } %>
 
+<% if(contentSection === 'photos'){ %>
 <section class="content-group" aria-labelledby="photos-heading">
   <div class="content-group-head"><h2 id="photos-heading">Page photos</h2><p class="muted">Replace a photo on the site and its description. New photos go through the same review before they’re public.</p></div>
   <div class="table-wrap"><table>
@@ -35,8 +37,9 @@
       <% }) %>
     </tbody>
   </table></div>
-</section>
+</section><% } %>
 
+<% if(contentSection === 'businesses'){ %>
 <section class="content-group" aria-labelledby="businesses-heading">
   <div class="content-group-head"><h2 id="businesses-heading">Business profiles</h2><p class="muted">The summary and description on the Businesses page and each business’s own page.</p></div>
   <div class="table-wrap"><table>
@@ -48,8 +51,9 @@
       <% }) %>
     </tbody>
   </table></div>
-</section>
+</section><% } %>
 
+<% if(contentSection === 'stories'){ %>
 <section class="content-group" aria-labelledby="stories-heading">
   <div class="content-group-head"><div><h2 id="stories-heading">Stories</h2><p class="muted">Short stories from the field, shown on the Stories page and the Impact page. Each one needs recorded consent before it can be published.</p></div><% if (can('content.edit')) { %><a class="button small" href="/admin/content/stories/new">New story</a><% } %></div>
   <div class="table-wrap"><table>
@@ -61,5 +65,5 @@
       <% }) %>
     </tbody>
   </table></div>
-</section>
+</section><% } %>
 <%- include('../partials/footer') %>

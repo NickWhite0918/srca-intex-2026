@@ -58,3 +58,9 @@ Local verification on December 1, 2026: five staff integration groups passed; de
 ## Custom roles and personal exceptions
 
 The former fixed role list is superseded by [Roles & access](ROLES.md). Manage staff uses current reusable roles. Viewer now defaults to content/history and roadmap only; explicit grants add other pages. Editor preserves existing broad access. Admin is fixed and cannot be edited/restricted. A person can inherit their role or use a confirmed exact personal permission set; their lead ownership/sharing still applies. Roles & access provides a read-only preview. No live teammate account is created or reassigned automatically by this feature.
+
+## Password recovery and consolidated navigation
+
+Use Team & access → People for existing accounts, Invitations for private one-time invitation links, and Roles & access for permissions. Admins can expand Reset password on another active account and create a private 24-hour one-time link. A replacement revokes older links. The recipient chooses their own password; completion ends their existing sessions. The optional authenticator reset requires the recipient to enroll a new authenticator before signing in. Admins cannot reset their own account here; ask another administrator. Links are copied for private delivery, not emailed automatically. The login screen explains how to request recovery.
+
+Migration `202612010013_staff_password_resets` adds `staff_password_resets`: UUID primary key; `staff_id`, `created_by` and nullable `revoked_by` reference staff users; unique token digest; authenticator-reset flag; creation/expiry/use/revocation timestamps. At most one unused, unrevoked link exists per staff member. Raw tokens appear once in the private result and never in the table, audit payload or URL query; browser fragments are exchanged through CSRF-protected forms. Existing staff passwords, MFA, roles and access remain unchanged until a person deliberately completes a reset.

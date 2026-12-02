@@ -138,6 +138,25 @@ const contacts = {
 };
 
 // Get involved paths. Each one ends at the inquiry form with its type (and a likely kind of support) prefilled.
+// Sponsor a need: fixed-amount gifts for one specific thing (Get involved, focus-area pages, Home give box).
+// Amounts are whole US dollars. They are estimates until SRCA confirms them; staff edit them in Site content.
+const sponsorships = {
+  heading: 'Sponsor something specific.',
+  intro: 'Pay for one thing a family needs, from a year of school to a W.A.S.H. station at their home.',
+  note: 'Amounts are estimates to be confirmed by SRCA.',
+  options: [
+    { id: 'school-year', pillar: 'education', title: 'A year of school', amount: '150',
+      text: 'Pays one child’s school fees for a full school year.',
+      basis: 'Based on the Solomon Islands Ministry of Education fee limit for an urban primary school (up to SBD 1,200 a year).' },
+    { id: 'home-repair', pillar: 'basic-needs', title: 'Repairs for a family home', amount: '1500',
+      text: 'Fixes a roof, walls or floor for a widow, an elderly person or a single parent, built by a local SRCA crew.',
+      basis: 'Placeholder until SRCA confirms the typical cost.' },
+    { id: 'wash-station', pillar: 'basic-needs', title: 'A W.A.S.H. station', amount: '2500',
+      text: 'Gives a family a water tank, toilet, shower and sink at home, built by a local SRCA crew.',
+      basis: 'Placeholder until SRCA confirms the typical cost.' },
+  ],
+};
+
 const involvement = [
   {
     id: 'donors', type: 'donor', contact: 'donor', label: 'Donors & funders', heading: 'Help good work grow.',
@@ -223,8 +242,20 @@ const accountability = {
   priorities: ['Widows', 'Elderly people', 'Single parents', 'Families living with disability', 'Families with no income'],
   values: ['Faith in action', 'Compassion', 'Integrity', 'Self-reliance', 'Family-centred support'],
   source: 'SRCA Company Profile, 2026',
+  // The founders' U.S. private foundation. Its IRS returns are public. They show the Lindleys' giving through
+  // Orchard Charities; they are not SRCA's own accounts (its 2022-2024 grant lists don't name SRCA).
+  foundation: {
+    title: 'Founders’ foundation: Orchard Charities (IRS Form 990-PF)',
+    text: 'Corey and Janis Lindley, who fund SRCA, also direct Orchard Charities, a U.S. private foundation (EIN 87-1167341). Its tax returns are public and show their charitable giving through that foundation. They are not SRCA’s own accounts, which will be listed here once SRCA publishes them.',
+    profile: 'https://projects.propublica.org/nonprofits/organizations/871167341',
+    filings: [
+      { year: '2024', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202523219349108607/full' },
+      { year: '2023', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202412139349100231/full' },
+      { year: '2022', url: 'https://projects.propublica.org/nonprofits/organizations/871167341/202303139349101890/full' },
+    ],
+  },
 };
 
 const quote = { text: 'Anyone, anywhere, has the possibility to become anything.', author: 'Elder Gerrit W. Gong' };
 
-module.exports = { accountability, organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };
+module.exports = { sponsorships, accountability, organization, glance, pillars, pilots, country, photos, founders, businessModel, pitchIdeas, quote, contacts, involvement, inquiryTypeLabels };

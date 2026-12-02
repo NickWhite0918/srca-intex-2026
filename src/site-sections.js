@@ -57,6 +57,24 @@ definitions.push(['contact-teams', 'About and contacts', 'Contact teams', '/cont
   text(`${key}_helps`, `${content.contacts[key].role}: helps with`, 200, { path: ['contacts', key, 'helpsWith'] }),
 ])]);
 
+// Sponsor a need: titles, descriptions and amounts (whole US dollars, checked as amounts).
+definitions.push(['sponsorships', 'Giving', 'Sponsor a need', '/get-involved#sponsor', [
+  text('heading', 'Heading', 80, { path: ['sponsorships', 'heading'] }),
+  long('intro', 'Introduction', 300, { path: ['sponsorships', 'intro'] }),
+  long('note', 'Note under the options', 200, { path: ['sponsorships', 'note'], optional: true, hint: 'Leave empty once SRCA has confirmed the amounts.' }),
+  ...content.sponsorships.options.flatMap((option, i) => [
+    text(`option${i}_title`, `Option ${i + 1} title`, 60, { path: ['sponsorships', 'options', i, 'title'] }),
+    text(`option${i}_amount`, `Option ${i + 1} amount (US dollars)`, 7, { path: ['sponsorships', 'options', i, 'amount'], amount: true, hint: 'Whole dollars, for example 150. Visitors pay exactly this amount.' }),
+    long(`option${i}_text`, `Option ${i + 1} what it pays for`, 240, { path: ['sponsorships', 'options', i, 'text'] }),
+    long(`option${i}_basis`, `Option ${i + 1} how the amount was set`, 240, { path: ['sponsorships', 'options', i, 'basis'], optional: true }),
+  ]),
+]]);
+
+definitions.push(['accountability-foundation', 'Accountability', 'Accountability · Founders’ foundation filings', '/accountability#docs-heading', [
+  text('title', 'Title', 120, { path: ['accountability', 'foundation', 'title'] }),
+  long('text', 'What the filings show', 500, { path: ['accountability', 'foundation', 'text'], hint: 'Say only what the filings show. They are the Lindleys’ foundation’s returns, not SRCA’s accounts.' }),
+]]);
+
 definitions.push(['about-founders', 'About and contacts', 'About · Founders', '/about', [
   text('names', 'Names', 120, { path: ['founders', 'names'] }),
   long('summary', 'Summary', 600, { path: ['founders', 'summary'] }),
