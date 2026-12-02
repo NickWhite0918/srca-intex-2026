@@ -916,6 +916,15 @@ body.embed h1{font-size:1.8rem}
 .ac-docs .tag.link:hover,.ac-docs .tag.link:focus-visible{background:#0b2a5b;color:#fff}
 .ac-doc-source{font-size:13px;font-weight:650;color:#0b2a5b;margin-left:4px}
 
+/* Terms and cookie notices: a simple readable table. */
+.policy-table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:15px}
+.policy-table th,.policy-table td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #d5deeb}
+.policy-table th{background:#eaf0f8;color:#0b2a5b;font-size:13px}
+.reading-content ul{padding-left:1.2em}.reading-content li{margin:6px 0}
+@media(max-width:600px){.policy-table thead{display:none}.policy-table tr{display:block;border-bottom:1px solid #d5deeb;padding:8px 0}.policy-table td{display:block;border:0;padding:4px 0}}
+.ac-docs .ac-doc-policies{align-items:flex-start}
+.policy-table td:first-child,.policy-table th:last-child,.policy-table td:last-child{white-space:nowrap}
+
 /* Staff Overview: what needs attention now, and the last 30 days. */
 .dash{margin:0 0 34px}
 .dash-heading{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#4e5a6e;margin:0 0 12px}
@@ -938,12 +947,3 @@ body.embed h1{font-size:1.8rem}
 .editor-ai-panel [data-code-files] pre{max-height:320px;overflow:auto;white-space:pre;font-size:11px;background:#f0f5f2;padding:10px}.editor-ai-panel [data-code-files] summary{overflow-wrap:anywhere;font-size:12px}.editor-ai-panel [data-code-status]{white-space:pre-wrap}
 .editor-ai-panel[hidden]{display:none}.editor-ai-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.editor-ai-panel label{display:block;margin:12px 0 5px;font-weight:650}.editor-ai-panel input:not([type=checkbox]),.editor-ai-panel select,.editor-ai-panel textarea{width:100%;box-sizing:border-box;font:inherit;min-height:40px;padding:8px;border:1px solid #8ea9a1;border-radius:6px;background:#fff;color:#173c35}.editor-ai-panel button{font:inherit;padding:8px 10px;margin:8px 5px 2px 0;min-height:40px}.editor-ai-panel button:disabled{opacity:.6}.editor-ai-panel .editor-ai-consent{display:flex;align-items:flex-start;gap:8px;font-weight:400}.editor-ai-consent input{margin-top:4px;flex:none}.editor-ai-hint{font-size:12px;color:#405e57;margin:10px 0}.editor-ai-panel details{border-block:1px solid #d5e0dc;padding:10px 0}.editor-ai-panel summary{cursor:pointer;font-weight:650}.editor-ai-chat{max-height:210px;overflow:auto;overflow-wrap:anywhere}.editor-ai-chat p{padding:10px;background:#f0f5f2;border-radius:7px;margin:8px 0;white-space:pre-wrap}.editor-ai-before{padding:10px;background:#f2f2ec;white-space:pre-wrap;overflow-wrap:anywhere}.editor-ai-panel [data-ai-status]{white-space:pre-wrap}.editor-ai-panel .error{color:#9c2923}.editor-ai-panel [data-ai-proposal]{border-top:1px solid #d5e0dc;margin-top:12px;padding-top:12px}
 @media(max-width:600px){.editor-ai-panel{inset:8px;width:auto;max-height:none;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));z-index:250}.editor-ai-panel input,.editor-ai-panel select,.editor-ai-panel textarea{font-size:16px}.editor-ai-heading{position:sticky;top:-16px;background:white;padding:8px 0;z-index:1}}
-
-/* Terms and cookie notices: a simple readable table. */
-.policy-table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:15px}
-.policy-table th,.policy-table td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #d5deeb}
-.policy-table th{background:#eaf0f8;color:#0b2a5b;font-size:13px}
-.reading-content ul{padding-left:1.2em}.reading-content li{margin:6px 0}
-@media(max-width:600px){.policy-table thead{display:none}.policy-table tr{display:block;border-bottom:1px solid #d5deeb;padding:8px 0}.policy-table td{display:block;border:0;padding:4px 0}}
-.ac-docs .ac-doc-policies{align-items:flex-start}
-.policy-table td:first-child,.policy-table th:last-child,.policy-table td:last-child{white-space:nowrap}
