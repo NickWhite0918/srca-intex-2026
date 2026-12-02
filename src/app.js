@@ -24,7 +24,7 @@ const inlineCopy = require('./inline-copy');
 const publishing = require('./publishing');
 const { mountInlineCopy } = require('./routes/inline-copy');
 const { mountEditorAi } = require('./routes/editor-ai');
-const { createEditorAi } = require('./editor-ai');
+const { createEditorAi, EditorAiError } = require('./editor-ai');
 
 // Cache-busting: page links to CSS and scripts carry a short hash of the file's contents (site.css?v=3f2a91c0),
 // so a browser fetches the new file as soon as a deploy changes it instead of reusing an old cached copy.
@@ -180,9 +180,10 @@ function createApp({ config, db, editorAi = createEditorAi(), external = createE
     if (res.headersSent) return next(error);
     const known = DATABASE_MESSAGES[error.code] || BODY_MESSAGES[error.type];
     const status = (BODY_MESSAGES[error.type] && error.status) || (DATABASE_MESSAGES[error.code] ? 400 : error.status) || 500;
-    const message = known || (status < 500 ? error.message : 'We could not complete this request. Please try again.');
+    const safeAiError = req.path === '/api/content/ai/suggest' && error instanceof EditorAiError;
+    const message = known || (status < 500 || safeAiError ? error.message : 'We could not complete this request. Please try again.');
     if (status >= 500) console.error(JSON.stringify({ event: 'request.failed', code: error.code || error.name }));
-    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message });
+    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message, ...(safeAiError ? { code: error.reason } : {}) });
     res.status(status).render('message', { title: status === 409 ? 'Review needed' : 'Please check your request', message, back: backLink(req) });
   });
   return { app, sessionStore: { close: async () => { await sessionStore.close(); await sessionPool.end(); } } };
