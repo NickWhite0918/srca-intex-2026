@@ -1,0 +1,89 @@
+name: Approved site deployment
+run-name: 'Deploy site proposal #${{ inputs.proposal }}'
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact approved merge commit on main
+        required: true
+      proposal:
+        description: Site proposal PR number
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: srca-live-deployment
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - name: Verify dispatch inputs and latest main
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          PROPOSAL: ${{ inputs.proposal }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$PROPOSAL" =~ ^[1-9][0-9]*$ ]]
+          [[ "$(gh api repos/${{ github.repository }}/git/ref/heads/main --jq .object.sha)" = "$SOURCE_SHA" ]]
+          [[ "$(gh api repos/${{ github.repository }}/pulls/$PROPOSAL --jq .merge_commit_sha)" = "$SOURCE_SHA" ]]
+          [[ "$(gh api repos/${{ github.repository }}/pulls/$PROPOSAL --jq .merged)" = true ]]
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run package:aws
+      - id: bundle
+        run: echo "digest=$(sha256sum artifacts/srca-beanstalk.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-source
+          path: artifacts/srca-beanstalk.zip
+          retention-days: 7
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    steps:
+      # Deployment tooling comes from the dispatch revision on main, never the PR branch.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: approved-source
+          path: artifacts
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install AWS Session Manager plugin
+        run: |
+          curl --fail --silent --show-error https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb -o /tmp/session-manager-plugin.deb
+          sudo dpkg -i /tmp/session-manager-plugin.deb
+      - run: pip install boto3
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+      - name: Back up, migrate and deploy approved source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          PROPOSAL: ${{ inputs.proposal }}
+          BUNDLE_SHA256: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/deploy-approved-site.py
