@@ -6,15 +6,8 @@ const crm = require('./crm');
 const { donationQuery } = require('./relationships');
 
 const DAY = 86400000;
-// Whole weekdays (Mon-Fri) between a date and now. An inquiry is overdue after 5 business days without a reply.
-function businessDaysSince(date, now = new Date()) {
-  let days = 0;
-  for (let t = new Date(date).getTime() + DAY; t <= now.getTime(); t += DAY) {
-    const weekday = new Date(t).getUTCDay();
-    if (weekday !== 0 && weekday !== 6) days += 1;
-  }
-  return days;
-}
+// Inquiry reply age uses the CRM's business-day rule (src/crm.js), so the Overview and the CRM flag agree.
+const { businessDaysSince, OVERDUE_BUSINESS_DAYS } = crm;
 
 async function overview(db, user, now = new Date()) {
   const can = key => access.can(user, key);
@@ -24,7 +17,7 @@ async function overview(db, user, now = new Date()) {
   // Inquiries from contacts this person can see that nobody has replied to yet.
   tasks.push(can('crm.view') ? crm.filtered(db, { archive: 'active' }, user).join('inquiries as i', 'i.contact_id', 'c.id')
     .whereNull('i.staff_responded_at').select('i.created_at').orderBy('i.created_at').limit(1000)
-    .then(rows => ({ count: rows.length, overdue: rows.filter(r => businessDaysSince(r.created_at, now) >= 5).length })) : null);
+    .then(rows => ({ count: rows.length, overdue: rows.filter(r => businessDaysSince(r.created_at, now) >= OVERDUE_BUSINESS_DAYS).length })) : null);
   // Field entries waiting for review (reviewers) and the oldest one's age.
   tasks.push(can('field.view') ? access.scopeEntries(db('field_entries as e'), user).where('e.status', 'pending')
     .select(db.raw('count(*)::int as count'), db.raw('min(e.created_at) as oldest')).first()

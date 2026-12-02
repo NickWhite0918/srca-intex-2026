@@ -3,6 +3,24 @@ const v = require('./validation');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
 const access=require('./access');
+// Inquiry reply times. An inquiry is overdue after 5 business days with no staff response recorded
+// (recordResponse sets staff_responded_at). Business days are Monday-Friday counted in UTC, starting the day
+// after the inquiry arrived. Public holidays are not excluded: SRCA has not given a holiday calendar.
+const OVERDUE_BUSINESS_DAYS = 5;
+const DAY = 86400000;
+function businessDaysSince(date, now = new Date()) {
+  let days = 0;
+  for (let t = new Date(date).getTime() + DAY; t <= now.getTime(); t += DAY) {
+    const weekday = new Date(t).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) days += 1;
+  }
+  return days;
+}
+// The same count in SQL, so the "No reply" filter and the flag agree.
+const BUSINESS_DAYS_SQL = "(SELECT count(*) FROM generate_series(iq.created_at + interval '1 day', now(), interval '1 day') AS d WHERE extract(isodow FROM d AT TIME ZONE 'UTC') < 6)";
+function withReplyAge(rows, now = new Date()) {
+  return rows.map(r => { const days = r.oldest_unanswered_at ? businessDaysSince(r.oldest_unanswered_at, now) : null; return { ...r, reply_business_days: days, reply_overdue: days !== null && days >= OVERDUE_BUSINESS_DAYS }; });
+}
 async function authorize(tx,actor,id,key='crm.edit',write=true){const current=await access.current(tx,actor);if(!access.can(current,key))throw fail('Your role does not allow this action.',403);if(id)await access.contactAccess(tx,current,id,write,key);return current;}
 async function decorate(db,rows,actor){
   if(!actor)return rows;
@@ -25,8 +43,9 @@ function version(value) {
 }
 function filtersFrom(query) {
   const filters = { q: v.text(query.q || '', 'search', 200, false), type: query.type || '', status: query.status || '',
-    pillar: query.pillar || '', relationship: query.relationship || '', owner: query.owner || '', archive: query.archive === 'archived' ? 'archived' : 'active' };
+    pillar: query.pillar || '', relationship: query.relationship || '', owner: query.owner || '', reply: query.reply || '', archive: query.archive === 'archived' ? 'archived' : 'active' };
   if(filters.relationship)v.choice(filters.relationship,['supporters','repeat'],'relationship filter');
+  if (filters.reply) v.choice(filters.reply, ['overdue'], 'reply filter');
   if (filters.type) v.choice(filters.type, v.types, 'contact type');
   if (filters.status) v.choice(filters.status, STAGES, 'status');
   if (filters.pillar) v.choice(filters.pillar, v.pillars, 'pillar');
@@ -44,6 +63,7 @@ function filtered(db, filters, actor) {
   query = filters.archive === 'archived' ? query.whereNotNull('c.archived_at') : query.whereNull('c.archived_at');
   if(filters.relationship==='supporters')query.where(function(){this.whereIn('c.type',['donor','funder']).orWhere('c.status','Partner/Donor');if(actor&&(access.can(actor,'donors.view')||access.can(actor,'donations.view')))this.orWhereExists(db('donations as d').select(db.raw('1')).whereRaw('d.contact_id=c.id'));});
   if(filters.relationship==='repeat'){if(actor&&!access.can(actor,'donors.view')&&!access.can(actor,'donations.view'))throw fail('Your role cannot view giving history.',403);query.whereRaw('(SELECT count(*) FROM donations d WHERE d.contact_id=c.id AND d.livemode=true)>=2');}
+  if (filters.reply === 'overdue') query.whereExists(db('inquiries as iq').select(db.raw('1')).whereRaw('iq.contact_id = c.id').whereNull('iq.staff_responded_at').whereRaw(`${BUSINESS_DAYS_SQL} >= ?`, [OVERDUE_BUSINESS_DAYS]));
   if (filters.type) query.where('c.type', filters.type);
   if (filters.status) query.where('c.status', filters.status);
   if (filters.owner === 'unassigned') query.whereNull('c.owner_id');
@@ -60,6 +80,7 @@ function contactRows(db, query) {
   return query.leftJoin('staff_users as u', 'u.id', 'c.owner_id').select('c.*', 'u.display_name as owner_name')
     .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').count('*').as('inquiry_count'))
     .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').max('iq.created_at').as('last_inquiry_at'))
+    .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').whereNull('iq.staff_responded_at').min('iq.created_at').as('oldest_unanswered_at'))
     .orderBy('c.updated_at', 'desc').orderBy('c.id');
 }
 async function contactPage(db, filters, page = 1, actor) {
@@ -68,14 +89,14 @@ async function contactPage(db, filters, page = 1, actor) {
     contactRows(db, filtered(db, filters, actor)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
   ]);
   const total = Number(count.total);
-  return { contacts:await decorate(db,contacts,actor), page, total, hasMore: page * PAGE_SIZE < total };
+  return { contacts:withReplyAge(await decorate(db,contacts,actor)), page, total, hasMore: page * PAGE_SIZE < total };
 }
 async function boardData(db, filters, actor) {
   const counts = await filtered(db, filters, actor).select('c.status').count('* as total').groupBy('c.status');
   const stages = await Promise.all(STAGES.map(async status => {
     const total = Number(counts.find(row => row.status === status)?.total || 0);
     const contacts = total ? await contactRows(db, filtered(db, filters, actor).where('c.status', status)).limit(PAGE_SIZE) : [];
-    return { status, total, contacts:await decorate(db,contacts,actor), hasMore: total > PAGE_SIZE };
+    return { status, total, contacts:withReplyAge(await decorate(db,contacts,actor)), hasMore: total > PAGE_SIZE };
   }));
   return { columns: stages, total: stages.reduce((sum, stage) => sum + stage.total, 0) };
 }
@@ -231,5 +252,5 @@ async function deleteContact(db, actor, id, body) {
     await audit(tx, actor.id, 'crm.deleted', 'contact', id, counts);
   });
 }
-module.exports = { STAGES, PAGE_SIZE, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
+module.exports = { STAGES, PAGE_SIZE, OVERDUE_BUSINESS_DAYS, businessDaysSince, withReplyAge, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
   decorate, saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };

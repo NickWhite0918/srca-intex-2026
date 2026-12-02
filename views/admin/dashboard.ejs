@@ -4,7 +4,7 @@
   const plural = (count, one, many) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
   // [show, href, number, label, detail, urgent]
   const needs = [
-    n.unanswered && ['/admin/contacts', n.unanswered.count, 'inquiries waiting for a reply', n.unanswered.overdue ? `${plural(n.unanswered.overdue, 'is', 'are')} over 5 business days old` : n.unanswered.count ? 'All within 5 business days' : 'Everyone has a reply', n.unanswered.overdue > 0],
+    n.unanswered && [n.unanswered.overdue ? '/admin/contacts?view=list&reply=overdue' : '/admin/contacts', n.unanswered.count, 'inquiries waiting for a reply', n.unanswered.overdue ? `${plural(n.unanswered.overdue, 'is', 'are')} over 5 business days old` : n.unanswered.count ? 'All within 5 business days' : 'Everyone has a reply', n.unanswered.overdue > 0],
     n.review && ['/admin/entries', n.review.count, n.review.reviewer ? 'field entries to review' : 'of your entries awaiting review', n.review.count ? `Oldest waiting ${plural(n.review.oldestDays, 'day', 'days')}` : 'Nothing waiting', n.review.reviewer && n.review.oldestDays >= 7],
     n.conflicts !== null && ['/admin/conflicts', n.conflicts, 'sync conflicts to resolve', n.conflicts ? 'Choose which version to keep' : 'None open', n.conflicts > 0],
     n.pitches !== null && ['/admin/pitches', n.pitches, 'new business pitches', n.pitches ? 'Not yet reviewed' : 'All reviewed', false],
