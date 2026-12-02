@@ -5,8 +5,9 @@ const { requireRole, audit, rateLimit } = require('../security');
 const { submitEntry, fail } = require('../services');
 const uploads = require('../field-uploads');
 const v = require('../validation');
-const staff = requireRole('admin', 'editor', 'viewer');
-const editors = requireRole('admin', 'editor');
+const access=require('../access');
+const staff = access.requirePermission('field.view');
+const editors = access.requirePermission('field.submit');
 function mountField(app, { db, config, storage }) {
   const publicDirectory = path.join(__dirname, '../../public/field');
   // String routes also match a trailing slash by default; only redirect the exact bare path.
@@ -16,7 +17,7 @@ function mountField(app, { db, config, storage }) {
   app.get('/field/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(publicDirectory, 'manifest.webmanifest')));
   app.get('/field/sw.js', (req, res) => res.set('Service-Worker-Allowed', '/field/').type('js').sendFile(path.join(publicDirectory, 'sw.js')));
   app.get('/api/field/bootstrap', staff, async (req, res) => {
-    res.json({ user: req.user, csrf: req.session.csrf, initiatives: await db('initiatives').where({ active: true }).select('id', 'name', 'kind', 'pillar_id').orderBy('name') });
+    res.json({ user: {id:req.user.id,display_name:req.user.display_name,role:req.user.role}, canSubmit:access.can(req.user,'field.submit')&&!req.user.readOnlyPreview, csrf: req.session.csrf, initiatives: await db('initiatives').where({ active: true }).select('id', 'name', 'kind', 'pillar_id').orderBy('name') });
   });
   app.post('/api/field/entries', editors, rateLimit(db, config, 'field', 100), async (req, res) => {
     const result = await submitEntry(db, req.user, req.body);
@@ -26,6 +27,7 @@ function mountField(app, { db, config, storage }) {
     const id = v.uuid(req.params.id), entryId = v.uuid(req.params.entryId);
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw fail('Upload a JPEG, PNG, or WebP photo under 5 MB.');
     const result = await db.transaction(async tx => {
+      const current=await access.current(tx,req.user);if(!access.can(current,'field.submit'))throw fail('Your access changed.',403);
       const entry = await tx('field_entries').where({ id: entryId, recorded_by: req.user.id }).first();
       if (!entry) throw fail('Entry not found.', 404);
       const asset = await tx('entry_assets').where({ id, entry_id: entryId }).forUpdate().first();
@@ -56,7 +58,7 @@ function mountField(app, { db, config, storage }) {
     res.status(result.mismatch ? 409 : 200).set('Upload-Offset', String(result.received ?? '')).json(result);
   });
   app.get('/admin/media/:id', staff, async (req, res) => {
-    const asset = await db('entry_assets').where('id', v.uuid(req.params.id)).whereNotNull('uploaded_at').first();
+    const asset = await access.scopeEntries(db('entry_assets as a').join('field_entries as e','e.id','a.entry_id'),req.user).where('a.id',v.uuid(req.params.id)).whereNotNull('a.uploaded_at').select('a.*').first();
     if (!asset) return res.sendStatus(404);
     res.type('webp').set('Cache-Control', 'no-store').send(await storage.get(asset.object_key));
   });

@@ -1,6 +1,8 @@
 const { randomUUID, createHash } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { enqueue } = require('./communications');
+const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('./privacy');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // Field-by-field check of a public inquiry, so the form can show every problem next to its field.
@@ -42,6 +44,7 @@ async function submitInquiry(db, body) {
   const source = v.text(body.source_page || '/contact', 'source page', 200);
   if (!source.startsWith('/') || source.startsWith('//')) throw fail('Invalid source page.');
   return db.transaction(async tx => {
+    const previousContact = await tx('contacts').where({ email }).select('id').first();
     let [contact] = await tx('contacts').insert({ id: randomUUID(), email, display_name: name, country, type,
       phone: v.text(body.phone || '', 'phone', 60, false), organization,
       organization_role: v.text(body.organization_role || '', 'organization role', 150, false) }).onConflict('email').merge(['email']).returning('*');
@@ -55,13 +58,17 @@ async function submitInquiry(db, body) {
     if (wasArchived) await audit(tx, null, 'crm.reopened-by-inquiry', 'contact', contact.id, { from: contact.status, to: 'New' });
     contact = updated;
     const id = randomUUID();
+    const newsletterOptIn = body.newsletter_opt_in === 'yes';
     await tx('inquiries').insert({ id, contact_id: contact.id, inquiry_type: type, message,
       giving_range: giving || null, university_program: program || null, source_page: source,
-      newsletter_opt_in: body.newsletter_opt_in === 'yes', consented_at: new Date(),
+      newsletter_opt_in: newsletterOptIn, newsletter_opted_in_at: newsletterOptIn ? new Date() : null,
+      privacy_notice_version: PRIVACY_NOTICE_VERSION, consented_at: new Date(),
       sender_name: name, sender_email: email, sender_snapshot_source: 'submitted' });
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
+    if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
+    await enqueue(tx, 'inquiry', id, contact.id);
     return { accepted: true, id };
   });
 }
@@ -86,7 +93,10 @@ function validateEntry(body) {
     const at = new Date(c.consentedAt);
     if (Number.isNaN(at.valueOf()) || at > new Date(Date.now() + 86400000)) throw fail('Check the consent date.');
     const personName = v.text(c.personName, 'person shown', 120);
-    return { id: v.uuid(c.id), personName, consentedBy: v.text(c.consentedBy || (c.guardianConsent ? '' : personName), 'person who gave consent', 120), guardianConsent: c.guardianConsent === true, consentedAt: at.toISOString() };
+    const guardianConsent = c.guardianConsent === true;
+    const subjectIsChild = c.subjectIsChild === true || guardianConsent;
+    if (subjectIsChild && !guardianConsent) throw fail('A parent or guardian must consent before a child’s photo can be shared.');
+    return { id: v.uuid(c.id), personName, consentedBy: v.text(c.consentedBy || (subjectIsChild ? '' : personName), 'person who gave consent', 120), subjectIsChild, guardianConsent, consentedAt: at.toISOString() };
   });
   if (new Set(normalizedPhotos.map(x => x.id)).size !== photos.length || new Set(normalizedConsents.map(x => x.id)).size !== consents.length) throw fail('Photo and consent identifiers must be unique.');
   if (photos.some(x => x.hasPeople) && !consents.length) throw fail('Record consent for every person shown before saving photos of people.');
@@ -103,6 +113,7 @@ async function submitEntry(db, actor, body) {
   const entry = validateEntry(body);
   const hash = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,actor);if(!access.can(current,'field.submit'))throw fail('Your role cannot submit field entries.',403);
     // Serialize a UUID's retries across app instances, including simultaneous first submissions.
     await tx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [entry.id]);
     const existing = await tx('field_entries').where({ id: entry.id }).first();
@@ -125,7 +136,7 @@ async function submitEntry(db, actor, body) {
       occurred_on: entry.date, entry_type: entry.type, people_served: entry.peopleServed, employees: entry.employees,
       hours: entry.hours, monthly_revenue: entry.monthlyRevenue, latitude: entry.latitude, longitude: entry.longitude,
       location_unavailable_reason: entry.locationUnavailableReason, note: entry.note, submission_hash: hash });
-    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, recorded_by: actor.id })));
+    if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, subject_is_child: c.subjectIsChild, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, publication_consent_version: PUBLICATION_CONSENT_VERSION, recorded_by: actor.id })));
     if (entry.photos.length) await tx('entry_assets').insert(entry.photos.map(p => ({ id: p.id, entry_id: entry.id, alt_text: p.altText, has_people: p.hasPeople })));
     const links = entry.photos.filter(p => p.hasPeople).flatMap(p => entry.consents.map(c => ({ asset_id: p.id, consent_id: c.id })));
     if (links.length) await tx('asset_consents').insert(links);
@@ -138,6 +149,7 @@ async function reviewEntry(db, actor, id, status, version, note = '') {
   v.uuid(id); v.choice(status, ['approved', 'rejected'], 'review decision');
   const expectedVersion = v.number(version, 'record version', { integer: true });
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,actor);if(!access.can(current,'field.review'))throw fail('Your role cannot review field entries.',403);
     const entry = await tx('field_entries').where({ id }).forUpdate().first();
     if (!entry) throw fail('Entry not found.', 404);
     if (entry.version !== expectedVersion) throw fail('Someone changed this entry. Reload and review the current version.', 409);

@@ -18,19 +18,19 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 10 | University board | Shell only; board/application workflow pending |
 | 11 | Contact | Contact team cards (src/content.js `contacts`; team names until SRCA approves individual names), which switch the form type in place, beside the inquiry form; type-specific fields shown only when they apply; required consent, optional newsletter, honeypot, CSRF and rate limit; field-by-field server errors with an error summary that keep typed values; valid inquiries create or update a CRM contact (status New) with the inquiry, focus areas and support types in one transaction; receipt names who will follow up. Integration test covers prefill, rejected input and CRM persistence |
 | 12 | Secure login / MFA | Scrypt password + required TOTP enrollment/login; admin invitation links let each recipient set a private password and MFA; password/lost-authenticator recovery pending |
-| 13 | Roles | Server-side admin/editor/viewer enforcement; admin-only export; Manage staff invites, revokes/replaces links, confirms role/status edits and invalidates sessions; see STAFF.md |
+| 13 | Roles | Protected Admin; editable/reusable non-admin page/action roles; confirmed personal exceptions, session invalidation, read-only role preview and scoped lead/field reads. CSV/delete/staff/settings stay admin-only. See ROLES.md |
 | 14 | Lite CRM | Board/list, search, paginated filters, create/edit, archive/restore and confirmed admin delete; acceptance evidence in CRM.md |
 | 15 | Notes / additional contacts | Notes plus related-person create/edit/admin removal; related people share the parent pipeline |
-| 16 | Ownership / pipeline | Staff owner and five-stage board, drag/form moves, optimistic version checks; archived inquiry reopens New |
+| 16 | Ownership / pipeline | Primary owner plus manager-assigned view/edit collaborators; assigned/shared scope enforced in searches/counts/APIs/direct links; five stages, version checks and archive-repeat reopening retained. Internal Donors & partners directory reuses CRM/gift history; no donor portal. See ROLES.md |
 | 17 | Filtering / CSV | Shared board/list filters, 50-row pages/load-more, accurate counts; audited all-record admin CSV with archive flag and formula neutralization |
-| 18 | Auto-reply / notifications | Pending mail provider, templates, verified sending domain |
+| 18 | Auto-reply / notifications | Editable per-type email/text drafts open in staff apps; configurable arrival/assignment Slack outbox with retries and admin handoff controls. Separate SRCA workspace posting verified; new join/open-channel guidance is restricted to Contact leads permission, with a privately configurable invite link. Automatic customer sending and verified email domain remain separate; see COMMUNICATIONS.md |
 | 19 | Spam / rate limits | Honeypot and shared PostgreSQL rate limits; operational monitoring pending |
 | 20 | Repeat submitter | Normalized primary email matches; active repeat preserves owner/status; archived repeat restores New and retains owner/history |
 | 21 | No response in 5 business days | Staff response timestamp working; business-day calculation, flags and mail integration pending |
 | 22 | CRUD on all tables | CRM profile/related-person management and guarded deletion implemented; non-CRM table CRUD and final QA still pending |
 | 23 | Site drafts / publishing / history | `/admin/content`: page-section headings and introductions on seven public pages, business profiles and stories saved as numbered drafts; draft → in review → published, where an editor can't publish their own version (another editor or an admin must); signed-in staff preview; full version history with changed-field highlighting and restore-as-new-draft; take offline; viewers read-only; CSRF, optimistic versions and audit events. Stories need recorded consent, and their photos must pass the public photo consent checks. See docs/CONTENT.md. Not yet: rich text, scheduled publishing, editing program figures in src/content.js, live deployment |
-| 24 | Story / photo consent | Photo subject, consenting adult/guardian, date, linkage; story workflow pending |
-| 25 | Withdrawal | Staff withdrawal removes linked public-photo access; retention/purge policy pending |
+| 24 | Story / photo consent | Photo records capture subject, consenting adult/guardian, child status, date, linkage and consent version. Stories use the existing draft/review/publish history and separate structured consent records; publishing requires active consent and guardian consent for children. Dedicated `_test` coverage passes; staff/browser acceptance review remains pending. |
+| 25 | Withdrawal | Editors/admins can withdraw linked photo or story consent. Public photo/media and story list/detail queries immediately exclude withdrawn material; audit events and dedicated `_test` integration coverage pass. Retention/purge policy and live deployment verification remain pending. |
 | 26 | Review / approval | Pending entries, completed-upload gate, approve/reject, version check, audit |
 | 27 | University scoring / funding | Pending |
 | 28 | Offline PWA | Manifest, icons, scoped offline shell; physical Android install test pending |
@@ -50,7 +50,7 @@ Source: [official Fall 2026 brief](https://intex.schuetzler.net/projects/intex-f
 | 42 | HTTPS / audit | Live ACM HTTPS and HTTP redirect verified; workflow audit events working |
 | 43 | Threat model | Initial model in SECURITY.md; team review and residual-risk sign-off pending |
 | 44 | Daily backups | Live daily RDS automated backups with one-day retention (free-plan limit); restore exercise pending |
-| 45 | Privacy / form consent | Required inquiry consent and optional newsletter; draft privacy copy needs client policy |
+| 45 | Privacy / form consent | `/privacy` publishes a clearly labeled, versioned draft. Inquiries and pitches require consent and retain the accepted notice version; newsletter remains optional and records its opt-in time. The [approval worksheet](PRIVACY-APPROVAL.md) lists the contact, retention and final-approval decisions SRCA still needs to make. |
 | 46 | WCAG 2.2 AA | Labels, landmarks, keyboard-oriented forms; full audit and corrections pending |
 | 47 | SPF / DKIM / DMARC | Pending sender-domain access; professor DNS portal currently supports only A/CNAME |
 | 48 | Build vs buy | Initial comparison in DECISIONS.md; refine vendor costs and operational fit |

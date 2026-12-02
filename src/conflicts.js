@@ -7,6 +7,7 @@
 // The device's next sync learns the decision and stops resending (or uploads its photos, if its version won).
 const { createHash } = require('node:crypto');
 const { audit } = require('./security');
+const access = require('./access');
 const { fail } = require('./services');
 const v = require('./validation');
 
@@ -38,6 +39,9 @@ async function resolveConflict(db, user, id, body) {
   const note = v.text(body.note || '', 'note', 1000, false);
   const version = Number.parseInt(body.version, 10);
   return db.transaction(async tx => {
+    // Choosing a version changes the entry, so it needs the same permission as reviewing one, checked again here.
+    const current = await access.current(tx, user);
+    if (!access.can(current, 'field.conflicts') || !access.can(current, 'field.review')) throw fail('Your access changed. Ask an admin for field review access.', 403);
     const conflict = await tx('sync_conflicts').where({ id: v.uuid(id) }).forUpdate().first();
     if (!conflict) throw fail('Conflict not found.', 404);
     if (conflict.resolved_at) throw fail('Someone already resolved this conflict.', 409);

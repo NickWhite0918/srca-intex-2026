@@ -2,6 +2,7 @@
 const { randomUUID, randomInt } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
+const { PRIVACY_NOTICE_VERSION } = require('./privacy');
 
 const PROVINCES = Object.freeze(['Central', 'Choiseul', 'Guadalcanal', 'Honiara', 'Isabel', 'Makira-Ulawa', 'Malaita', 'Rennell and Bellona', 'Temotu', 'Western']);
 const STAGES = Object.freeze({ idea: 'Just an idea', started: 'Started in a small way', running: 'Already running' });
@@ -50,7 +51,7 @@ async function submitPitch(db, body) {
   const id = randomUUID();
   const reference = newReference();
   await db.transaction(async tx => {
-    await tx('business_pitches').insert({ id, reference, ...data, consented_at: new Date() });
+    await tx('business_pitches').insert({ id, reference, ...data, privacy_notice_version: PRIVACY_NOTICE_VERSION, consented_at: new Date() });
     await audit(tx, null, 'pitch.created', 'business_pitch', id);
   });
   return { accepted: true, id, reference };
@@ -74,6 +75,7 @@ async function reviewPitch(db, user, id, body) {
   const note = v.text(body.staff_note || '', 'staff note', 2000, false);
   const version = Number.parseInt(body.version, 10);
   return db.transaction(async tx => {
+    const access=require('./access');const current=await access.current(tx,user);if(!access.can(current,'pitches.edit'))throw access.fail('Your role cannot review pitches.');
     const pitch = await tx('business_pitches').where({ id }).forUpdate().first();
     if (!pitch) throw fail('Pitch not found.', 404);
     if (pitch.version !== version) throw fail('Someone else updated this pitch. Refresh it and review the latest version.', 409);

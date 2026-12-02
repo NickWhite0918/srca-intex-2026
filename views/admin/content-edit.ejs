@@ -1,12 +1,13 @@
 <%- include('../partials/header') %>
 <%
-  const canEdit = user.role !== 'viewer';
+  const canEdit = can('content.edit');
+  const canPublish = can('content.publish');
   const item = record ? record.item : null;
   const latest = record ? record.latest : null;
   const published = record ? record.published : null;
   const waiting = latest && latest.id !== (item && item.published_revision_id) && ['draft', 'in_review'].includes(latest.state);
   const action = item ? `/admin/content/${item.id}` : kind === 'page' ? `/admin/content/page/${key}` : kind === 'business' ? `/admin/content/business/${key}` : '/admin/content/stories';
-  const ownDraft = latest && latest.created_by === user.id && user.role === 'editor';
+  const ownDraft = latest && latest.created_by === user.id && user.role !== 'admin';
   const err = name => errors[name] ? `<p class="field-error" id="${name}-error">${errors[name]}</p>` : '';
   const describedBy = name => errors[name] ? `aria-describedby="${name}-error" aria-invalid="true"` : '';
   const stateLabel = r => (r.id === (item && item.published_revision_id)) ? 'Published' : (['draft', 'in_review'].includes(r.state) && latest && r.number !== latest.number) ? 'Older draft' : states[r.state];
@@ -37,11 +38,7 @@
           <label>Story<textarea name="body" rows="10" maxlength="6000" <%- describedBy('body') %>><%= values.body %></textarea><%- err('body') %></label>
           <label>Focus area<select name="pillar_id" <%- describedBy('pillar_id') %>><option value="">None</option><% Object.entries(pillars).forEach(([id, p]) => { %><option value="<%= id %>" <%= values.pillar_id === id ? 'selected' : '' %>><%= p.name %></option><% }) %></select><%- err('pillar_id') %></label>
           <label>Photo <small>Only approved field photos with recorded consent are listed.</small><select name="photo_id" <%- describedBy('photo_id') %>><option value="">No photo</option><% photos.forEach(photo => { %><option value="<%= photo.id %>" <%= values.photo_id === photo.id ? 'selected' : '' %>><%= photo.name %> · <%= photo.alt_text.slice(0, 70) %></option><% }) %></select><%- err('photo_id') %></label>
-          <fieldset class="content-consent">
-            <legend>Consent</legend>
-            <label class="check"><input type="checkbox" name="consent_confirmed" value="yes" <%= values.consent_confirmed ? 'checked' : '' %>> The people in this story (or a parent or guardian) agreed to share it on SRCA’s website.</label>
-            <label>Consent note <small>Private: who agreed, when and how. Never shown publicly.</small><textarea name="consent_note" rows="2" maxlength="500" <%- describedBy('consent_note') %>><%= values.consent_note %></textarea><%- err('consent_note') %></label>
-          </fieldset>
+          <p class="muted">Save this draft, then record a separate consent for every person identified in the story. Consent records are private and can be withdrawn.</p>
         <% } %>
         <label>What changed <small>Optional, for the history.</small><input name="change_note" maxlength="300" placeholder="e.g. Updated the school fee figure"></label>
         <button class="button small"><%= latest ? 'Save as new draft' : 'Save draft' %></button>
@@ -64,7 +61,7 @@
       <% } %>
       <% if (waiting && latest.state === 'in_review') { %>
         <p class="content-step-note">Sent for review<%= latest.submitter ? ` by ${latest.submitter}` : '' %> on <%= formatDate(latest.submitted_at) %>.</p>
-        <% if (canEdit) { %>
+        <% if (canPublish) { %>
           <% if (ownDraft) { %><p class="muted">You wrote this version, so another editor or an admin needs to publish it.</p><% } else { %>
           <form method="post" action="/admin/content/<%= item.id %>/publish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>">
             <% if (kind === 'story' && !latest.fields.consent_confirmed) { %><p class="field-error">Consent isn’t recorded for this story, so it can’t be published yet.</p><% } %>
@@ -73,11 +70,13 @@
           <form method="post" action="/admin/content/<%= item.id %>/send-back" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>"><input type="hidden" name="number" value="<%= latest.number %>"><button class="text-button">Send back to draft</button></form>
         <% } %>
       <% } %>
-      <% if (canEdit && published) { %>
+      <% if (canPublish && published) { %>
         <form method="post" action="/admin/content/<%= item.id %>/unpublish" class="content-step"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= item.version %>">
           <button class="text-button"><%= kind === 'page' ? 'Go back to the default text' : 'Take offline' %></button></form>
       <% } %>
     </section>
+
+    <% if (item && kind === 'story') { %><section class="card" aria-labelledby="consent-heading"><h2 id="consent-heading">Story consent</h2><p class="muted">Every identified person needs an active record. A withdrawn record removes this story from public display immediately.</p><% if (storyConsents.length) { %><ul><% storyConsents.forEach(consent => { %><li><strong><%= consent.person_name %></strong> · <%= consent.consented_by %> · <%= formatDate(consent.consented_at) %><%= consent.subject_is_child ? ' · child / guardian consent' : '' %><%= consent.withdrawn_at ? ' · withdrawn' : '' %><% if (canEdit && !consent.withdrawn_at) { %><form method="post" action="/admin/story-consents/<%= consent.id %>/withdraw"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="text-button">Withdraw</button></form><% } %></li><% }) %></ul><% } %><% if (canEdit) { %><form method="post" action="/admin/content/<%= item.id %>/story-consents"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>Person who consented<input name="person_name" maxlength="120" required></label><label>Who gave consent <small>Leave blank only when the adult shown gave their own consent.</small><input name="consented_by" maxlength="120"></label><label>Consent date<input name="consented_at" type="date" required></label><label class="check"><input name="subject_is_child" value="yes" type="checkbox"> Person is a child</label><label class="check"><input name="guardian_consent" value="yes" type="checkbox"> Parent or guardian gave consent</label><button class="button small">Record consent</button></form><% } %></section><% } %>
 
     <section class="card" aria-labelledby="history-heading">
       <h2 id="history-heading">Version history</h2>

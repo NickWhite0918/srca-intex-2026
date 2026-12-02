@@ -16,6 +16,7 @@ const { csvCell } = require('../src/routes/admin');
 const crm = require('../src/crm');
 const { createExternal } = require('../src/external');
 const { createStripe } = require('../src/donations');
+const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('../src/privacy');
 // Tests never call the real internet: by default every external API call fails, so pages show their fallbacks.
 const offline = () => createExternal({ fetch: async () => { throw new Error('offline in tests'); } });
 
@@ -37,8 +38,8 @@ async function login(role = 'admin') {
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
   await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
-  const bootstrap = await agent.get('/api/field/bootstrap').expect(200);
-  return { agent, token: bootstrap.body.csrf, user };
+  const home = await agent.get('/admin').expect(200);
+  return { agent, token: csrf(home.text), user };
 }
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-tests-'));
@@ -53,7 +54,7 @@ beforeEach(async () => {
   const encodedPassword = await hashPassword(password);
   for (const role of ['admin', 'editor', 'viewer']) {
     const secret = newMfaSecret();
-    users[role] = { id: crypto.randomUUID(), email: `${role}@example.test`, display_name: role, role, password_hash: encodedPassword, mfa_secret: encrypt(secret, config.encryptionKey), secret };
+    users[role] = { id: crypto.randomUUID(), email: `${role}@example.test`, display_name: role, role, permission_override:role==='viewer'?JSON.stringify({'crm.view':true,'crm.all':true,'field.view':true,'field.all':true,'pitches.view':true,'donations.view':true,'content.view':true,'roadmap.view':true}):null, password_hash: encodedPassword, mfa_secret: encrypt(secret, config.encryptionKey), secret };
     const { secret: omitted, ...row } = users[role];
     await db('staff_users').insert(row);
   }
@@ -63,6 +64,7 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 test('public page shells render, escape content, and stay under the first-load budget', async () => {
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/login'];
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); assert.ok(Buffer.byteLength(result.text) < 100000); }
+  assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
   assert.match((await request(app).get('/').expect(200)).text, /rel="icon" href="\/assets\/srca-icon\.png"/);
   await request(app).get('/assets/srca-icon.png').expect(200);
@@ -86,7 +88,10 @@ test('inquiries persist, repeat email matches preserve pipeline, and no-consent 
   const agent = request.agent(app), page = await agent.get('/contact');
   const body = { _csrf: csrf(page.text), email: 'PARTNER@example.test', name: '<script>alert(1)</script>', type: 'business', country: 'Solomon Islands', message: 'We would like to help.', consent: 'yes', pillars: ['education'], support_types: ['expertise'], source_page: '/contact' };
   await agent.post('/inquiries').type('form').send({ ...body, consent: '' }).expect(400);
-  await agent.post('/inquiries').type('form').send(body).expect(303);
+  await agent.post('/inquiries').type('form').send({ ...body, newsletter_opt_in: 'yes' }).expect(303);
+  const firstInquiry = await db('inquiries').first();
+  assert.equal(firstInquiry.privacy_notice_version, PRIVACY_NOTICE_VERSION);
+  assert.ok(firstInquiry.newsletter_opted_in_at);
   const contact = await db('contacts').first();
   await db('contacts').where({ id: contact.id }).update({ status: 'In conversation', owner_id: users.editor.id });
   await agent.post('/inquiries').type('form').send({ ...body, email: 'partner@example.test' }).expect(303);
@@ -188,23 +193,24 @@ test('staff content drafts stay private, need review to publish, keep every vers
   assert.match((await request(app).get('/businesses').expect(200)).text, /A published business summary/);
   assert.match((await request(app).get(`/initiatives/${business.slug}`).expect(200)).text, /Longer description\./);
 
-  // Stories need recorded consent to publish, and the private consent note never appears publicly.
-  const story = await editor.post('/admin/content/stories').type('form').send({ _csrf: editorToken, title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_note: 'Private consent detail' }).expect(303);
+  // Stories need a structured active consent; guardian consent is mandatory for a child and withdrawal removes public display.
+  const story = await editor.post('/admin/content/stories').type('form').send({ _csrf: editorToken, title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs' }).expect(303);
   const storyId = story.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
   await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '2', number: '1' }).expect(303);
-  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(409).expect(/agreed to share it/);
+  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(409).expect(/Active recorded consent/);
   await request(app).get('/stories/a-new-water-tank').expect(404);
-  await editor.post(`/admin/content/${storyId}`).type('form').send({ _csrf: editorToken, version: '3', title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_confirmed: 'yes', consent_note: 'Private consent detail', photo_id: crypto.randomUUID() }).expect(303);
-  await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '4', number: '2' }).expect(303);
-  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '5', number: '2' }).expect(409).expect(/not approved for public use/);
-  await editor.post(`/admin/content/${storyId}/send-back`).type('form').send({ _csrf: editorToken, version: '5', number: '2' }).expect(303);
-  await editor.post(`/admin/content/${storyId}`).type('form').send({ _csrf: editorToken, version: '6', title: 'A new water tank', summary: 'A family gets clean water.', body: 'The story body.', pillar_id: 'basic-needs', consent_confirmed: 'yes', consent_note: 'Private consent detail' }).expect(303);
-  await editor.post(`/admin/content/${storyId}/submit`).type('form').send({ _csrf: editorToken, version: '7', number: '3' }).expect(303);
-  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '8', number: '3' }).expect(303);
+  await editor.post(`/admin/content/${storyId}/story-consents`).type('form').send({ _csrf: editorToken, person_name: 'Synthetic child', subject_is_child: 'yes', consented_at: '2026-11-29' }).expect(400);
+  await editor.post(`/admin/content/${storyId}/story-consents`).type('form').send({ _csrf: editorToken, person_name: 'Synthetic child', consented_by: 'Synthetic guardian', subject_is_child: 'yes', guardian_consent: 'yes', consented_at: '2026-11-29' }).expect(303);
+  const storyConsent = await db('story_consents').where({ content_item_id: storyId }).first();
+  assert.equal(storyConsent.publication_consent_version, PUBLICATION_CONSENT_VERSION);
+  await admin.post(`/admin/content/${storyId}/publish`).type('form').send({ _csrf: adminToken, version: '3', number: '1' }).expect(303);
   const storyPage = (await request(app).get('/stories/a-new-water-tank').expect(200)).text;
-  assert.match(storyPage, /The story body\./); assert.doesNotMatch(storyPage, /Private consent detail/);
+  assert.match(storyPage, /The story body\./); assert.doesNotMatch(storyPage, /Synthetic guardian/);
   assert.match((await request(app).get('/stories').expect(200)).text, /A new water tank/);
   assert.match((await request(app).get('/impact-map').expect(200)).text, /A new water tank/);
+  await editor.post(`/admin/story-consents/${storyConsent.id}/withdraw`).type('form').send({ _csrf: editorToken }).expect(303);
+  await request(app).get('/stories/a-new-water-tank').expect(404);
+  assert.doesNotMatch((await request(app).get('/stories').expect(200)).text, /A new water tank/);
   await db.raw('TRUNCATE content_items, content_revisions CASCADE');
 });
 
@@ -358,7 +364,7 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
     const list = (await staff.get('/admin/donations').expect(200)).text;
     assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
-    assert.match((await staff.get('/admin').expect(200)).text, /Online gifts, last 30 days/);
+    assert.match((await staff.get('/admin').expect(200)).text, /Permitted gifts, last 30 days/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
@@ -405,10 +411,13 @@ test('field photos resume after interruptions without duplicates, and staff reso
   const conflict = await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(changed).expect(409);
   assert.equal((await editor.post('/api/field/entries').set('X-CSRF-Token', token).send(changed).expect(409)).body.conflictId, conflict.body.conflictId);
   assert.equal((await db('sync_conflicts').where({ entry_id: body.id })).length, 1);
-  assert.match((await viewer.get('/admin/conflicts').expect(200)).text, /Needs a decision/);
-  const compare = (await viewer.get(`/admin/conflicts/${conflict.body.conflictId}`).expect(200)).text;
+  // Viewers have no field.conflicts permission; editors (all permissions) compare and decide.
+  await viewer.get('/admin/conflicts').expect(403);
+  await viewer.get(`/admin/conflicts/${conflict.body.conflictId}`).expect(403);
+  assert.match((await editor.get('/admin/conflicts').expect(200)).text, /Needs a decision/);
+  const compare = (await editor.get(`/admin/conflicts/${conflict.body.conflictId}`).expect(200)).text;
   assert.match(compare, /Updated note from the phone/); assert.match(compare, /Different/);
-  assert.doesNotMatch(compare, /Save decision/);
+  assert.match(compare, /Save decision/);
   await viewer.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: viewerToken, choice: 'incoming', version: '1' }).expect(403);
   await editor.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'incoming', version: '7' }).expect(409);
   await editor.post(`/admin/conflicts/${conflict.body.conflictId}/resolve`).type('form').send({ _csrf: token, choice: 'incoming', version: '1', note: 'Phone had the corrected count' }).expect(303);
@@ -449,6 +458,7 @@ test('business pitches validate, save privately with a reference, and only edito
   assert.equal(pitch.reference, reference);
   assert.equal(pitch.status, 'New');
   assert.equal(Number(pitch.startup_cost_sbd), 4500);
+  assert.equal(pitch.privacy_notice_version, PRIVACY_NOTICE_VERSION);
   assert.doesNotMatch((await request(app).get('/businesses').expect(200)).text, /Village solar charging/, 'pitches are never public');
   await request(app).get('/admin/pitches').expect(302);
   const viewer = await login('viewer');

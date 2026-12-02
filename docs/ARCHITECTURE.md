@@ -24,20 +24,21 @@ flowchart LR
 
 | Area | Entry points | Rule |
 |---|---|---|
-| Public | `/`, `/our-work/:pillar`, `/businesses`, `/impact-map`, `/contact` | EJS escapes content; public totals query only approved records. |
-| CRM | `POST /inquiries`, `/admin/contacts` | Normalize email; keep repeat inquiries separately; preserve existing owner/status. |
+| Public | `/`, `/our-work/:pillar`, `/businesses`, `/impact-map`, `/stories`, `/contact`, `/privacy` | EJS escapes content; public totals query only approved records; public stories also require active consent. |
+| CRM | `POST /inquiries`, `/admin/contacts` | Normalize email; keep repeat inquiries separately; preserve existing owner/status; retain the privacy-notice version and optional newsletter opt-in time. |
 | Auth | `/login`, `/login/mfa`, `POST /logout` | Password + verified authenticator code; PostgreSQL session; server roles. |
 | Field bootstrap | `GET /api/field/bootstrap` | Staff identity, active initiative list and current CSRF token; no-store. |
 | Field submission | `POST /api/field/entries` | Client UUID; transaction; identical retry returns receipt; changed payload returns 409 and retains a conflict. |
 | Photo sync | `PUT /api/field/entries/:entryId/photos/:photoId` | Existing owned entry/placeholder, bounded image body, server validation/compression; idempotent receipt. |
 | Review | `POST /admin/entries/:id/review` | Admin/editor; expected version; pending photos block approval; audit every decision. |
 | Withdrawal | `POST /admin/consents/:id/withdraw` | Hide every linked public photo immediately; keep private review/audit evidence. |
+| Story consent | `/admin/content/:id/story-consents`, `POST /admin/story-consents/:id/withdraw` | Content-publishing stories retain draft/review history; structured private consent records gate public display and guardian consent is required for children. |
 
-The field POST accepts `id`, `initiativeId`, `type`, `date`, typed metrics, GPS or an unavailable-location reason, a private note, `photos[]` metadata and `consents[]`. See `validateEntry` for exact validation. Photo metadata uses `{id, altText, hasPeople}`; consent records use `{id, personName, consentedBy, guardianConsent, consentedAt}`. All IDs are UUIDs generated once on the device. The server supplies staff identity, review state and timestamps; clients cannot approve their own payload by setting a JSON field.
+The field POST accepts `id`, `initiativeId`, `type`, `date`, typed metrics, GPS or an unavailable-location reason, a private note, `photos[]` metadata and `consents[]`. See `validateEntry` for exact validation. Photo metadata uses `{id, altText, hasPeople}`; consent records use `{id, personName, consentedBy, subjectIsChild, guardianConsent, consentedAt}`. All IDs are UUIDs generated once on the device. The server supplies staff identity, review state and timestamps; clients cannot approve their own payload by setting a JSON field.
 
 ## Database
 
-The migration creates staff users/sessions; pillar/initiative reference tables; CRM contacts, inquiries, pillar/support joins and staff notes; field entries, photo placeholders, consent records and consent joins; conflicts, rate-limit counters and audit events. Relationships use foreign keys and surrogate keys. Multi-selects are join tables. Scalar metrics are explicit typed columns. Money uses fixed precision and the field business form labels revenue as SBD.
+Migration `202612010006_consent_privacy_integration` adds policy-version records to inquiries and pitches, newsletter opt-in timestamps, child/guardian and versioned photo consent, plus `story_consents` connected to existing content-publishing story items. Relationships use foreign keys and surrogate keys. Multi-selects are join tables. Scalar metrics are explicit typed columns. Money uses fixed precision and the field business form labels revenue as SBD.
 
 The executable schema is the migration history. `npm run db:sql` exports the current foundation create-and-populate SQL for a **new empty** database; it does not replace incremental migrations on an existing database. The final 1NF→2NF→3NF workbook, surrogate-key tab, and detailed ERD remain separate IS 402 deliverables; this starter schema does not claim that process is complete.
 
@@ -71,3 +72,12 @@ Public `/businesses/pitch` submissions use `src/pitches.js` and a separate priva
 ## Staff lifecycle
 
 Admin-only `/admin/staff` uses `src/staff.js` transactions for invitations, replacement/revocation and version-checked access changes. `/staff/accept` binds a one-time invitation to password setup, then reuses the existing mandatory MFA flow. Invitation digests are stored in `staff_invitations`; role/status changes increment a staff session epoch to revoke authenticated and pending sessions. Manual private-link delivery works without an email provider. See [workflow, security, migration and data dictionary](STAFF.md).
+
+## Communication drafts and Slack alerts
+
+`src/communications.js` captures minimal outbox events in the same transaction as intake/creation, donations or owner changes; the Node server separately drains the queue. Admins manage encrypted Slack connection details, event switches and versioned message templates at `/admin/communications`. Customer contact opens editable email/text drafts in staff apps; no server-side customer sending occurs. See [COMMUNICATIONS.md](COMMUNICATIONS.md) for schema, privacy, setup and handoff. Staff review embeds recorded GPS through OpenStreetMap while keeping coordinates private to authenticated review.
+
+
+## Staff permissions and relationship scope
+
+[Roles and record access](ROLES.md) describes the incremental permission schema, fixed Admin bypass, custom roles/personal exceptions, read-only role preview, SQL-scoped CRM/donor/field reads, transactional authorization, named lead collaborators, internal donor directory and contact-permission-gated Slack onboarding. Server guards and queries enforce access independently of navigation. No new identity provider or framework is introduced.

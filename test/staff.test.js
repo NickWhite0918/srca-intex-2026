@@ -23,8 +23,8 @@ async function login(role = 'admin') {
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa');
   await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
-  const bootstrap = await agent.get('/api/field/bootstrap');
-  return { agent, token: bootstrap.body.csrf };
+  const home = await agent.get('/admin').expect(200);
+  return { agent, token: csrf(home.text) };
 }
 async function createInvite(session, extra = {}) {
   const page = await session.agent.post('/admin/staff/invitations').type('form').send({ ...invitation(extra), _csrf: session.token }).expect(200);

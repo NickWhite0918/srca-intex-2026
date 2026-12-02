@@ -6,8 +6,12 @@ const session = require('express-session');
 const { Pool } = require('pg');
 const PgStore = require('connect-pg-simple')(session);
 const { safeEqual } = require('./security');
+const access = require('./access');
+const { mountRelationships }=require('./routes/relationships');
+const { mountRoles } = require('./routes/roles');
 const { mountAuth } = require('./routes/auth');
 const { mountStaff } = require('./routes/staff');
+const { mountCommunications } = require('./routes/communications');
 const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountField } = require('./routes/field');
@@ -22,11 +26,11 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '../views'));
   app.use((req, res, next) => {
-    res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
+    res.locals.can = () => false; res.locals.rolePreview = null; res.locals.user = null; res.locals.csrf = ''; res.locals.path = req.path;
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     next();
   });
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'frame-src': ["'self'", 'https://www.openstreetmap.org'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
   app.get('/readyz', async (req, res) => {
     try { await db.raw('SELECT 1'); res.json({ status: 'ready' }); }
@@ -58,10 +62,18 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
   app.use(express.json({ limit: '96kb' }));
   app.use(async (req, res, next) => {
     try {
-      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version').where({ id: req.session.userId, active: true }).first() : null;
+      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version', 'permission_override').where({ id: req.session.userId, active: true }).first() : null;
       if (req.user && req.user.auth_version !== (req.session.authVersion || 1)) req.user = null;
       if (!req.user) delete req.session.userId;
       req.session.csrf ||= crypto.randomBytes(32).toString('hex');
+      req.user = await access.load(db, req.user);
+      req.realUser = req.user;
+      if(req.realUser?.role==='admin' && req.session.rolePreview){
+        const role=await db('staff_roles').where({slug:req.session.rolePreview}).first();
+        if(role){req.user={...req.realUser,role:role.slug,role_name:role.name,permissions:role.permissions,permission_override:null,readOnlyPreview:true};res.locals.rolePreview=role.name;}
+        else delete req.session.rolePreview;
+      }
+      res.locals.can = key => access.can(req.user,key);
       res.locals.user = req.user;
       res.locals.csrf = req.session.csrf;
       res.locals.path = req.path;
@@ -70,12 +82,18 @@ function createApp({ config, db, external = createExternal({ log: entry => conso
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !safeEqual(req.get('X-CSRF-Token') || req.body?._csrf, req.session.csrf)) {
         return req.path.startsWith('/api/') ? res.status(403).json({ error: req.path.startsWith('/api/crm/') ? 'Refresh your CRM session and review the latest board before trying again.' : 'Refresh your session before trying again. Your saved entries are safe.' }) : res.status(403).render('message', { title: 'Please refresh', message: 'This form has expired. Go back, refresh the page, and try again.' });
       }
+      if(req.user?.readOnlyPreview && ((!['GET','HEAD','OPTIONS'].includes(req.method) && !['/admin/roles/preview/stop','/logout'].includes(req.path)) || req.path==='/admin/contacts/export')){
+        return req.path.startsWith('/api/') ? res.status(403).json({error:'Role preview is read-only. Exit preview to make changes.'}) : res.status(403).render('message',{title:'Read-only role preview',message:'Exit role preview before saving changes.'});
+      }
       next();
     } catch (error) { next(error); }
   });
   const storage = createStorage(config);
   mountAuth(app, { db, config });
+  mountRoles(app, { db });
+  mountRelationships(app, { db });
   mountStaff(app, { db, config });
+  mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
   mountAdmin(app, { db, config, external });
   mountField(app, { db, config, storage });

@@ -1,2 +1,4 @@
 .staff-nav a[aria-current="page"]{font-weight:800;text-decoration-thickness:3px;background:#d4e1f5;border-radius:4px;padding:3px 7px}
 .review-location{margin:20px 0;padding:16px;background:#eaf1fa;border-radius:8px}.review-location p{margin:8px 0 0;font-size:13px}
+
+.review-map{display:block;width:100%;height:340px;border:1px solid #b7c9df;border-radius:8px}.crm-card{cursor:pointer}.crm-contact-info{border-top:1px solid #dce4ef;border-bottom:1px solid #dce4ef;padding:8px 0;margin:10px 0}.crm-contact-info p{margin:2px 0;overflow-wrap:anywhere}.message-template{border-top:1px solid #dce4ef;padding:16px 0}.message-template summary{font-weight:700;cursor:pointer;margin-bottom:12px}.notification-status{border-top:1px solid #dce4ef;padding:16px 0}.notification-status h3{font-size:1.15rem}#message-drafts{margin-bottom:24px}#message-drafts select{margin-bottom:14px}#draft-composer label{margin-top:16px}@media(max-width:700px){.review-map{height:280px}}
