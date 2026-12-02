@@ -20,25 +20,40 @@ beforeEach(async()=>{
 });
 after(async()=>{await store?.close();await db?.destroy();});
 
-test('consolidated admin pages preserve direct access guards and isolate content/settings tabs',async()=>{
+test('compact work pages combine tools without expanding role visibility',async()=>{
  const admin=await login('admin'),field=await login('field'),alice=await login('alice'),content=await login('content');
- const settings=await admin.agent.get('/admin/communications?section=settings').expect(200);
- assert.match(settings.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(settings.text,/class="message-template"/);
- const templates=await admin.agent.get('/admin/communications?section=templates').expect(200);
- assert.match(templates.text,/class="message-template"/);assert.doesNotMatch(templates.text,/Private Slack incoming webhook URL/);
- assert.match((await admin.agent.get('/admin/staff?section=invitations')).text,/Create invitation link/);
- assert.doesNotMatch((await admin.agent.get('/admin/staff')).text,/Create invitation link/);
- for(const section of ['pages','photos','businesses','stories']){
-  const page=await content.agent.get('/admin/content?section='+section).expect(200);
-  assert.match(page.text,new RegExp('aria-labelledby="'+section+'-heading"'));
-  for(const other of ['pages','photos','businesses','stories'].filter(s=>s!==section))assert.doesNotMatch(page.text,new RegExp('aria-labelledby="'+other+'-heading"'));
- }
- for(const session of [field,alice,content])for(const url of ['/admin/staff?section=invitations','/admin/roles','/admin/audit','/admin/communications?section=settings','/admin/communications?section=templates'])await session.agent.get(url).expect(403);
- for(const status of ['pending','approved','rejected'])await field.agent.get('/admin/entries?status='+status).expect(200);
- await field.agent.get('/admin/conflicts').expect(403);await alice.agent.get('/admin/team-chat').expect(200);
- await content.agent.get('/admin/team-chat').expect(403);
- const save=await admin.agent.post('/admin/communications/templates/donor').type('form').send({_csrf:admin.token,version:0,subject:'',email_body:'',sms_body:''}).expect(400);
- assert.match(save.text,/class="message-template"/);assert.doesNotMatch(save.text,/Private Slack incoming webhook URL/);
+ const guide=await admin.agent.get('/admin/guide').expect(200);assert.match(guide.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(guide.text,/class="template-editor"/);
+ const donor=await admin.agent.get('/admin/contacts').expect(200);assert.match(donor.text,/class="template-editor"/);assert.doesNotMatch(donor.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(donor.text,/workspace-tabs/);
+ const team=await admin.agent.get('/admin/team').expect(200);assert.match(team.text,/id="invite-dialog"/);assert.match(team.text,/class="team-columns"/);assert.match(team.text,/class="compact-role"/);await admin.agent.get('/admin/review').expect(200);
+ const leadTeam=await alice.agent.get('/admin/team').expect(200);assert.match(leadTeam.text,/Lead team Slack/);assert.doesNotMatch(leadTeam.text,/id="invite-dialog"|class="team-columns"|id="roles"/);
+ for(const section of ['pages','photos','businesses','stories']){const page=await content.agent.get('/admin/content?section='+section).expect(200);assert.equal((page.text.match(/<table/g)||[]).length,1);assert.match(page.text,/name="section"/);}
+ for(const session of [field,alice,content])for(const url of ['/admin/staff','/admin/roles','/admin/audit','/admin/communications?section=settings','/admin/communications?section=templates'])await session.agent.get(url).expect(403);
+ await field.agent.get('/admin/team').expect(403);await content.agent.get('/admin/team').expect(403);
+ for(const status of ['pending','approved','rejected'])await field.agent.get('/admin/review?status='+status).expect(200);
+ await field.agent.get('/admin/review?status=conflict').expect(403);
+ const save=await admin.agent.post('/admin/communications/templates/donor').type('form').send({_csrf:admin.token,version:0,subject:'',email_body:'',sms_body:''}).expect(400);assert.match(save.text,/class="template-editor"/);assert.doesNotMatch(save.text,/Private Slack incoming webhook URL/);
+});
+
+test('single-capability roles keep directory, transaction, CRM and team data separate on shared pages',async()=>{
+ const id=crypto.randomUUID();await db('contacts').insert({id,email:'private-directory@example.test',display_name:'DirectoryOnly',country:'Test',type:'donor',status:'New',owner_id:users.field.id});
+ await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'donors.view':true})});
+ const directory=await login('field');const page=await directory.agent.get('/admin/contacts').expect(200);assert.doesNotMatch(page.text,/DirectoryOnly|private-directory@example.test|id="crm-board-region"|id="templates"/);await directory.agent.get('/admin/contacts/'+id).expect(403);await directory.agent.get('/admin/team').expect(403);
+ await db('donations').insert({id:crypto.randomUUID(),stripe_session_id:'cs_test_capability',frequency:'once',amount_cents:1234,currency:'usd',contact_id:id,livemode:true});
+ await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'donations.view':true})});
+ const gifts=await login('field');const transactions=await gifts.agent.get('/admin/contacts').expect(200);assert.doesNotMatch(transactions.text,/12.34|DirectoryOnly|id="crm-board-region"|id="templates"/);await gifts.agent.get('/api/crm/board').expect(403);
+ await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'crm.contact':true})});const slack=await login('field');assert.doesNotMatch((await slack.agent.get('/admin/team').expect(200)).text,/class="team-columns"|Private invitation link|Private Slack incoming webhook/);await slack.agent.get('/admin/contacts').expect(403);
+});
+
+test('confirmed gifts create New leads, select thank-you drafts and preserve repeat ownership/history',async()=>{
+ const {recordDonation}=require('../src/donations'),messages=require('../src/communications');
+ const first=await crm.saveContact(db,users.admin,null,{...lead('GiftLead',users.alice.id),status:'In conversation'});
+ const gift=(suffix,email)=>({id:'cs_test_compact'+suffix,status:'complete',payment_status:'paid',mode:'payment',amount_total:1500,currency:'usd',livemode:true,customer_details:{name:'Synthetic donor',...(email?{email}:{}),address:{country:'SB'}}});
+ const one=await recordDonation(db,gift('One',' GIFTLEAD@EXAMPLE.TEST '));assert.equal(one.contact_id,first.id);let c=await db('contacts').where({id:first.id}).first();assert.equal(c.status,'In conversation');assert.equal(c.owner_id,users.alice.id);assert.equal((await messages.drafts(db,c)).type,'donation');
+ await crm.setArchived(db,users.admin,c.id,c.version,true);await recordDonation(db,gift('Two','giftlead@example.test'));c=await db('contacts').where({id:c.id}).first();assert.equal(c.status,'New');assert.equal(c.archived_at,null);assert.equal(c.owner_id,users.alice.id);assert.equal((await db('donations').where({contact_id:c.id})).length,2);
+ const notes=(await db('contact_notes').where({contact_id:c.id})).length;await recordDonation(db,gift('Two','giftlead@example.test'));assert.equal((await db('contact_notes').where({contact_id:c.id})).length,notes);
+ const newGift=await recordDonation(db,gift('New','new-gift@example.test'));assert.equal((await db('contacts').where({id:newGift.contact_id}).first()).status,'New');
+ const unidentified=await recordDonation(db,gift('Unknown',null));const unknown=await db('contacts').where({id:unidentified.contact_id}).first();assert.equal(unknown.email,null);assert.equal(unknown.status,'New');assert.equal((await messages.drafts(db,unknown)).emailEnabled,false);
+ const alice=await login('alice');const board=await alice.agent.get('/admin/contacts').expect(200);assert.match(board.text,/class="giving-summary"/);assert.match(board.text,/GiftLead/);assert.doesNotMatch(board.text,/new-gift@example.test/);
 });
 
 test('role deletion reviews reassignment, rejects races and protects Admin; restore does not revive invitations',async()=>{

@@ -1,30 +1,32 @@
-# Staff workspace navigation
+# Compact admin work pages
 
-The admin workspace groups related tools behind section links and server-rendered page tabs. Public navigation and the installable field app are unchanged. Existing URLs continue to work; no schema migration is required.
+Nick clarified on December 2, 2026 that consolidation means fewer work surfaces, not a second row of page tabs. Public content and the installable field app are unchanged. Business pitches stays separate by his explicit choice.
 
-| Section | Pages/tabs | Existing access checks |
+| Main page | Work on this page | Existing permissions |
 |---|---|---|
-| Overview | Scoped metrics and links to permitted sections | Signed-in staff |
-| CRM & relationships | Pipeline, All contacts, Donors & partners, Donations | `crm.view`, `donors.view`, `donations.view` independently |
-| Field operations | All entries, Pending review, Approved, Rejected, Sync conflicts, Open field app | Entries/app: `field.view`; conflicts: `field.conflicts` |
-| Business pitches | Pitches and individual reviews | `pitches.view`; review actions retain `pitches.edit` |
-| Site content | Pages, Photos, Businesses, Stories | `content.view`; existing edit/publish checks remain |
-| Communications | Message templates, Alert delivery, Lead team Slack | Templates/delivery: Admin; Slack: `crm.contact` |
-| Team & access | People, Invitations, Roles & access | Admin only |
-| Settings & activity | Connections & defaults, Audit history, Handoff | Admin only |
-| Team resources | Project resources / repository guides | `roadmap.view` |
+| Overview | Scoped totals and shortcuts | Signed-in staff |
+| Donor & Partners | Pipeline/list switch beside search/type/status/pillar/owner, donor/repeat filters, giving summaries, collapsed transaction history, compact editable message templates | CRM records still require crm.view and record scope; directory/gifts retain donors.view/donations.view; templates and CSV remain Admin-only |
+| Review | One paginated table of field entries and sync conflicts, with status/search filters | field.view and field.conflicts are enforced independently; review/resolve actions retain their existing guards |
+| Field app | Separate installable offline capture/sync | Existing field.view/field.submit checks |
+| Business pitches | Existing pitch workflow | pitches.view/pitches.edit |
+| Site content | One table with Pages/Photos/Businesses/Stories selector | content.view; existing edit/publish/consent rules |
+| Team | Compact staff cards in role columns, invitation dialog, outstanding invitations and expandable role editors; plain Slack joining links | Staff/invitations/roles remain Admin-only; crm.contact staff see only Slack guidance, never the staff directory or role controls |
+| Guide & settings | How the system works, connection/draft defaults, Slack troubleshooting, handoff and audit | Existing roadmap.view; private configuration, delivery attempts, audit and handoff controls remain Admin-only |
 
-`src/admin-navigation.js` builds a permission-filtered navigation model. An empty section is hidden and its link opens its first permitted page. This supports custom roles and personal exceptions without assuming that a staff member can see every page in a section. Tabs are ordinary links with current-page styling; they work without JavaScript and remain keyboard accessible. CRM board/list links preserve current filters. Field status tabs filter the existing record-scoped query before its existing 200-row limit.
+Empty navigation destinations are hidden. Combining a page never grants record/action access. A role without crm.view still cannot bypass the existing CRM record-scope guard through directory or donation panels. Admin remains immutable. No role, personal exception, owner, collaborator or staff status is reassigned by this release.
 
-Navigation does not grant access. Route guards, SQL record scope, mutation services, CSRF, Admin protection and role preview remain authoritative and unchanged. No roles, staff assignments or permissions are updated. The Settings and Communications tabs reuse the existing Admin-only communication endpoints, including their validation, version checks and error postbacks. Slack invitation/channel guidance stays restricted to Contact leads permission. Website membership still does not grant Slack membership.
+New contact, CSV, archived records and the small Team/Slack shortcut live at the bottom of Donor & Partners. Board/list changes retain the entered filters. Transaction history has its own pagination and retains live/test distinctions and totals; live-only giving is shown on cards. Message templates remain editable, version-checked drafts, not automatic customer delivery. Connection settings are only in Guide & settings.
 
-Content and staff lists now render the selected tab rather than every section in one long page. The staff invitation result still appears immediately after creating/replacing a private link. Content detail/edit/history pages keep their existing URLs and highlight the matching content category. Embedded content editors keep their compact layout.
+Legacy index URLs render the same consolidated surface behind their original access guards, so old bookmarks and staff links keep working without restoring separate subpages. Detail/edit/confirmation URLs remain for individual records and reviewed mutations. Native dialogs support Escape/focus behavior; invitation errors reopen the dialog without exposing credentials. Role changes and staff access changes still require their existing confirmation steps.
 
-## Demo and checks
+## Donation leads and migration
 
-1. Sign in as Admin, open CRM & relationships, and switch among Pipeline, All contacts, Donors & partners and Donations.
-2. Open Team & access → Invitations to create a private link; use People for account management and Roles & access for permissions.
-3. Preview Field worker: only permitted sections/tabs remain, Slack/CRM/staff management remain hidden, and direct restricted URLs still deny access. Exit preview to restore Admin.
-4. Open Site content → Photos or Stories. Connections and Slack invitation configuration are in Settings & activity → Connections & defaults; message wording and delivery attempts are in Communications.
+Migration 202612020001_donation_leads makes contacts.email nullable for verified payment events that omit an email, and links any historical unlinked donations to leads. Present primary emails remain normalized and unique. No fake email is invented and unidentified people are not guessed to match one another. Manual contact forms still ask for a valid primary email; add verified details before attempting an email draft. The migration does not change existing staff access, contact owners, existing pipeline stages or inquiry/consent history.
 
-Focused automated checks cover preset/single-permission navigation, existing record restrictions, direct URL denials, tab rendering, validation-error tab context, and signed-in Chromium/iPhone WebKit navigation and role preview. Use a dedicated `_test` database with `node --test --test-concurrency=1 test/admin-navigation.test.js test/access.test.js` and `npm run test:admin-browser`. Browser emulation does not replace physical-device acceptance. No database migration or new dependency is needed.
+New confirmed gifts create New donor leads and choose the existing editable donation thank-you template. Repeat gifts match normalized primary email, preserve owner/history and active pipeline stage, and reopen archived leads in New. Gift recording remains idempotent by Stripe session ID. Historical matched records retain their current stage. An unidentified gift gets its own linked lead; anonymous repeat identity cannot be inferred reliably. The nullable change's down migration deliberately fails if unidentified donors remain, rather than deleting them.
+
+## Verification and demo
+
+Use a dedicated _test database. Focused checks cover shared-page permission boundaries, direct URL denials, giving/record scope, donor matching and reopening, missing-email leads, migration/schema preservation, templates and publishing. The compact browser walkthrough covers desktop Chromium and iPhone WebKit, the view radio controls, single content table, invitation dialog, grouped cards and Field worker role preview. Physical-phone acceptance is separate.
+
+Demo: Donor & Partners → List/Board beside the filters → expand Donation history or Message templates. Review → choose Pending/Approved/Rejected/Sync conflicts without leaving the work surface. Site content → change Content type. Team → Invite staff → Escape; expand a role at the bottom. Guide & settings → connection defaults / Slack troubleshooting / handoff. No real account, donor or payment is used for automated tests.

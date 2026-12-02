@@ -373,7 +373,7 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
     const mfa = await staff.get('/login/mfa').expect(200);
     await staff.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(users.viewer.email, users.viewer.secret).generate() }).expect(302);
     const list = (await staff.get('/admin/donations').expect(200)).text;
-    assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test-mode gifts \(2\)/);
+    assert.match(list, /\$125/); assert.match(list, /Generous Giver/); assert.match(list, /Test mode: \$125 · 2 gifts, no real money/);
     assert.match((await staff.get('/admin').expect(200)).text, /given online/);
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });

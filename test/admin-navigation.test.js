@@ -1,55 +1,35 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const ejs = require('ejs');
-const path = require('node:path');
 const { navigation } = require('../src/admin-navigation');
 const { CATALOG, PRESETS, can } = require('../src/access');
 
-test('group entry links and every rendered tab respect existing preset and individual permissions', async () => {
+test('compact navigation only offers work pages permitted by existing roles and personal exceptions', () => {
   const users = [null, ...Object.entries(PRESETS).map(([role, preset]) => ({ role, permissions: preset.permissions })),
-    ...Object.keys(CATALOG).map(key => ({ role: 'custom', permissions: { [key]: true } })),
-    { role: 'custom', permissions: {} }];
+    ...Object.keys(CATALOG).map(key => ({ role: 'custom', permissions: { [key]: true } })), { role: 'custom', permissions: {} }];
   for (const user of users) {
-    const nav = navigation(user, '/admin');
-    for (const group of nav.groups) {
-      assert.ok(group.tabs.length);
-      assert.equal(group.href, group.tabs[0].href);
-      for (const tab of group.tabs) {
-        const url = new URL(tab.href, 'https://example.test');
-        const permission = url.pathname === '/admin/contacts' ? 'crm.view' :
-          url.pathname === '/admin/donors' ? 'donors.view' : url.pathname === '/admin/donations' ? 'donations.view' :
-            url.pathname === '/admin/entries' || url.pathname === '/field/' ? 'field.view' :
-              url.pathname === '/admin/conflicts' ? 'field.conflicts' : url.pathname === '/admin/content' ? 'content.view' :
-                url.pathname === '/admin/pitches' ? 'pitches.view' : url.pathname === '/admin/team-chat' ? 'crm.contact' :
-                  url.pathname === '/admin/roadmap' ? 'roadmap.view' : 'admin';
-        assert.equal(permission === 'admin' ? user?.role === 'admin' : can(user, permission), true, tab.href);
-      }
-    }
-    if (user) {
-      for (const [url, label, permitted] of [['/admin/team-chat', 'Lead team Slack', can(user, 'crm.contact')], ['/admin/roles', 'Roles &amp; access', user.role === 'admin']]) {
-        const html = await ejs.renderFile(path.join(__dirname, '../views/partials/admin-navigation.ejs'), {
-          adminNavigation: navigation, user, path: url, csrf: 'synthetic', adminQuery: {}, can: key => can(user, key), rolePreview: null,
-        });
-        assert.equal(html.includes(label), permitted);
-      }
-    }
+    const pages = navigation(user, '/admin').groups;
+    const permitted = href => {
+      if(href==='/admin/contacts')return ['crm.view','donors.view','donations.view'].some(key=>can(user,key));
+      if(href==='/admin/review')return ['field.view','field.conflicts'].some(key=>can(user,key));
+      if(href==='/field/')return can(user,'field.view');
+      if(href==='/admin/pitches')return can(user,'pitches.view');
+      if(href==='/admin/content')return can(user,'content.view');
+      if(href==='/admin/team')return can(user,'crm.contact');
+      if(href==='/admin/guide')return can(user,'roadmap.view');
+      throw Error('Unexpected page '+href);
+    };
+    for(const page of pages){assert.ok(permitted(page.href),page.href);assert.deepEqual(page.tabs,[]);}
+    for(const href of ['/admin/contacts','/admin/review','/field/','/admin/pitches','/admin/content','/admin/team','/admin/guide'])
+      assert.equal(pages.some(page=>page.href===href),Boolean(permitted(href)),href);
   }
 });
 
-test('active section follows content, staff, CRM filters and communication postback contexts', () => {
-  const user = { role: 'admin' };
-  const active = (url, kind) => { const u = new URL(url, 'https://example.test'); const nav = navigation(user, u.pathname, Object.fromEntries(u.searchParams), kind); return [nav.current?.label, nav.current?.tabs.find(t => t.active)?.label]; };
-  assert.deepEqual(active('/admin/contacts?view=list&q=Lee&owner=unassigned'), ['CRM & relationships', 'All contacts']);
-  const crm = navigation(user, '/admin/contacts', { view: 'board', q: 'Lee & Co', archive: 'archived', owner: 'unassigned' });
-  assert.match(crm.current.tabs[1].href, /q=Lee\+%26\+Co/);
-  assert.match(crm.current.tabs[1].href, /archive=archived/);
-  assert.deepEqual(active('/admin/content?section=stories'), ['Site content', 'Stories']);
-  assert.deepEqual(active('/admin/content/synthetic', 'photo'), ['Site content', 'Photos']);
-  assert.deepEqual(active('/admin/entries?status=pending'), ['Field operations', 'Pending review']);
-  assert.deepEqual(active('/admin/staff?section=invitations'), ['Team & access', 'Invitations']);
-  assert.deepEqual(active('/admin/staff/invitations/synthetic/replace'), ['Team & access', 'Invitations']);
-  assert.deepEqual(active('/admin/communications?section=settings'), ['Settings & activity', 'Connections & defaults']);
-  assert.deepEqual(active('/admin/communications/settings'), ['Settings & activity', 'Connections & defaults']);
-  assert.deepEqual(active('/admin/communications/templates/donor'), ['Communications', 'Message templates']);
-  assert.deepEqual(active('/admin/communications/notifications/synthetic/retry'), ['Communications', 'Alert delivery']);
+test('legacy deep links and postbacks highlight the consolidated work page', () => {
+  const active = url => { const u=new URL(url,'https://example.test');return navigation({role:'admin'},u.pathname,Object.fromEntries(u.searchParams)).current?.label; };
+  for(const url of ['/admin/contacts?view=list','/admin/donors','/admin/donations','/admin/communications/templates/donor'])assert.equal(active(url),'Donor & Partners');
+  for(const url of ['/admin/review?status=conflict','/admin/entries/synthetic','/admin/conflicts/synthetic'])assert.equal(active(url),'Review');
+  for(const url of ['/admin/team','/admin/staff/synthetic/review','/admin/roles/new','/admin/team-chat'])assert.equal(active(url),'Team');
+  for(const url of ['/admin/guide','/admin/roadmap','/admin/audit','/admin/communications/settings'])assert.equal(active(url),'Guide & settings');
+  assert.equal(active('/admin/content?section=photos'),'Site content');
+  assert.equal(active('/admin/pitches'),'Business pitches');
 });

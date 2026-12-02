@@ -5,4 +5,3 @@
   </div>
   <nav class="workspace-sections" aria-label="Staff sections"><a href="/admin"<%- path === '/admin' ? ' aria-current="page"' : '' %>>Overview</a><% for(const group of workspaceNav.groups){ %><a href="<%= group.href %>"<%- group.active ? ' aria-current="location"' : '' %>><%= group.label %></a><% } %></nav>
 </header>
-<% if(workspaceNav.current){ %><div class="workspace-context"><p class="workspace-label"><%= workspaceNav.current.label %></p><nav class="workspace-tabs" aria-label="<%= workspaceNav.current.label %> pages"><% for(const tab of workspaceNav.current.tabs){ %><a href="<%= tab.href %>"<%- tab.active ? ' aria-current="page"' : '' %>><%= tab.label %></a><% } %></nav></div><% } %>

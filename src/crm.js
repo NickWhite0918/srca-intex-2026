@@ -4,7 +4,13 @@ const { audit } = require('./security');
 const { enqueue } = require('./communications');
 const access=require('./access');
 async function authorize(tx,actor,id,key='crm.edit',write=true){const current=await access.current(tx,actor);if(!access.can(current,key))throw fail('Your role does not allow this action.',403);if(id)await access.contactAccess(tx,current,id,write,key);return current;}
-async function decorate(db,rows,actor){if(!actor)return rows;const grants=await db('contact_access').where({staff_id:actor.id,access:'edit'}).whereIn('contact_id',rows.map(r=>r.id)).pluck('contact_id');return rows.map(r=>({...r,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id))}));}
+async function decorate(db,rows,actor){
+  if(!actor)return rows;
+  const grants=await db('contact_access').where({staff_id:actor.id,access:'edit'}).whereIn('contact_id',rows.map(r=>r.id)).pluck('contact_id');
+  const showGiving=access.can(actor,'donors.view')||access.can(actor,'donations.view');
+  const gifts=showGiving&&rows.length?await db('donations').whereIn('contact_id',rows.map(r=>r.id)).where({livemode:true}).groupBy('contact_id').select('contact_id').count('* as count').sum('amount_cents as cents').max('received_at as latest'):[];
+  return rows.map(r=>{const gift=gifts.find(g=>g.contact_id===r.id);return {...r,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),giving:showGiving?{count:Number(gift?.count||0),cents:access.can(actor,'donations.view')?Number(gift?.cents||0):null,latest:gift?.latest||null}:null};});
+}
 const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
 const PAGE_SIZE = 50;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -19,7 +25,8 @@ function version(value) {
 }
 function filtersFrom(query) {
   const filters = { q: v.text(query.q || '', 'search', 200, false), type: query.type || '', status: query.status || '',
-    pillar: query.pillar || '', owner: query.owner || '', archive: query.archive === 'archived' ? 'archived' : 'active' };
+    pillar: query.pillar || '', relationship: query.relationship || '', owner: query.owner || '', archive: query.archive === 'archived' ? 'archived' : 'active' };
+  if(filters.relationship)v.choice(filters.relationship,['supporters','repeat'],'relationship filter');
   if (filters.type) v.choice(filters.type, v.types, 'contact type');
   if (filters.status) v.choice(filters.status, STAGES, 'status');
   if (filters.pillar) v.choice(filters.pillar, v.pillars, 'pillar');
@@ -35,6 +42,8 @@ function filtered(db, filters, actor) {
   let query = db('contacts as c');
   if(actor)access.scopeContacts(query,db,actor);
   query = filters.archive === 'archived' ? query.whereNotNull('c.archived_at') : query.whereNull('c.archived_at');
+  if(filters.relationship==='supporters')query.where(function(){this.whereIn('c.type',['donor','funder']).orWhere('c.status','Partner/Donor');if(actor&&(access.can(actor,'donors.view')||access.can(actor,'donations.view')))this.orWhereExists(db('donations as d').select(db.raw('1')).whereRaw('d.contact_id=c.id'));});
+  if(filters.relationship==='repeat'){if(actor&&!access.can(actor,'donors.view')&&!access.can(actor,'donations.view'))throw fail('Your role cannot view giving history.',403);query.whereRaw('(SELECT count(*) FROM donations d WHERE d.contact_id=c.id AND d.livemode=true)>=2');}
   if (filters.type) query.where('c.type', filters.type);
   if (filters.status) query.where('c.status', filters.status);
   if (filters.owner === 'unassigned') query.whereNull('c.owner_id');

@@ -4,6 +4,7 @@ const v = require('../validation');
 const communications = require('../communications');
 const relationships=require('../relationships');
 const access=require('../access');
+const pages=require('../admin-pages');
 const allStaff = access.requirePermission('crm.view');
 const editors = access.requirePermission('crm.edit');
 function csvCell(value) {
@@ -19,11 +20,7 @@ function context(req, filters = crm.filtersFrom(req.query)) {
 }
 const renderHtml = (res, template, values) => new Promise((resolve, reject) => res.render(template, values, (error, html) => error ? reject(error) : resolve(html)));
 function mountCRM(app, { db }) {
-  app.get('/admin/contacts', allStaff, async (req, res) => {
-    const locals = context(req), page = crm.pageFrom(req.query.page);
-    const data = locals.view === 'list' ? await crm.contactPage(db, locals.filters, page, req.user) : await crm.boardData(db, locals.filters, req.user);
-    res.render('admin/contacts', { ...locals, ...data, title: 'CRM pipeline', staff: await staffList(db) });
-  });
+  app.get('/admin/contacts', pages.anyPermission('crm.view','donors.view','donations.view'), async (req,res)=>res.render('admin/contacts',await pages.donorPage(db,req.user,req.query)));
   app.get('/api/crm/board', allStaff, async (req, res) => {
     const locals = context(req);
     const data = await crm.boardData(db, locals.filters, req.user);

@@ -128,14 +128,14 @@ async function recordDonation(db, session) {
     const row = { id: crypto.randomUUID(), stripe_session_id: session.id, stripe_reference: session.subscription || session.payment_intent || null, frequency, amount_cents: session.amount_total, currency: (session.currency || 'usd').toLowerCase(), donor_name: name, donor_email: email, livemode: Boolean(session.livemode) , designation: typeof session.metadata?.designation === 'string' && session.metadata.designation.trim() ? session.metadata.designation.trim().slice(0, 120) : null };
     const [inserted] = await tx('donations').insert(row).onConflict('stripe_session_id').ignore().returning('*');
     if (!inserted) return tx('donations').where({ stripe_session_id: session.id }).first();
-    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      const created = await tx('contacts').insert({ id: crypto.randomUUID(), email, display_name: name || email, country: session.customer_details?.address?.country || 'Not given', type: 'donor', status: 'Partner/Donor' }).onConflict('email').ignore().returning('id');
-      const contact = await tx('contacts').where({ email }).first();
-      await tx('contact_notes').insert({ id: crypto.randomUUID(), contact_id: contact.id, author_id: null, body: `Gave ${amount}${frequency === 'monthly' ? ' monthly' : ' (one time)'}${inserted.designation ? ` to sponsor: ${inserted.designation}` : ''} online through Stripe${session.livemode ? '' : ' (test mode, no real money)'}.` });
-      await tx('donations').where({ id: inserted.id }).update({ contact_id: contact.id });
-      inserted.contact_id = contact.id;
-      if (created.length) await enqueue(tx, 'lead', contact.id, contact.id);
-    }
+    const matchingEmail=email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:null;
+    const newLead={id:crypto.randomUUID(),email:matchingEmail,display_name:name||matchingEmail||'Online donor',country:session.customer_details?.address?.country||'Not given',type:'donor',status:'New'};
+    const created=matchingEmail?await tx('contacts').insert(newLead).onConflict('email').ignore().returning('id'):await tx('contacts').insert(newLead).returning('id');
+    const contact=matchingEmail?await tx('contacts').where({email:matchingEmail}).forUpdate().first():await tx('contacts').where({id:created[0].id}).first();
+    if(!created.length)await tx('contacts').where({id:contact.id}).update({...(contact.archived_at?{archived_at:null,archived_by:null,status:'New'}:{}),version:tx.raw('version+1'),updated_at:tx.fn.now()});
+    await tx('contact_notes').insert({id:crypto.randomUUID(),contact_id:contact.id,author_id:null,body:'Gave '+amount+(frequency==='monthly'?' monthly':' (one time)')+(inserted.designation?' to sponsor: '+inserted.designation:'')+' online through Stripe'+(session.livemode?'':' (test mode, no real money)')+'.'});
+    await tx('donations').where({id:inserted.id}).update({contact_id:contact.id});inserted.contact_id=contact.id;
+    if(created.length)await enqueue(tx,'lead',contact.id,contact.id);
     await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode, designation: inserted.designation });
     await enqueue(tx, 'donation', inserted.id, inserted.contact_id);
     return inserted;

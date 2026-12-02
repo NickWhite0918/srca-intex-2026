@@ -71,13 +71,15 @@ async function saveTemplate(db, actor, type, input) {
 async function drafts(db, contact, selectedType) {
   const settings = await db('communication_settings').where({ id: 1 }).first();
   if (!settings) return null;
-  const type = TYPES.includes(selectedType) ? selectedType : contact.type;
+  const [gift,inquiry]=await Promise.all([db('donations').where({contact_id:contact.id}).orderBy('received_at','desc').first(),db('inquiries').where({contact_id:contact.id}).orderBy('created_at','desc').first()]);
+  const initialType=gift&&(!inquiry||new Date(gift.received_at)>=new Date(inquiry.created_at))?'donation':contact.type;
+  const type = TYPES.includes(selectedType) ? selectedType : initialType;
   const template = await db('message_templates').where({ type }).first();
   if (!template) return null;
   const owner = contact.owner_id ? await db('staff_users').select('display_name').where({ id: contact.owner_id }).first() : null;
   const values = { name: contact.display_name, organization: contact.organization || 'your organization', owner_name: owner?.display_name || 'The SRCA team', signature: settings.signature, lead_type: contact.type };
   return { type, types: TYPES, subject: fill(template.subject, values).replace(/[\r\n]/g, ' '), email: fill(template.email_body, values), sms: fill(template.sms_body, values),
-    emailEnabled: settings.email_drafts_enabled && contact.email_drafts_enabled, smsEnabled: settings.sms_drafts_enabled && contact.sms_drafts_enabled,
+    emailEnabled: Boolean(contact.email) && settings.email_drafts_enabled && contact.email_drafts_enabled, smsEnabled: settings.sms_drafts_enabled && contact.sms_drafts_enabled,
     phone: phoneNumber(contact.phone), ownerName: owner?.display_name || 'Unassigned' };
 }
 async function enqueue(tx, kind, entityId, contactId = null, discriminator = '') {
