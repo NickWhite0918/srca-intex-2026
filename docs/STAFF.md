@@ -68,3 +68,12 @@ Migration `202612010013_staff_password_resets` adds `staff_password_resets`: UUI
 ## Compact Team workspace
 
 Team now combines staff cards grouped in role columns, the Invite staff dialog, outstanding invitations and expandable role editors. Account management and password resets expand inside each compact card. Existing review/confirmation endpoints still govern every change; Admin cannot be reduced or deleted. Lead-contact staff can open Team for plain Slack joining/channel links but receive no staff-directory, invitation, role or recovery data. Handoff and connection configuration moved to Guide & settings, retaining Admin-only access. No account is invited or reassigned by this layout change.
+
+## Forgot your password (self-service)
+
+Staff reset their own password from **Forgot your password?** on the sign-in page (`/login/forgot`): they enter their staff email and a current code from the authenticator app they already enrolled, then choose a new password (12–200 characters, entered twice). Finishing signs them in and signs every other device out (`auth_version`), and clears any sign-in lockout. No admin and no email are involved.
+
+- A wrong email, an account without an enrolled authenticator and a wrong or reused code all get the same message, so the page doesn't reveal which emails have accounts.
+- Each code works once (the same `mfa_last_counter` replay check as sign-in). Wrong codes count toward the same lock as wrong passwords (15 minutes after 10 failures), and the page is rate-limited.
+- The verified step lasts 10 minutes in the server session. Audit events: `staff.password_reset_verified`, `staff.password_reset_self`.
+- **Lost the authenticator?** Self-service can't help (it needs the code). An admin creates a reset link with **Also reset their authenticator** as before.
