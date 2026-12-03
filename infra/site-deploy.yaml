@@ -97,5 +97,10 @@ Resources:
                 Resource:
                   - arn:aws:rds:us-east-2:024505387065:db:srca-intex-core-database-pabofhkbdvvi
                   - arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-site-*
+              - Sid: TagSrcaDeploymentBackups
+                Effect: Allow
+                Action: rds:AddTagsToResource
+                Resource: arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-site-*
+                Condition: {StringEquals: {'aws:RequestedRegion': us-east-2}}
 Outputs:
   RoleArn: {Value: !GetAtt DeployRole.Arn}
