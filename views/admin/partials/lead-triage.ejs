@@ -1,0 +1,32 @@
+<%# AI triage suggestion for the latest inquiry (src/triage.js). Staff confirm or override it; overrides are logged. %>
+<% const tl = { type: { donor: 'Donor', funder: 'Funder', university: 'University', business: 'Business', volunteer: 'Volunteer', other: 'Other' }, pillar: { education: 'Education', 'basic-needs': 'Basic needs', 'job-creation': 'Job creation', none: 'General (no single focus)' }, value: { high: 'High', medium: 'Medium', low: 'Low' } };
+   const pct = n => Math.min(99, Math.round(Number(n) * 100)) + '%';
+   const reviewed = Boolean(triage.reviewed_at);
+   const pick = (finalValue, predicted) => reviewed ? finalValue : predicted;
+   const canReview = can('crm.edit') && canEditContact && !contact.archived_at && triageStaff; %>
+<section class="card lead-triage<%= triage.predicted_spam ? ' is-spam' : '' %>" id="triage" aria-labelledby="triage-heading">
+<div class="lead-triage-head"><h2 id="triage-heading"><%- ui('ui-admin-partials-lead-triage.heading', "AI triage suggestion") %></h2><% if (reviewed) { %><span class="tag approved"><%- ui('ui-admin-partials-lead-triage.reviewed', "Reviewed") %></span><% } else { %><span class="tag pending"><%- ui('ui-admin-partials-lead-triage.needs-review', "Needs review") %></span><% } %></div>
+<p class="muted"><%- ui('ui-admin-partials-lead-triage.intro', "Suggested from the latest inquiry by SRCA's built-in model. It's a starting point: confirm or change each item below. Changes are logged to measure accuracy.") %></p>
+<% if (locals.triageNotice === 'saved') { %><p class="lead-triage-notice" role="status"><%- ui('ui-admin-partials-lead-triage.saved', "Triage decision saved.") %></p><% } %>
+<% if (locals.triageNotice === 'saved-no-assign') { %><p class="lead-triage-notice" role="status"><%- ui('ui-admin-partials-lead-triage.saved-no-assign', "Triage decision saved. Your role can't assign leads, so ask a CRM manager to change the owner.") %></p><% } %>
+<% if (triage.predicted_spam) { %><p class="error"><strong><%- ui('ui-admin-partials-lead-triage.spam-warning', "Possible spam.") %></strong> <%= (triage.spam_reasons || []).join(' · ') %>. <%- ui('ui-admin-partials-lead-triage.spam-help', "Check the message before replying. If it is spam, confirm it below and archive the lead.") %></p><% } %>
+<dl class="details-list lead-triage-list">
+  <div><dt><%- ui('ui-admin-partials-lead-triage.type', "Type") %></dt><dd><%= tl.type[triage.predicted_type] %> <span class="muted">· <%= pct(triage.type_confidence) %> <%- ui('ui-admin-partials-lead-triage.confident', "confident") %></span></dd></div>
+  <div><dt><%- ui('ui-admin-partials-lead-triage.pillar', "Focus area") %></dt><dd><%= tl.pillar[triage.predicted_pillar] %> <span class="muted">· <%= pct(triage.pillar_confidence) %> <%- ui('ui-admin-partials-lead-triage.confident-2', "confident") %></span></dd></div>
+  <div><dt><%- ui('ui-admin-partials-lead-triage.value', "Likely value") %></dt><dd><%= tl.value[triage.predicted_value] %><% if ((triage.value_reasons || []).length) { %> <span class="muted">· <%= triage.value_reasons.join(', ') %></span><% } %></dd></div>
+  <div><dt><%- ui('ui-admin-partials-lead-triage.spam', "Spam check") %></dt><dd><%= triage.predicted_spam ? 'Possible spam' : 'Looks genuine' %> <span class="muted">· <%- ui('ui-admin-partials-lead-triage.spam-score', "score") %> <%= pct(triage.spam_score) %></span></dd></div>
+  <div><dt><%- ui('ui-admin-partials-lead-triage.owner', "Suggested owner") %></dt><dd><%= triage.suggested_owner_name || 'Nobody' %><% if (triage.owner_reason) { %> <span class="muted">· <%= triage.owner_reason %></span><% } %></dd></div>
+</dl>
+<% if (reviewed) { %><p class="muted lead-triage-reviewed"><%- ui('ui-admin-partials-lead-triage.reviewed-by', "Reviewed by") %> <%= triage.reviewer_name || 'a former staff member' %> · <%= formatDate(triage.reviewed_at) %>. <%- ui('ui-admin-partials-lead-triage.final', "Decision:") %> <%= tl.type[triage.final_type] %>, <%= tl.pillar[triage.final_pillar] %>, <%= tl.value[triage.final_value] %> <%- ui('ui-admin-partials-lead-triage.value-word', "value") %><%= triage.final_spam ? ', spam' : '' %>, <%= triage.final_owner_name || 'no owner' %>.</p><% } %>
+<% if (canReview) { %>
+<form method="post" action="/admin/contacts/<%= contact.id %>/triage/<%= triage.inquiry_id %>" class="lead-triage-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="form-grid">
+  <label><%- ui('ui-admin-partials-lead-triage.type-label', "Type") %><select name="type"><% for (const [value, label] of Object.entries(tl.type)) { %><option value="<%= value %>" <%= pick(triage.final_type, triage.predicted_type) === value ? 'selected' : '' %>><%= label %></option><% } %></select></label>
+  <label><%- ui('ui-admin-partials-lead-triage.pillar-label', "Focus area") %><select name="pillar"><% for (const [value, label] of Object.entries(tl.pillar)) { %><option value="<%= value %>" <%= pick(triage.final_pillar, triage.predicted_pillar) === value ? 'selected' : '' %>><%= label %></option><% } %></select></label>
+  <label><%- ui('ui-admin-partials-lead-triage.value-label', "Likely value") %><select name="value"><% for (const [value, label] of Object.entries(tl.value)) { %><option value="<%= value %>" <%= pick(triage.final_value, triage.predicted_value) === value ? 'selected' : '' %>><%= label %></option><% } %></select></label>
+  <label><%- ui('ui-admin-partials-lead-triage.owner-label', "Owner") %><select name="owner_id"><option value=""><%= t('ui-admin-partials-lead-triage.nobody', 'Nobody yet') %></option><% const ownerPick = reviewed ? triage.final_owner_id : (contact.owner_id || triage.suggested_owner_id); for (const person of triageStaff) { %><option value="<%= person.id %>" <%= ownerPick === person.id ? 'selected' : '' %>><%= person.display_name %><%= person.id === user.id ? ' (me)' : '' %></option><% } %></select></label>
+</div>
+<label class="check"><input type="checkbox" name="spam" value="yes" <%= pick(triage.final_spam, triage.predicted_spam) ? 'checked' : '' %>> <span><%- ui('ui-admin-partials-lead-triage.spam-label', "This inquiry is spam") %></span></label>
+<div class="actions"><button class="button small"><%= reviewed ? 'Update triage decision' : 'Save triage decision' %></button><span class="muted"><%- ui('ui-admin-partials-lead-triage.applies', "Saving updates the lead's type and owner to match.") %></span></div>
+</form><% } %>
+</section>

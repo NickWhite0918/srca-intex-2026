@@ -3,6 +3,7 @@ const crm = require('../crm');
 const v = require('../validation');
 const communications = require('../communications');
 const relationships=require('../relationships');
+const triage=require('../triage');
 const access=require('../access');
 const pages=require('../admin-pages');
 const allStaff = access.requirePermission('crm.view');
@@ -60,7 +61,7 @@ function mountCRM(app, { db }) {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
     const assignStaff=access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db):[];
     const ownerName=detail.contact.owner_id?(await db('staff_users').where({id:detail.contact.owner_id}).first('display_name'))?.display_name:null;
-    res.status(status).render('admin/contact', { ...extra, ...detail, assignStaff, ownerName, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], autoMessages:access.can(req.user,'crm.contact')&&await access.editable(db,req.user,detail.contact.id,'crm.contact')?await require('../customer-messages').page(db,req.user):null, autoHistory:await db('customer_message_outbox').where({contact_id:detail.contact.id}).select('id','channel','kind','status','created_at','last_error').orderBy('created_at','desc').limit(10), givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+    res.status(status).render('admin/contact', { ...extra, ...detail, assignStaff, ownerName, triage: await triage.forContact(db, detail.contact.id), triageNotice: ['saved','saved-no-assign'].includes(req.query.triage) ? req.query.triage : '', triageStaff: access.can(req.user,'crm.edit') ? await relationships.eligibleStaff(db) : [], drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], autoMessages:access.can(req.user,'crm.contact')&&await access.editable(db,req.user,detail.contact.id,'crm.contact')?await require('../customer-messages').page(db,req.user):null, autoHistory:await db('customer_message_outbox').where({contact_id:detail.contact.id}).select('id','channel','kind','status','created_at','last_error').orderBy('created_at','desc').limit(10), givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
   }
   // Expected problems (invalid input, someone else changed the record) are shown inline on the contact page.
   const inline = action => async (req, res) => {
@@ -74,6 +75,15 @@ function mountCRM(app, { db }) {
     await require('../customer-messages').preferences(db,req.user,req.params.id,req.body);res.redirect(303,'/admin/contacts/'+req.params.id+'#automatic-messages');
   }));
   app.get('/admin/contacts/:id', allStaff, async (req, res) => contactPage(req, res));
+  // AI triage accuracy: live agreement from staff reviews, plus the pre-launch evaluation on labeled inquiries.
+  app.get('/admin/triage', allStaff, async (req, res) => {
+    res.render('admin/triage', { title: 'AI inquiry triage', ...await triage.accuracy(db), evaluation: require('../../scripts/triage-eval').evaluate(), labels: triage.LABELS });
+  });
+  // AI triage: staff confirm or override the suggestion (src/triage.js). Overrides are logged to measure accuracy.
+  app.post('/admin/contacts/:id/triage/:inquiryId', editors, inline(async (req, res) => {
+    const result = await triage.review(db, req.user, req.params.id, req.params.inquiryId, req.body);
+    res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}?triage=${result.ownerSkipped ? 'saved-no-assign' : 'saved'}#triage`);
+  }));
   app.post('/admin/contacts/:id/owner',access.requirePermission('crm.assign'),inline(async(req,res)=>{await crm.assignOwner(db,req.user,req.params.id,req.body.owner_id,req.body.version);res.redirect(303,req.body.return_to==='board'?'/admin/contacts#crm-board':`/admin/contacts/${v.uuid(req.params.id)}`);}));
   app.get('/admin/contacts/:id/edit', editors, async (req, res) => {
     const { contact } = await crm.contactDetail(db, req.params.id, req.user);
