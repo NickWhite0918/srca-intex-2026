@@ -709,7 +709,7 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 /* Shorter scroll for the pinned animations: they play in full over less scrolling. */
 .motion .ow-intro{height:150vh}.motion .ow-open{height:150vh}.motion .ac-hero{height:150vh}
 @media(min-height:621px){.motion .ac-path{height:240vh}}
-.back-to-top{position:fixed;right:20px;bottom:20px;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:999px;background:#0b2a5b;color:#fff;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 6px 20px rgba(11,42,91,.25)}.back-to-top:hover{background:#163e7f;color:#fff}.back-to-top[hidden]{display:none}
+#main:focus,#main:focus-visible{outline:none}.back-to-top{position:fixed;right:20px;bottom:20px;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:999px;background:#0b2a5b;color:#fff;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 6px 20px rgba(11,42,91,.25)}.back-to-top:hover{background:#163e7f;color:#fff}.back-to-top[hidden]{display:none}
 @media(max-width:700px){.page .page-intro{padding:32px 0}.page .page-intro.compact{padding-bottom:16px}.page .section{padding:24px 0}.page{padding-bottom:40px}.page .ac-section{padding:32px 0}.page .ow-cta{padding:40px 22px}.about-intro{grid-template-columns:minmax(0,1fr) 88px;gap:16px;align-items:start}.about-mark{width:88px}.back-to-top{right:14px;bottom:14px;width:44px;height:44px;padding:0;justify-content:center;font-size:18px}.back-to-top-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .initiative-description{max-width:720px;font-size:17px}
 .story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
