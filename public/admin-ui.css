@@ -19,9 +19,11 @@ main form+p.muted,main .button+p.muted,main button+p.muted{margin-top:12px}
 /* Polish: lead type tags start with a capital (Donor, not donor) without title-casing statuses. */
 .crm-card-top .tag:first-child::first-letter,.section-heading .tag::first-letter{text-transform:uppercase}
 /* Polish: every staff work page opens with the same title size (Pitches, University projects and Donor updates used the large public hero size). */
-main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page>.page-intro.compact h1{font-size:2.4rem;margin:4px 0 8px}main.page>.page-intro.compact .lead{font-size:16px;margin-bottom:0}
-@media(max-width:700px){main.page>.page-intro.compact h1{font-size:2rem}}
+main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page h1{font-size:2.4rem;line-height:1.12}main.page>.page-intro.compact h1{margin:4px 0 8px}main.page>.page-intro.compact .lead{font-size:16px;margin-bottom:0}
+@media(max-width:700px){main.page h1{font-size:2rem}}
 /* Polish: section headings between staff panels (e.g. Guide & settings → Administration) get room above them. */
 .guide-grid+h2{margin:36px 0 14px}
+/* Polish: unclassed section headings on staff pages (e.g. Photos beside an entry card) match card headings instead of the public 2.5rem size. :where keeps classed headings such as the Overview labels unchanged. */
+:where(main.page) h2{font-size:clamp(1.35rem,2vw,1.6rem)}
 
 .review-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;background:linear-gradient(120deg,#eaf1fa,#f0f6ef);border:1px solid #cddbea;border-radius:14px;padding:26px 30px;margin:24px 0 18px}.review-heading h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.15;margin:5px 0 10px}.review-heading p{margin:4px 0;max-width:58ch}.review-count{text-align:right;min-width:110px;display:grid;gap:4px}.review-count strong{font-size:2.4rem;line-height:1}.review-count span{font-size:12px;color:#485b70}.review-views{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.review-views a{padding:10px 14px;min-height:44px;border:1px solid #bbcce0;border-radius:24px;text-decoration:none;font-size:14px}.review-views a[aria-current]{background:#0b2a5b;border-color:#0b2a5b;color:white;font-weight:700}@media(max-width:600px){.review-heading{padding:20px;gap:14px;align-items:flex-start}.review-count{min-width:70px}.review-count strong{font-size:1.8rem}.review-views{gap:6px}.review-views a{font-size:13px;padding:10px 12px}}
