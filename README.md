@@ -4,7 +4,7 @@ One shared JavaScript application for Solomon Rise & Care Association: public we
 
 **Live team environment:** https://srca.3-06.is404.net · [Staff sign-in](https://srca.3-06.is404.net/login) · [Deployment record](docs/DEPLOYMENT.md). It is a working foundation with labeled sample projects; the remaining feature and course checks are listed below.
 
-**Start here:** [Team onboarding](docs/TEAM.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements/status](docs/REQUIREMENTS.md) · [AWS deployment](docs/AWS.md) · [Runbook](docs/RUNBOOK.md) · [AI instructions](AGENTS.md).
+**Start here:** [Team onboarding](docs/TEAM.md) · [Handoff guide for SRCA](docs/HANDOFF.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements/status](docs/REQUIREMENTS.md) · [AWS deployment](docs/AWS.md) · [Runbook](docs/RUNBOOK.md) · [AI instructions](AGENTS.md).
 
 ## What is connected
 
