@@ -3,6 +3,8 @@ const access=require('./access');
 const { audit }=require('./security');
 const v=require('./validation');
 async function admin(tx,actor){const current=await access.current(tx,actor);if(current.role!=='admin')throw access.fail('Only admins manage roles.');}
+const CORE_ROLES=['admin','manager','relationship-staff','field-worker'];
+function grouped(definitions){return {core:CORE_ROLES.map(slug=>definitions.find(r=>r.slug===slug)).filter(Boolean),other:definitions.filter(r=>!CORE_ROLES.includes(r.slug))};}
 async function list(db,deleted=false){return db('staff_roles').modify(q=>deleted?q.whereNotNull('deleted_at'):q.whereNull('deleted_at')).orderByRaw("CASE WHEN slug='admin' THEN 0 ELSE 1 END").orderBy('name');}
 function fields(body){return {name:v.text(body.name,'role name',80),permissions:access.normalize(body.permissions)};}
 async function review(db,slug,body){
@@ -61,4 +63,4 @@ async function restore(db,actor,slug,body){
     await audit(tx,actor.id,'staff.role_restored','staff_role',null,{role:slug});
   });
 }
-module.exports={list,review,save,deletionReview,remove,restore};
+module.exports={CORE_ROLES,grouped,list,review,save,deletionReview,remove,restore};

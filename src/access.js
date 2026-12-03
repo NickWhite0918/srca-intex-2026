@@ -13,6 +13,7 @@ const CATALOG = Object.freeze({
 const preset = list => Object.fromEntries(list.map(key=>[key,true]));
 const PRESETS = Object.freeze({
   admin:{name:'Admin',permissions:{}},
+  manager:{name:'Manager',permissions:preset(Object.keys(CATALOG))},
   editor:{name:'Editor (existing)',permissions:preset(Object.keys(CATALOG))},
   viewer:{name:'Viewer',permissions:preset(['content.view','roadmap.view'])},
   'crm-manager':{name:'CRM manager',permissions:preset(['crm.view','crm.create','crm.edit','crm.contact','crm.archive','crm.all','crm.assign','donors.view','donations.view'])},

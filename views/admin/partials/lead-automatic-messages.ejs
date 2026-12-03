@@ -1,0 +1,12 @@
+<details class="card auto-message-card" id="automatic-messages"><summary>Automatic messages for this lead</summary>
+<p>Organization defaults: email <%= autoMessages.email_enabled?'on':'off' %>, texts <%= autoMessages.sms_enabled?'on':'off' %>. Each channel also needs its sender setup. These preferences affect future inquiries and live donations; saving does not send a message now.</p>
+<% if(!contact.archived_at){ %><form method="post" action="/admin/contacts/<%= contact.id %>/automatic-messages"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= contact.version %>">
+<label class="check"><input type="checkbox" name="auto_email_enabled" value="yes" <%= contact.auto_email_enabled?'checked':'' %>>Allow automatic email replies for this lead when email is enabled</label>
+<label class="check"><input type="checkbox" name="auto_sms_enabled" value="yes" <%= contact.auto_sms_enabled?'checked':'' %>>Allow automatic texts for this lead when texts are enabled and consent is recorded</label>
+<p class="compact-meta">Text consent: <%= contact.sms_consent_at?'Recorded '+formatDate(contact.sms_consent_at):'Not recorded' %><%= contact.sms_opted_out_at?' · Recipient opted out; they must send START to the SRCA number to resume.':'' %>. Consent applies to the specific consenting phone number; changing a phone does not transfer consent.</p>
+<label class="check"><input type="checkbox" name="sms_consent" value="yes">I have confirmed this person agreed to automated SRCA inquiry/donation texts at their currently saved phone number. Record that consent now.</label>
+<button class="button small">Save lead message preferences</button>
+</form><% }else{ %><p>Archived leads do not receive queued automatic replies.</p><% } %>
+<h3>Recent message attempts</h3><p class="compact-meta">Accepted means the provider accepted the request, not confirmed delivery. Unknown means check the provider before resending. Automatic replies do not mark an inquiry as answered by staff.</p>
+<% if(!autoHistory.length){ %><p>No automatic messages for this lead.</p><% }else{ %><ul><% for(const attempt of autoHistory){ %><li><%= formatDate(attempt.created_at) %> · <%= attempt.kind %> · <%= attempt.channel %> · <strong><%= attempt.status %></strong><% if(attempt.last_error){ %> — <%= attempt.last_error %><% } %></li><% } %></ul><% } %>
+</details>

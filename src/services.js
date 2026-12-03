@@ -2,6 +2,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const v = require('./validation');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
+const customerMessages=require('./customer-messages');
 const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('./privacy');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -19,7 +20,7 @@ function inquiryErrors(body) {
   check('pillars', () => v.list(body.pillars, v.pillars, 'at least one focus area'), 'Choose at least one focus area.');
   check('support_types', () => v.list(body.support_types, v.supportTypes, 'at least one type of support'), 'Choose at least one way to help.');
   check('consent', () => { if (body.consent !== 'yes') throw fail('Please agree so we can store your details and reply.'); });
-  check('phone', () => v.text(body.phone || '', 'phone', 60, false));
+  check('phone', () => {v.text(body.phone || '', 'phone', 60, false);if(body.sms_opt_in==='yes'&&!customerMessages.phone(body.phone))throw fail('For texts, include a valid phone number starting with + and your country code.');});
   check('organization', () => v.text(body.organization || '', 'organization', 150, false));
   check('organization_role', () => v.text(body.organization_role || '', 'role', 150, false));
   check('university_program', () => v.text(body.university_program || '', 'university and program', 200, type === 'university'), 'Enter your university and program.');
@@ -41,6 +42,8 @@ async function submitInquiry(db, body) {
   const organization = v.text(body.organization || '', 'organization', 150, false);
   const program = v.text(body.university_program || '', 'university and program', 200, type === 'university');
   const giving = v.text(body.giving_range || '', 'giving range', 80, ['donor', 'funder'].includes(type));
+  const smsPhone=customerMessages.phone(body.phone);
+  if(body.sms_opt_in==='yes'&&!smsPhone)throw fail('For texts, include a valid phone number starting with + and your country code.');
   const source = v.text(body.source_page || '/contact', 'source page', 200);
   if (!source.startsWith('/') || source.startsWith('//')) throw fail('Invalid source page.');
   return db.transaction(async tx => {
@@ -54,6 +57,7 @@ async function submitInquiry(db, body) {
     const [updated] = await tx('contacts').where({ id: contact.id }).update({
       version: tx.raw('version + 1'), updated_at: tx.fn.now(),
       ...(wasArchived ? { archived_at: null, archived_by: null, status: 'New' } : {}),
+      ...(body.sms_opt_in==='yes'?{sms_consent_at:tx.fn.now(),sms_consent_phone:smsPhone}:{}),
     }).returning('*');
     if (wasArchived) await audit(tx, null, 'crm.reopened-by-inquiry', 'contact', contact.id, { from: contact.status, to: 'New' });
     contact = updated;
@@ -63,12 +67,13 @@ async function submitInquiry(db, body) {
       giving_range: giving || null, university_program: program || null, source_page: source,
       newsletter_opt_in: newsletterOptIn, newsletter_opted_in_at: newsletterOptIn ? new Date() : null,
       privacy_notice_version: PRIVACY_NOTICE_VERSION, consented_at: new Date(),
-      sender_name: name, sender_email: email, sender_snapshot_source: 'submitted' });
+      sender_name: name, sender_email: email, sender_phone:smsPhone||null,sms_opted_in_at:body.sms_opt_in==='yes'?new Date():null,sender_snapshot_source: 'submitted' });
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
     if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
     await enqueue(tx, 'inquiry', id, contact.id);
+    await customerMessages.enqueue(tx,'inquiry',id,contact.id);
     return { accepted: true, id };
   });
 }

@@ -138,6 +138,7 @@ async function recordDonation(db, session) {
     if(created.length)await enqueue(tx,'lead',contact.id,contact.id);
     await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode, designation: inserted.designation });
     await enqueue(tx, 'donation', inserted.id, inserted.contact_id);
+    await require('./customer-messages').enqueue(tx,'donation',inserted.id,inserted.contact_id);
     return inserted;
   });
 }

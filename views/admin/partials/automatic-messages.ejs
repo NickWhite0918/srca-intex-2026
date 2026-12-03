@@ -1,0 +1,31 @@
+<details class="compact-panel" id="automatic-messages" <%= locals.autoMessagesOpen?'open':'' %>><summary>Automatic messages <span class="muted">Email: <%= autoMessages.email_enabled?'On':'Off' %> · Texts: <%= autoMessages.sms_enabled?'On':'Off' %></span></summary>
+<p>Send an acknowledgment for a new inquiry and a different thank-you for a confirmed donation. Existing editable message templates provide the wording. Only future events are queued; turning this on does not send historical messages. Draft buttons remain available.</p>
+<p class="auto-status">Resend email: <%= autoMessages.emailReady?'Setup saved — provider access checked when sending':'Setup required' %> · Twilio SMS: <%= autoMessages.smsReady?'Setup saved — provider access checked when sending':'Setup required' %>. Test-mode donations never send real messages.</p>
+<p>Open a lead to pause either channel or record consent for texts. SMS requires a +country-code number and recorded consent. Daily caps use UTC and are message-count limits, not a dollar cap. Provider charges and country restrictions still apply.</p>
+<% if(user.role==='admin'){ %>
+<form method="post" action="/admin/customer-messages/settings" autocomplete="off"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= autoMessages.version %>">
+<div class="automation-grid"><fieldset><legend>Resend email</legend>
+<label>Sender name<input name="from_name" value="<%= autoMessages.from_name %>" maxlength="100" required></label>
+<label>Sender email<input name="from_email" type="email" value="<%= autoMessages.from_email %>" maxlength="254" placeholder="hello@your-verified-domain.org"></label>
+<label>Reply-to email (optional)<input name="reply_to" type="email" value="<%= autoMessages.reply_to %>" maxlength="254"></label>
+<label>Resend API key <small><%= autoMessages.resendSaved?'Saved; leave blank to keep it':'Not saved' %></small><input name="resend_key" type="password" autocomplete="new-password" maxlength="255"></label>
+<label class="check"><input type="checkbox" name="email_sender_verified" value="yes" <%= autoMessages.email_sender_verified?'checked':'' %>>I have verified this sender domain in Resend.</label>
+<label>Daily email cap<input type="number" name="email_daily_limit" min="1" max="1000" value="<%= autoMessages.email_daily_limit %>" required></label>
+<label class="check"><input type="checkbox" name="email_enabled" value="yes" <%= autoMessages.email_enabled?'checked':'' %>>Send automatic emails for future events</label>
+<label class="check"><input type="checkbox" name="disconnect_email" value="yes">Remove the saved Resend key and turn email off</label>
+</fieldset><fieldset><legend>Twilio text messages</legend>
+<label>Twilio Account SID<input name="twilio_account_sid" value="<%= autoMessages.twilio_account_sid %>" maxlength="34" placeholder="AC…"></label>
+<label>Twilio Auth Token <small><%= autoMessages.twilioSaved?'Saved; leave blank to keep it':'Not saved' %></small><input name="twilio_auth_token" type="password" autocomplete="new-password" maxlength="32"></label>
+<label>Messaging Service SID<input name="twilio_service_sid" value="<%= autoMessages.twilio_service_sid %>" maxlength="34" placeholder="MG…"></label>
+<p class="compact-meta">Use an SRCA Messaging Service with its sender number, Advanced Opt-Out and this incoming-message webhook: <code>/messages/twilio/inbound</code>. Use the website’s full HTTPS address. Delivery callbacks are added automatically.</p>
+<label class="check"><input type="checkbox" name="sms_optout_ready" value="yes" <%= autoMessages.sms_optout_ready?'checked':'' %>>I have configured the Messaging Service, country permissions and STOP/START handling.</label>
+<label>Daily text cap<input type="number" name="sms_daily_limit" min="1" max="100" value="<%= autoMessages.sms_daily_limit %>" required></label>
+<label class="check"><input type="checkbox" name="sms_enabled" value="yes" <%= autoMessages.sms_enabled?'checked':'' %>>Send automatic texts for future events with consent</label>
+<label class="check"><input type="checkbox" name="disconnect_sms" value="yes">Remove the saved Twilio token and turn texts off</label>
+</fieldset></div>
+<fieldset><legend>Events</legend><label class="check"><input type="checkbox" name="on_inquiry" value="yes" <%= autoMessages.on_inquiry?'checked':'' %>>A new inquiry arrives (use its inquiry-type template)</label><label class="check"><input type="checkbox" name="on_donation" value="yes" <%= autoMessages.on_donation?'checked':'' %>>A live donation is confirmed (use the donation template)</label></fieldset>
+<p class="compact-meta">Credentials are encrypted on the server and are never shown again. Saving setup does not send a test message or prove provider approval. Check delivery history on a lead and the provider dashboard after a deliberately authorized test.</p>
+<button class="button small">Save automatic-message settings</button>
+</form>
+<% }else{ %><p>Ask an Admin to connect SRCA’s sender accounts or change these defaults. You can manage automatic-message preferences on leads you are allowed to contact.</p><% } %>
+</details>
