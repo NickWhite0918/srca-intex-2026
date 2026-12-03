@@ -36,6 +36,10 @@ function mountStaff(app, { db, config }) {
     await staff.changeAccess(db, req.user, req.params.id, req.body);
     res.redirect(303, '/admin/team?saved=yes#people');
   }));
+  app.post('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
+    await staff.removeAccount(db, req.user, req.params.id, req.body);
+    res.redirect(303, '/admin/team#people');
+  }));
   const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
   // Password resets: an admin creates the link; the person opens it in their own browser.
   app.post('/admin/staff/:id/password-reset', admin, rateLimit(db, config, 'staff-reset', 30), (req, res) => handle(res, async () => {
