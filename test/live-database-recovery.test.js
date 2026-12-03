@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { recoverLive, readInputs } = require('../scripts/live-database-recovery');
 
-function fixture({ differs = false, failReopen = false } = {}) {
+function fixture({ differs = false, failReopen = false, unreachable = false } = {}) {
   const source = 'srca-original';
   const endpoint = name => `${name}.test.us-east-2.rds.amazonaws.com`;
   const env = {
@@ -59,10 +59,13 @@ function fixture({ differs = false, failReopen = false } = {}) {
     }
   };
   const connect = async (_instance, host, _role, _password, action) => {
-    if (action.name === 'databaseFingerprint') return {
-      migrations: ['same migration'], protections: { consent: differs && host !== endpoint(source) ? 'old' : 'same' }, counters: [],
-    };
-    return action({ query: async () => ({ rows: [] }) });
+    if(unreachable && host===endpoint(source))throw Error('Source unreachable');
+    return action({query:async sql=>{
+      if(sql.includes('FROM pg_tables'))return {rows:[{tablename:'staff_users'}]};
+      if(sql.includes('SELECT name FROM public.knex_migrations'))return {rows:[{name:'same migration'}]};
+      if(sql.includes('AS digest'))return {rows:[{digest:differs&&host!==endpoint(source)?'old':'same'}]};
+      return {rows:[]};
+    }});
   };
   const readiness = async () => options.DATABASE_RECOVERY_MAINTENANCE === 'true' ? 'maintenance' : 'ready';
   return { env, input, options, updates, operations, sourceHost: endpoint(source), nextHost: endpoint(input.target),
@@ -92,4 +95,9 @@ test('an altered recovery request is rejected before AWS calls', async () => {
   f.env.RECOVERY_SOURCE_HOST = 'other.example.com';
   await assert.rejects(recoverLive(f.env, f.ops), /Invalid source endpoint/);
   assert.equal(f.operations.length, 0);
+});
+
+test('an unreachable source retains the recovered copy and never switches to it',async()=>{
+ const f=fixture({unreachable:true});await assert.rejects(recoverLive(f.env,f.ops),/original database was reconnected/);
+ assert.deepEqual(f.updates,[[f.sourceHost,'true'],[f.sourceHost,'false']]);assert(!f.operations.includes('delete-db-instance'));
 });

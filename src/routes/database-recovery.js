@@ -1,4 +1,4 @@
-const { requireRole, audit } = require('../security');
+const { requireRole, audit, rateLimit } = require('../security');
 const { recoveryError, snapshotId, resourceId, restoreTime } = require('../database-recovery');
 
 const page = '/admin/database-recovery';
@@ -9,7 +9,7 @@ const notices = new Map([
   ['removing', 'Removal requested. Refresh to see when AWS has removed the recovery copy.'],
 ]);
 
-function mountDatabaseRecovery(app, { db, recovery, liveRecovery }) {
+function mountDatabaseRecovery(app, { db, config, emergency, recovery, liveRecovery }) {
   function render(res, data = {}) {
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
       .render('admin/database-recovery', {
@@ -50,6 +50,12 @@ function mountDatabaseRecovery(app, { db, recovery, liveRecovery }) {
     }
   }
 
+  const enrollment = (res, result = null, error = '') => res.set('Cache-Control','no-store').set('Referrer-Policy','no-referrer').render('admin/emergency-recovery', {title:'Emergency recovery sign-in',configured:!!emergency,result,error});
+  app.get(page+'/emergency',admin,(req,res)=>enrollment(res));
+  app.post(page+'/emergency',admin,rateLimit(db,config,'emergency-enroll',6),async(req,res)=>{
+    try { enrollment(res,await require('../emergency-recovery').enrollAdministrator(db,req.user,req.body,config.encryptionKey,emergency)); }
+    catch(error){if(![400,503].includes(error.status))throw error;res.status(error.status);enrollment(res,null,error.message);}
+  });
   app.get(page, admin, (req, res) => show(req, res));
   app.post(`${page}/verify`, admin, async (req, res) => {
     try {

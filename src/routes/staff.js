@@ -5,7 +5,7 @@ const { CATALOG } = require('../access');
 const pages=require('../admin-pages');
 const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
-function mountStaff(app, { db, config }) {
+function mountStaff(app, { db, config, emergency }) {
   async function manage(res, values = {}, status = 200) {
     res.set('Referrer-Policy','no-referrer').status(status).render('admin/team', { ...await pages.teamPage(db,res.locals.user), inviteOpen: status>=400 && res.locals.path.startsWith('/admin/staff/invitations'), ...values });
   }
@@ -39,7 +39,7 @@ function mountStaff(app, { db, config }) {
   }));
   app.post('/admin/staff/:id/access', admin, (req, res) => handle(res, async () => {
     if (req.body.confirm !== 'yes') throw Object.assign(new Error('Review and confirm the access change before saving.'), { status: 400 });
-    await staff.changeAccess(db, req.user, req.params.id, req.body);
+    await staff.changeAccess(db, req.user, req.params.id, req.body, emergency);
     res.redirect(303, '/admin/team?saved=yes#people');
   }));
   app.get('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
@@ -48,7 +48,7 @@ function mountStaff(app, { db, config }) {
     res.render('admin/staff-delete', { title: 'Delete staff account', target });
   }));
   app.post('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
-    await staff.changeDeletion(db, req.user, req.params.id, req.body, true);
+    await staff.changeDeletion(db, req.user, req.params.id, req.body, true, emergency);
     res.redirect(303, '/admin/team?saved=deleted#people');
   }));
   app.get('/admin/staff/:id/purge',admin,(req,res)=>handle(res,async()=>{
@@ -57,17 +57,17 @@ function mountStaff(app, { db, config }) {
     res.render('admin/staff-purge',{title:'Permanently remove archived account',target});
   }));
   app.post('/admin/staff/:id/purge',admin,(req,res)=>handle(res,async()=>{
-    await staff.purgeAccount(db,req.user,req.params.id,req.body);
+    await staff.purgeAccount(db,req.user,req.params.id,req.body,emergency);
     res.redirect(303,'/admin/team?saved=purged#people');
   }));
   app.post('/admin/staff/:id/restore', admin, (req, res) => handle(res, async () => {
-    await staff.changeDeletion(db, req.user, req.params.id, req.body, false);
+    await staff.changeDeletion(db, req.user, req.params.id, req.body, false, emergency);
     res.redirect(303, '/admin/team?saved=restored#people');
   }));
   const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
   // Password resets: an admin creates the link; the person opens it in their own browser.
   app.post('/admin/staff/:id/password-reset', admin, rateLimit(db, config, 'staff-reset', 30), (req, res) => handle(res, async () => {
-    const created = await staff.createReset(db, req.user, req.params.id, req.body);
+    const created = await staff.createReset(db, req.user, req.params.id, req.body, emergency);
     await manage(res, { resetCreated: { ...created, url: `${config.origin}/staff/reset#${created.token}` } });
   }));
   app.get('/staff/reset', invitationHeaders, (req, res) => {

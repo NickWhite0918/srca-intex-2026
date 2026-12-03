@@ -8,12 +8,12 @@ const { Client } = require('pg');
 const { aws, freePort, waitForTunnel, stopTunnel } = require('./deploy-approved-site');
 
 const region = 'us-east-2';
-const application = 'srca-intex';
-const environment = 'srca-intex-web';
+const productionTarget = { application: 'srca-intex', environment: 'srca-intex-web', stack: 'srca-intex-core', database: 'srca', prefix: 'srca-portal-live-', readiness: 'https://srca.3-06.is404.net/readyz' };
+const rehearsalTarget = { application: 'srca-intex', environment: 'srca-recovery-rehearsal', stack: 'srca-recovery-rehearsal', database: 'srca_recovery_test', prefix: 'srca-rehearsal-live-' };
 const namespace = 'aws:elasticbeanstalk:application:environment';
 const maintenance = 'DATABASE_RECOVERY_MAINTENANCE';
 const initialHost = /^srca-[a-z0-9-]+\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/;
-const candidateId = /^srca-portal-live-[a-f0-9]{24}$/;
+const candidateId = /^srca-(?:portal|rehearsal)-live-[a-f0-9]{24}$/;
 const identifier = /^(?:rds:)?[a-z0-9][a-z0-9-]{0,254}$/;
 const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -27,10 +27,11 @@ function readInputs(env) {
   assert(initialHost.test(host || ''), 'Invalid source endpoint.');
   assert(utc.test(time || '') && timestamp(time) === time, 'Invalid recovery time.');
   assert((mode === 'snapshot' && identifier.test(point || '')) || (mode === 'time' && time === point), 'Invalid recovery point.');
-  return { request, mode, point, time, host, target: 'srca-portal-live-' + request.replaceAll('-', '').slice(0, 24) };
+  return { request, mode, point, time, host, target: (env.RECOVERY_REHEARSAL === 'true' ? rehearsalTarget.prefix : productionTarget.prefix) + request.replaceAll('-', '').slice(0, 24) };
 }
 
-async function configuredEnvironment(call = aws) {
+async function configuredEnvironment(call = aws, target = productionTarget) {
+  const { application, environment } = target;
   const result = await call('elasticbeanstalk', 'describe-configuration-settings', '--application-name', application, '--environment-name', environment);
   const deployed = result.ConfigurationSettings.find(item => item.DeploymentStatus === 'deployed') || (
     result.ConfigurationSettings.length === 1 && !result.ConfigurationSettings[0].DeploymentStatus ? result.ConfigurationSettings[0] : null);
@@ -39,7 +40,7 @@ async function configuredEnvironment(call = aws) {
     .map(option => [option.OptionName, option.Value]));
 }
 
-async function privateConnection(instance, host, user, password, action, call) {
+async function privateConnection(instance, host, user, password, action, call, database = 'srca') {
   const port = await freePort();
   const tunnel = spawn('aws', ['ssm', 'start-session', '--region', region, '--target', instance,
     '--document-name', 'AWS-StartPortForwardingSessionToRemoteHost', '--parameters',
@@ -57,7 +58,7 @@ async function privateConnection(instance, host, user, password, action, call) {
     await waitForTunnel(tunnel, port);
     assert(!spawnFailed, 'Private database tunnel failed.');
     client = new Client({
-      host: '127.0.0.1', port, database: 'srca', user, password, connectionTimeoutMillis: 8000, statement_timeout: 120000,
+      host: '127.0.0.1', port, database, user, password, connectionTimeoutMillis: 8000, statement_timeout: 120000,
       ssl: { rejectUnauthorized: true, servername: host, ca: fs.readFileSync(path.join(__dirname, '../infra/certs/global-bundle.pem'), 'utf8') },
     });
     await client.connect();
@@ -86,8 +87,8 @@ const protectedTables = {
   customer_message_settings: 'to_jsonb(t)',
 };
 
-async function databaseFingerprint(client) {
-  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+async function databaseFingerprint(client, ownTransaction = true) {
+  if (ownTransaction) await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const { rows } = await client.query('SELECT name FROM public.knex_migrations ORDER BY name');
     const state = { migrations: rows.map(row => row.name), protections: {}, counters: [] };
@@ -107,7 +108,7 @@ async function databaseFingerprint(client) {
     }
     state.counters = (await client.query('SELECT id, mfa_last_counter FROM public.staff_users')).rows;
     return state;
-  } finally { await client.query('ROLLBACK'); }
+  } finally { if (ownTransaction) await client.query('ROLLBACK'); }
 }
 
 async function prepareCandidate(client, source) {
@@ -184,24 +185,34 @@ async function restoreCandidate(call, input, active, root, sleep) {
 }
 
 async function recoverLive(env = process.env, overrides = {}) {
+  const target = env.RECOVERY_REHEARSAL === 'true' ? rehearsalTarget : productionTarget;
+  const { environment, database } = target;
   const input = readInputs(env);
   const call = overrides.aws || aws;
   const sleep = overrides.sleep || pause;
-  const connect = overrides.connect || privateConnection;
+  const connect = (...args) => (overrides.connect || privateConnection)(...args, database);
   const log = overrides.log || console.log;
+  let readinessUrl = target.readiness;
   const readyStatus = overrides.readiness || (async () => {
     try {
-      const result = await fetch('https://srca.3-06.is404.net/readyz', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+      const result = await fetch(readinessUrl, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
       return result.ok ? (await result.json()).status : null;
     } catch { return null; }
   });
-  const stack = await call('cloudformation', 'describe-stacks', '--stack-name', 'srca-intex-core');
+  const stack = await call('cloudformation', 'describe-stacks', '--stack-name', target.stack);
+  if (target === rehearsalTarget) {
+    const labels = Object.fromEntries((stack.Stacks[0].Tags || []).map(row => [row.Key, row.Value]));
+    assert(labels.Project === 'srca-intex' && labels.Purpose === 'RecoveryRehearsal' && Date.parse(labels.ExpiresAt) > Date.now() && Date.parse(labels.ExpiresAt) <= Date.now()+3*3600000, 'Rehearsal authorization expired or is missing.');
+    const site = (await call('elasticbeanstalk','describe-environments','--environment-names',environment)).Environments[0];
+    assert(site?.CNAME?.startsWith('srca-recovery-rehearsal.') && site.CNAME.endsWith('.elasticbeanstalk.com'), 'Unexpected rehearsal website.');
+    readinessUrl = 'http://' + site.CNAME + '/readyz';
+  }
   const outputs = Object.fromEntries(stack.Stacks[0].Outputs.map(row => [row.OutputKey, row.OutputValue]));
   assert(initialHost.test(outputs.DatabaseHost || ''), 'Project database identity could not be verified.');
   const root = outputs.DatabaseHost.split('.')[0];
-  const settings = () => configuredEnvironment(call);
+  const settings = () => configuredEnvironment(call, target);
   const current = await settings();
-  assert(current.DB_HOST === input.host && current.DB_USER === 'srca_app' && current.DB_NAME === 'srca'
+  assert(current.DB_HOST === input.host && current.DB_USER === 'srca_app' && current.DB_NAME === database
     && current.DB_SSL === 'true' && !current.DATABASE_URL && !current.DB_TLS_SERVER_NAME &&
     current.DATABASE_RECOVERY_LIVE_ENABLED === 'true' && current[maintenance] !== 'true',
   'The live configuration changed or automatic recovery is not enabled.');
@@ -247,7 +258,14 @@ async function recoverLive(env = process.env, overrides = {}) {
     const { SecretString: owner } = await call('secretsmanager', 'get-secret-value', '--secret-id', outputs.OwnerPasswordArn);
     const { SecretString: runtime } = await call('secretsmanager', 'get-secret-value', '--secret-id', outputs.RuntimePasswordArn);
     assert(owner && runtime, 'Private database authentication was unavailable.');
-    const sourceState = await connect(instance, input.host, 'srca_owner', owner, databaseFingerprint, call);
+    await connect(instance, input.host, 'srca_owner', owner, async sourceClient => {
+    await sourceClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    try {
+      await sourceClient.query("SET LOCAL lock_timeout = '5s'");
+      const {rows: tables} = await sourceClient.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename");
+      assert(tables.length, 'No source tables could be fenced.');
+      await sourceClient.query('LOCK TABLE ' + tables.map(row=>'public.\"'+row.tablename.replaceAll('\"','\"\"')+'\"').join(',') + ' IN SHARE MODE');
+      const sourceState = await databaseFingerprint(sourceClient, false);
     const recoveredState = await connect(instance, newHost, 'srca_owner', owner, databaseFingerprint, call);
     assert.deepEqual(recoveredState.migrations, sourceState.migrations, 'Restored schema needs reconciliation with the deployed app.');
     if (JSON.stringify(recoveredState.protections) !== JSON.stringify(sourceState.protections)) {
@@ -262,6 +280,8 @@ async function recoverLive(env = process.env, overrides = {}) {
     opening = true;
     await update(newHost, false);
     log('Live recovery completed. The previous database was retained.');
+    } finally { await sourceClient.query('ROLLBACK'); }
+    }, call);
   } catch {
     if (frozen && !opening) {
       const state = await describe();
@@ -279,4 +299,4 @@ if (require.main === module) recoverLive().catch(error => {
   console.error(error.code ? 'A recovery check failed before completion. Review the operator runbook.' : error.message);
   process.exitCode = 1;
 });
-module.exports = { recoverLive, readInputs, databaseFingerprint, prepareCandidate };
+module.exports = { recoverLive, readInputs, databaseFingerprint, prepareCandidate, privateConnection };

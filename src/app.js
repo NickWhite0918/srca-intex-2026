@@ -22,6 +22,7 @@ const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountDatabaseRecovery } = require('./routes/database-recovery');
 const { createRecovery, createLiveRecovery } = require('./database-recovery');
+const { createEmergencyRecovery } = require('./emergency-recovery');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
 const { createHash } = require('node:crypto');
@@ -61,7 +62,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recovery = createRecovery(config), liveRecovery = createLiveRecovery(config, siteGithub), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), siteGithub, emergency = createEmergencyRecovery(config), recovery = createRecovery(config), liveRecovery = createLiveRecovery(config, siteGithub), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -187,11 +188,11 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recove
   mountUniversity(app, { db });
   mountReplyDrafts(app, { db, config, editorAi });
   mountRelationships(app, { db });
-  mountStaff(app, { db, config });
+  mountStaff(app, { db, config, emergency });
   mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
   mountAdmin(app, { db, config, external, storage });
-  mountDatabaseRecovery(app, { db, recovery, liveRecovery });
+  mountDatabaseRecovery(app, { db, config, emergency, recovery, liveRecovery });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   // Messages people see: our own errors (fail(), validation) carry a written message. Database constraint and

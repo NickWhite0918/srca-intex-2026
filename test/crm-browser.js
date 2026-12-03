@@ -58,9 +58,9 @@ async function main() {
         await page.getByRole('link', { name: 'Edit contact', exact: true }).waitFor();
         const contact = await db('contacts').where({ email: leadEmail }).first();
         assert.ok(contact); assert.equal(contact.owner_id, user.id);
-        await page.getByRole('button',{name:'Add note',exact:true}).click();
+        await page.locator('[data-open-contact-panel="add-note"]').click();
         await page.getByLabel('Add a staff note',{exact:true}).fill('Synthetic browser note');
-        await page.getByRole('button', { name: 'Add note', exact: true }).click();
+        await page.locator('#add-note').getByRole('button', { name: 'Add note', exact: true }).click();
         await page.getByText('Synthetic browser note', { exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();

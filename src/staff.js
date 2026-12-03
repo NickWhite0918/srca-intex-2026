@@ -160,7 +160,7 @@ async function deletionTarget(db, actor, id) {
   if (target.id === actor.id) throw fail('Ask another administrator to manage your account.');
   return target;
 }
-async function changeDeletion(db, actor, id, input, deleting) {
+async function changeDeletion(db, actor, id, input, deleting, emergency = null) {
   if (input.confirm !== 'yes') throw fail('Review and confirm the account change first.');
   return transaction(db, async (tx) => {
     // The acting admin must still have access under the same lock as other staff changes.
@@ -169,6 +169,7 @@ async function changeDeletion(db, actor, id, input, deleting) {
     if (target.version !== version(input.version) || Boolean(target.deleted_at) === deleting) {
       throw fail('Another administrator changed this account. Refresh Team before trying again.', 409);
     }
+    if (deleting) await emergency?.revoke(target.id);
     await tx('staff_users')
       .where({ id: target.id })
       .update({
@@ -193,13 +194,14 @@ async function changeDeletion(db, actor, id, input, deleting) {
     );
   });
 }
-async function purgeAccount(db, actor, id, input) {
+async function purgeAccount(db, actor, id, input, emergency = null) {
   return transaction(db,async tx=>{
     await administrator(tx,actor);
     const target=await deletionTarget(tx,actor,id);
     if(!target.deleted_at)throw fail('Archive this account before permanently removing it.',409);
     if(target.version!==version(input.version))throw fail('This account changed. Refresh Team.',409);
     if(input.confirm_email!==target.email)throw fail('Type the exact staff email to confirm permanent removal.');
+    await emergency?.purge(target.id);
     await tx('field_devices').where({staff_id:target.id}).delete();
     await tx('staff_password_resets').where({staff_id:target.id}).delete();
     await tx('contact_access').where({staff_id:target.id}).delete();
@@ -215,7 +217,7 @@ async function purgeAccount(db, actor, id, input) {
     await audit(tx,actor.id,'staff.account_permanently_removed','staff',target.id);
   });
 }
-async function changeAccess(db, actor, id, input) {
+async function changeAccess(db, actor, id, input, emergency = null) {
   return transaction(db, async (tx) => {
     await administrator(tx, actor);
     const { target, values } = await accessTarget(tx, id, input);
@@ -233,6 +235,7 @@ async function changeAccess(db, actor, id, input) {
         .first();
       if (Number(total) <= 1) throw fail('Keep at least one active administrator.');
     }
+    await emergency?.revoke(target.id);
     await tx('staff_users')
       .where({ id: target.id })
       .update({
@@ -306,7 +309,7 @@ function checkPasswordChoice(password, confirmation) {
     throw fail('Choose a password between 12 and 200 characters.');
   if (password !== confirmation) throw fail('The passwords must match.');
 }
-async function createReset(db, actor, id, input = {}) {
+async function createReset(db, actor, id, input = {}, emergency = null) {
   const resetMfa = input.reset_mfa === 'yes';
   const token = crypto.randomBytes(32).toString('base64url');
   const row = await transaction(db, async (tx) => {
@@ -318,6 +321,7 @@ async function createReset(db, actor, id, input = {}) {
     if (!target) throw fail('Staff account not found.', 404);
     if (target.id === actor.id) throw fail('Ask another administrator to reset your own password.');
     if (!target.active) throw fail('Restore this account’s access before resetting its password.');
+    if (resetMfa) await emergency?.revoke(target.id);
     // Only the newest link works: creating one revokes any earlier unused link for this person.
     await tx('staff_password_resets')
       .where({ staff_id: target.id })

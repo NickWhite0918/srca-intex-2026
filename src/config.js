@@ -30,6 +30,8 @@ function loadConfig(env = process.env) {
     uploadDirectory: path.resolve(env.UPLOAD_DIRECTORY || '.local/uploads'),
     awsRegion: env.AWS_REGION || 'us-east-2', s3Bucket: env.S3_BUCKET,
     databaseRecoveryFunction: env.DATABASE_RECOVERY_FUNCTION || '',
+    emergencyRecoveryFunction: env.EMERGENCY_RECOVERY_FUNCTION || '',
+    emergencyRecoveryUrl: env.EMERGENCY_RECOVERY_URL || '',
     databaseRecoveryLiveEnabled: env.DATABASE_RECOVERY_LIVE_ENABLED === 'true',
     databaseRecoveryMaintenance: env.DATABASE_RECOVERY_MAINTENANCE === 'true',
     trustProxy: production ? Number(env.TRUST_PROXY_HOPS || 2) : false,

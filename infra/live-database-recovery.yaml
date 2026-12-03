@@ -13,6 +13,7 @@ Resources:
   LiveRecoveryRole:
     Type: AWS::IAM::Role
     Properties:
+      RoleName: srca-live-database-recovery
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -37,6 +38,7 @@ Resources:
                   - elasticbeanstalk:DescribeEnvironmentResources
                   - elasticbeanstalk:DescribeConfigurationSettings
                   - autoscaling:DescribeAutoScalingGroups
+                  - ec2:DescribeSubnets
                   - ec2:DescribeLaunchTemplates
                   - ec2:DescribeLaunchTemplateVersions
                   - cloudformation:ValidateTemplate
