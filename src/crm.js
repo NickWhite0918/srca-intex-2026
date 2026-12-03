@@ -256,7 +256,7 @@ async function contactDetail(db, id, actor) {
     .where({ id: v.uuid(id) })
     .first();
   if (!contact) throw fail('Contact not found.', 404);
-  const [inquiries, notes, people] = await Promise.all([
+  const [inquiries, notes, people, responses] = await Promise.all([
     db('inquiries').where({ contact_id: id }).orderBy('created_at', 'desc'),
     db('contact_notes as n')
       .leftJoin('staff_users as u', 'u.id', 'n.author_id')
@@ -264,8 +264,9 @@ async function contactDetail(db, id, actor) {
       .select('n.*', 'u.display_name as author')
       .orderBy('n.created_at', 'desc'),
     db('contact_people').where({ contact_id: id }).orderBy('display_name').orderBy('id'),
+    db('contact_responses as r').leftJoin('staff_users as u','u.id','r.staff_id').where('r.contact_id',id).select('r.*','u.display_name as author').orderBy('r.occurred_at','desc'),
   ]);
-  return { contact, inquiries, notes, people };
+  return { contact, inquiries, notes, people, responses };
 }
 async function lockedContact(tx, id, expected, allowArchived = false) {
   const contact = await tx('contacts')
@@ -512,10 +513,26 @@ async function recordResponse(db, actor, inquiryId, expected) {
     if (!inquiry) throw fail('Inquiry not found.', 404);
     await authorize(tx, actor, inquiry.contact_id, 'crm.contact');
     await lockedContact(tx, inquiry.contact_id, expected);
+    if (inquiry.staff_responded_at) return inquiry.contact_id;
+    await tx('contact_responses').insert({id:randomUUID(),contact_id:inquiry.contact_id,inquiry_id:inquiry.id,staff_id:actor.id,channel:'other'});
     await tx('inquiries').where({ id: inquiryId }).update({ staff_responded_at: tx.fn.now() });
     await touch(tx, inquiry.contact_id);
     await audit(tx, actor.id, 'inquiry.response-recorded', 'inquiry', inquiryId);
     return inquiry.contact_id;
+  });
+}
+async function logResponse(db, actor, id, body) {
+  const channel=v.choice(body.channel,['email','sms','phone','other'],'response channel');
+  const summary=v.text(body.summary||'','response note',2000,false);
+  return db.transaction(async tx=>{
+    await authorize(tx,actor,id,'crm.contact');
+    await lockedContact(tx,id,body.version);
+    const inquiryId=body.inquiry_id?v.uuid(body.inquiry_id):null;
+    if(inquiryId&&!(await tx('inquiries').where({id:inquiryId,contact_id:id}).first()))throw fail('Choose an inquiry from this relationship.');
+    await tx('contact_responses').insert({id:randomUUID(),contact_id:id,inquiry_id:inquiryId,staff_id:actor.id,channel,summary});
+    if(inquiryId)await tx('inquiries').where({id:inquiryId}).whereNull('staff_responded_at').update({staff_responded_at:tx.fn.now()});
+    await touch(tx,id);
+    await audit(tx,actor.id,'crm.response-recorded','contact',id,{channel});
   });
 }
 async function deleteContact(db, actor, id, body) {
@@ -528,6 +545,7 @@ async function deleteContact(db, actor, id, body) {
     if (body.confirm_email !== contact.email)
       throw fail('Type the exact primary email address to confirm deletion.');
     const counts = {};
+    counts.responses = await tx('contact_responses').where({contact_id:id}).delete();
     counts.notes = await tx('contact_notes').where({ contact_id: id }).delete();
     counts.people = await tx('contact_people').where({ contact_id: id }).delete();
     counts.inquiries = await tx('inquiries').where({ contact_id: id }).delete();
@@ -560,5 +578,6 @@ module.exports = {
   removePerson,
   addNote,
   recordResponse,
+  logResponse,
   deleteContact,
 };

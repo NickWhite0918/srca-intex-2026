@@ -16,6 +16,7 @@ function mountStaff(app, { db, config }) {
   const notices = new Map([
     ['yes', 'Staff access updated. Changed accounts must sign in again.'],
     ['deleted', 'Staff account deleted. Its work and history are preserved.'],
+    ['purged', 'Archived account permanently removed. Historical work retains a Former staff member attribution.'],
     ['restored', 'Staff account restored as disabled. Review its access before enabling sign-in.'],
   ]);
   app.get('/admin/team',pages.anyPermission('crm.contact'),(req,res)=>manage(res,{inviteOpen:req.query.invite==='yes',notice:notices.get(req.query.saved)||''}));
@@ -49,6 +50,15 @@ function mountStaff(app, { db, config }) {
   app.post('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
     await staff.changeDeletion(db, req.user, req.params.id, req.body, true);
     res.redirect(303, '/admin/team?saved=deleted#people');
+  }));
+  app.get('/admin/staff/:id/purge',admin,(req,res)=>handle(res,async()=>{
+    const target=await staff.deletionTarget(db,req.user,req.params.id);
+    if(!target.deleted_at)return res.redirect(303,'/admin/team#people');
+    res.render('admin/staff-purge',{title:'Permanently remove archived account',target});
+  }));
+  app.post('/admin/staff/:id/purge',admin,(req,res)=>handle(res,async()=>{
+    await staff.purgeAccount(db,req.user,req.params.id,req.body);
+    res.redirect(303,'/admin/team?saved=purged#people');
   }));
   app.post('/admin/staff/:id/restore', admin, (req, res) => handle(res, async () => {
     await staff.changeDeletion(db, req.user, req.params.id, req.body, false);

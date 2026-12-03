@@ -83,6 +83,7 @@ async function drafts(db, contact, selectedType) {
     phone: phoneNumber(contact.phone), ownerName: owner?.display_name || 'Unassigned' };
 }
 async function enqueue(tx, kind, entityId, contactId = null, discriminator = '') {
+  if(contactId&&(await tx('contacts').where({id:contactId,is_demo:true}).first()))return;
   if (!EVENTS[kind]) throw fail('Unknown notification event.');
   const settings = await tx('communication_settings').where({ id: 1 }).first();
   if (!settings || !settings.slack_enabled || !settings.webhook_encrypted || !settings[EVENTS[kind]]) return;
@@ -105,7 +106,8 @@ async function deliverOne(db, config, fetcher = globalThis.fetch) {
     const enabledKinds = Object.keys(EVENTS).filter(kind => settings[EVENTS[kind]]);
     const row = await tx('notification_outbox').where({ status: 'pending' }).whereIn('kind', enabledKinds).where('next_attempt_at', '<=', tx.fn.now()).orderBy('created_at').forUpdate().skipLocked().first();
     if (!row) return false;
-    const contact = row.contact_id ? await tx('contacts').select('type', 'archived_at').where({ id: row.contact_id }).first() : null;
+    const contact = row.contact_id ? await tx('contacts').select('type', 'archived_at','is_demo').where({ id: row.contact_id }).first() : null;
+    if(contact?.is_demo){await tx('notification_outbox').where({id:row.id}).update({status:'skipped'});return true;}
     if (row.kind !== 'donation' && (!contact || contact.archived_at)) { await tx('notification_outbox').where({ id: row.id }).update({ status: 'skipped' }); return true; }
     const labels = { lead: 'New lead', inquiry: 'New inquiry', donation: 'Donation received', assignment: 'Lead assignment changed' };
     const route = row.kind === 'donation' ? '/admin/donations' : `/admin/contacts/${row.contact_id}`;

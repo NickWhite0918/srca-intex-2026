@@ -263,7 +263,7 @@ async function reviewEntry(db, actor, id, status, version, note = '') {
 async function publicMetrics(db, pillar) {
   let query = db('field_entries as e')
     .join('initiatives as i', 'i.id', 'e.initiative_id')
-    .where({ 'e.status': 'approved', 'i.active': true });
+    .where({ 'e.status': 'approved', 'i.active': true, 'e.is_demo':false });
   if (pillar) query = query.where('i.pillar_id', pillar);
   const row = await query
     .select(
@@ -281,7 +281,7 @@ async function publicSites(db) {
     .join('field_entries as e', function () {
       this.on('e.initiative_id', 'i.id').andOnVal('e.status', 'approved');
     })
-    .where('i.active', true)
+    .where('i.active', true).where('e.is_demo',false)
     .groupBy('i.id')
     .orderBy('i.name')
     .select(
@@ -344,7 +344,7 @@ async function publicPhotos(db, assetId) {
   const query = db('entry_assets as a')
     .join('field_entries as e', 'e.id', 'a.entry_id')
     .join('initiatives as i', 'i.id', 'e.initiative_id')
-    .where({ 'e.status': 'approved', 'i.active': true })
+    .where({ 'e.status': 'approved', 'i.active': true, 'e.is_demo': false })
     .whereNotNull('a.uploaded_at')
     .where(function () {
       this.where('a.has_people', false).orWhere(function () {

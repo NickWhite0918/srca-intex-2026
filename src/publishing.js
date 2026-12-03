@@ -202,7 +202,7 @@ async function changeState(db, user, itemId, body, action) {
       if (!['draft', 'in_review'].includes(revision.state)) throw fail('This version can’t be published.', 409);
       if (user.role !== 'admin' && revision.created_by === user.id) throw fail('Another editor or an admin needs to review and publish your draft.', 403);
       if (item.kind === 'story') {
-        if(revision.fields.entry_id&&!await tx('field_entries as e').join('initiatives as i','i.id','e.initiative_id').where({'e.id':revision.fields.entry_id,'e.status':'approved','i.active':true}).first())throw fail('The linked field entry must be approved and its project active.',409);
+        if(revision.fields.entry_id&&!await tx('field_entries as e').join('initiatives as i','i.id','e.initiative_id').where({'e.id':revision.fields.entry_id,'e.status':'approved','e.is_demo':false,'i.active':true}).first())throw fail('The linked field entry must be approved and its project active.',409);
         if (!(await storyHasActiveConsent(tx, item.id))) throw fail('Active recorded consent is required before publishing this story.', 409);
         if (revision.fields.photo_id && !(await publicPhotos(tx, revision.fields.photo_id)).length) throw fail('This photo is not approved for public use, or its consent was withdrawn. Choose another photo or no photo.', 409);
       }
@@ -305,7 +305,7 @@ async function withPhoto(db, story) {
   const photo = story.photo_id ? (await publicPhotos(db, story.photo_id))[0] : null;
   return { ...story, photo: photo ? { id: photo.id, alt: photo.alt_text } : null };
 }
-async function storyEntryVisible(db,fields){return !fields.entry_id||Boolean(await db('field_entries as e').join('initiatives as i','i.id','e.initiative_id').where({'e.id':fields.entry_id,'e.status':'approved','i.active':true}).first());}
+async function storyEntryVisible(db,fields){return !fields.entry_id||Boolean(await db('field_entries as e').join('initiatives as i','i.id','e.initiative_id').where({'e.id':fields.entry_id,'e.status':'approved','e.is_demo':false,'i.active':true}).first());}
 async function publishedStories(db) {
   const rows = await db('content_items as c').join('content_revisions as r', 'r.id', 'c.published_revision_id').where('c.kind', 'story').orderBy('r.published_at', 'desc')
     .whereExists(db('story_consents as active').whereRaw('active.content_item_id = c.id').whereNull('active.withdrawn_at'))

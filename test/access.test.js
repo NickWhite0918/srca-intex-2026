@@ -99,7 +99,7 @@ test('assigned/shared CRM scope applies to board/list counts, APIs, direct URLs,
  await alice.agent.post('/api/crm/contacts/'+b.id+'/stage').send({status:'Contacted',version:3}).set('X-CSRF-Token',alice.token).expect(200);
  for(const [c,n]of [[a,2],[b,1]])for(let i=0;i<n;i++)await db('donations').insert({id:crypto.randomUUID(),stripe_session_id:'cs_test_'+crypto.randomBytes(8).toString('hex'),frequency:'once',amount_cents:1500,currency:'usd',contact_id:c.id,livemode:true});
  const directory=await alice.agent.get('/admin/donors?repeat=yes').expect(200);assert.match(directory.text,/AliceLead/);assert.doesNotMatch(directory.text,/BobLead/);
- assert.match((await alice.agent.get('/admin/contacts/'+a.id)).text,/Giving history/);
+ assert.match((await alice.agent.get('/admin/contacts/'+a.id)).text,/Donation history/);
  await manager.agent.post('/admin/contacts/'+b.id+'/sharing').type('form').send({_csrf:manager.token,version:4,staff_id:users.alice.id,access:'remove'}).expect(303);
  await alice.agent.get('/admin/contacts/'+b.id).expect(404);assert.equal((await rel.donationQuery(db,await access.load(db,users.alice))).length,2);
  await manager.agent.get('/admin/staff').expect(403);await alice.agent.get('/admin/contacts/export').expect(403);

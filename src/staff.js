@@ -50,7 +50,7 @@ async function administrator(tx, actor) {
 }
 async function staffList(db) {
   const [users, invitations] = await Promise.all([
-    db('staff_users')
+    db('staff_users').whereNull('purged_at')
       .select(
         'id',
         'display_name',
@@ -153,6 +153,7 @@ async function accessTarget(db, id, input) {
 async function deletionTarget(db, actor, id) {
   const target = await db('staff_users')
     .where({ id: v.uuid(id) })
+    .whereNull('purged_at')
     .select('id', 'display_name', 'email', 'version', 'deleted_at')
     .first();
   if (!target) throw fail('Staff account not found.', 404);
@@ -190,6 +191,28 @@ async function changeDeletion(db, actor, id, input, deleting) {
       'staff',
       target.id,
     );
+  });
+}
+async function purgeAccount(db, actor, id, input) {
+  return transaction(db,async tx=>{
+    await administrator(tx,actor);
+    const target=await deletionTarget(tx,actor,id);
+    if(!target.deleted_at)throw fail('Archive this account before permanently removing it.',409);
+    if(target.version!==version(input.version))throw fail('This account changed. Refresh Team.',409);
+    if(input.confirm_email!==target.email)throw fail('Type the exact staff email to confirm permanent removal.');
+    await tx('field_devices').where({staff_id:target.id}).delete();
+    await tx('staff_password_resets').where({staff_id:target.id}).delete();
+    await tx('contact_access').where({staff_id:target.id}).delete();
+    await tx('site_change_jobs').where({user_id:target.id}).delete();
+    await tx('contacts').where({owner_id:target.id}).update({owner_id:null,version:tx.raw('version+1'),updated_at:tx.fn.now()});
+    await tx('staff_users').where({id:target.id}).update({
+      email:'removed-'+target.id+'@removed.invalid',display_name:'Former staff member',
+      password_hash:'!permanently-removed',mfa_secret:null,mfa_last_counter:null,permission_override:null,
+      active:false,purged_at:tx.fn.now(),version:target.version+1,auth_version:tx.raw('auth_version+1'),
+      failed_attempts:0,locked_until:null,recovery_failed_attempts:0,recovery_locked_until:null
+    });
+    // A minimal inert attribution row keeps historic field/consent/audit foreign keys intact.
+    await audit(tx,actor.id,'staff.account_permanently_removed','staff',target.id);
   });
 }
 async function changeAccess(db, actor, id, input) {
@@ -437,6 +460,7 @@ module.exports = {
   changeAccess,
   deletionTarget,
   changeDeletion,
+  purgeAccount,
   lookupInvitation,
   accept,
   createReset,
