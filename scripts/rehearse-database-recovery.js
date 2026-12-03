@@ -27,6 +27,8 @@ async function cleanup(){
       catch(error){if(/DBInstanceNotFound/.test(error.message))break;if(n===59)throw Error('Temporary replacement cleanup needs owner attention.');await sleep(10000);}
     }
   }
+  const role=(await aws('cloudformation','describe-stack-resource','--stack-name',stackName,'--logical-resource-id','WebRole')).StackResourceDetail.PhysicalResourceId;
+  await aws('iam','delete-role-policy','--role-name',role,'--policy-name','OwnRehearsalEnvironmentFiles').catch(()=>{});
   await aws('cloudformation','delete-stack','--stack-name',stackName);
   for(let n=0;n<120;n++){
     let state;
@@ -56,6 +58,7 @@ async function main(){
   sourceHost=sourceDb.Endpoint.Address;
   const resources=await wait(async()=>{try{return (await aws('elasticbeanstalk','describe-environment-resources','--environment-name',environment)).EnvironmentResources;}catch{return null;}},x=>x?.Instances?.length===1);
   instance=resources.Instances[0].Id;
+  await aws('ec2','modify-instance-credit-specification','--instance-credit-specifications',JSON.stringify([{InstanceId:instance,CpuCredits:'standard'}]));
   const roleName=(await aws('cloudformation','describe-stack-resource','--stack-name',stackName,'--logical-resource-id','WebRole')).StackResourceDetail.PhysicalResourceId;
   const siteIdentity=await describe();
   assert(siteIdentity.EnvironmentName===environment&&/^e-[a-z0-9]+$/.test(siteIdentity.EnvironmentId),'Unexpected rehearsal environment identity');
