@@ -23,7 +23,7 @@
     <p class="lead"><%- inlineField("page:impact-intro", "lead", copy['impact-intro'].lead) %></p>
   </section>
 
-  <% if (banner) { %><img<%- edit('photo:impact-banner', 'Impact banner photo') %> class="page-banner" src="<%= banner %>" alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
+  <% if (banner) { %><img<%- edit('photo:impact-banner', 'Impact banner photo') %> class="page-banner" src="<%= banner %>" <% if (banner.startsWith('/assets/')) { %>srcset="/assets/images/impact-banner-800.webp 800w, <%= banner %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
   <section class="impact-stats" data-play data-duration="1500" aria-label="<%= t('ui-map.s-71c3f2915f8c', "Approved results so far") %>">
     <div><span class="impact-stat-value"><%- tally(sites.length) %></span><span class="impact-stat-label"><%= sites.length === 1 ? 'project or business' : 'projects and businesses' %> <%- ui('ui-map.s-24a87fe420d9', "with approved results") %></span></div>
     <div><span class="impact-stat-value"><%- tally(metrics.people) %></span><span class="impact-stat-label"><%- ui('impact.people-served-counted-per-visit', 'people served, counted per visit') %></span></div>

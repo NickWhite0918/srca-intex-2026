@@ -24,7 +24,7 @@
         <p class="lead"><%- inlineField("page:accountability-intro", "lead", copy['accountability-intro'].lead) %></p>
       </div>
       <figure class="ac-blinds<%= banner ? '' : ' no-photo' %>">
-        <% if (banner) { %><img<%- edit('photo:accountability-banner', 'Accountability window photo') %> src="<%= banner %>" alt="<%= content.photos.accountabilityBanner.alt %>" width="1000" height="1250"><% } %>
+        <% if (banner) { %><img<%- edit('photo:accountability-banner', 'Accountability window photo') %> src="<%= banner %>" <% if (banner.startsWith('/assets/')) { %>srcset="/assets/images/accountability-banner-640.webp 640w, <%= banner %> 1000w" sizes="(max-width: 700px) calc(100vw - 48px), (max-width: 900px) 100vw, 560px"<% } %> alt="<%= content.photos.accountabilityBanner.alt %>" width="1000" height="1250"><% } %>
         <span class="ac-slats" aria-hidden="true"><% for (let i = 0; i < 8; i += 1) { %><i style="--i:<%= i %>"></i><% } %></span>
       </figure>
       <span class="ac-cue" aria-hidden="true"><%- ui('accountability.scroll', 'Scroll') %> <i>↓</i></span>
