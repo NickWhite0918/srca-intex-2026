@@ -29,6 +29,8 @@
 .doc-list{list-style:none;margin:0;padding:0;border-top:1px solid #dde3ec}.doc-list li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #dde3ec}.doc-list .tag{margin:0}
 /* Polish: sign-in, MFA and reset cards keep space between the form button and the help text below it. */
 .auth-panel form{margin-bottom:24px}
+/* Polish: Privacy, Terms and Cookies read at a comfortable line length, with the same space above every section heading. */
+.reading-content{max-width:780px}.reading-content h2{font-size:clamp(1.4rem,2.4vw,1.9rem);margin:48px 0 14px}.reading-content h2:first-child{margin-top:0}
 /* Polish: on phones a long fieldset legend ("How you'd like to help (at least one)") wraps inside the box instead of being cut by the border. */
 @media(max-width:700px){.form-panel fieldset>legend{float:left;width:100%;padding:0;margin:0 0 12px}.form-panel fieldset>legend+*{clear:both}}
 @media(max-width:1000px){.stat-band{grid-template-columns:repeat(3,minmax(0,1fr))}.timeline{grid-template-columns:repeat(3,minmax(0,1fr))}}
