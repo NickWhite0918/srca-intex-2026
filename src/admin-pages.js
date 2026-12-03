@@ -32,7 +32,8 @@ async function donorPage(db, user, query = {}) {
     giving(db, user, query, filters),
     user.role === 'admin' ? db('message_templates').orderBy('type') : [],
   ]);
-  return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, giving: gifts, templates,
+  const assignStaff = canCRM && access.can(user,'crm.assign') ? await relationships.eligibleStaff(db) : [];
+  return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
     stages: crm.STAGES, types: require('./validation').types, autoMessages:await customerMessages.page(db,user), pageSize: crm.PAGE_SIZE, error: '', notice: '',
     queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }
@@ -64,6 +65,6 @@ async function reviewPage(db, user, query = {}) {
     if (q) builder.whereILike('project', '%' + q.replace(/[\\%_]/g, '\\$&') + '%');
   });
   const [count, items] = await Promise.all([base().count('* as n').first(), base().select('*').orderByRaw("CASE WHEN status IN ('pending','conflict') THEN 0 ELSE 1 END, CASE WHEN status IN ('pending','conflict') THEN received_at END ASC, received_at DESC").orderBy('id').limit(50).offset((page - 1) * 50)]);
-  return { title: 'Review', selected, q, page, items, total: Number(count.n), hasMore: page * 50 < Number(count.n) };
+  return { title: 'Review', selected, q, page, items, fieldProjects:user.role==='admin'?await db('initiatives').select('id','name','kind','active','is_demo').orderBy('name'):null, total: Number(count.n), hasMore: page * 50 < Number(count.n) };
 }
 module.exports = { anyPermission, donorPage, teamPage, guidePage, reviewPage };

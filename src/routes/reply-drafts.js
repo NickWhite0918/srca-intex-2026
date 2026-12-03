@@ -31,6 +31,25 @@ function mountReplyDrafts(app, { db, config, editorAi }) {
     } catch (error) { if (error.status !== 400) throw error; req.session.aiReply = { contactId, error: error.message }; }
     await saveSession(req); res.redirect(303, back(contactId));
   });
+  // Staff approval of an AI draft: records who approved it, then opens the reviewed text in the staff member's own
+  // email app (mailto). The server never sends AI-written text itself.
+  app.post('/admin/contacts/:id/ai-reply/approve', contacters, async (req, res) => {
+    const contactId = v.uuid(req.params.id);
+    try {
+      await access.contactAccess(db, req.user, contactId, true);
+      if (req.body.reviewed !== 'yes') throw fail('Tick the box to confirm you reviewed the draft before approving it.');
+      const subject = v.text(req.body.subject, 'subject', 200).replace(/[\r\n]+/g, ' '), body = v.text(req.body.body, 'reply', 4000);
+      const contact = await db('contacts').where({ id: contactId }).select('email').first();
+      if (!contact?.email) throw fail('This lead has no email address. Copy the reply and use the phone number instead.');
+      const [provider = '', model = ''] = String(req.body.choice || '').split(':');
+      await audit(db, req.user.id, 'reply_ai.approved', 'contact', contactId, { provider: provider.slice(0, 20), model: model.slice(0, 60) });
+      res.redirect(303, `mailto:${encodeURIComponent(contact.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+    } catch (error) {
+      if (!error.status || error.status >= 500) throw error;
+      req.session.aiReply = { contactId, error: error.message, subject: req.body.subject, body: req.body.body };
+      await saveSession(req); res.redirect(303, back(contactId));
+    }
+  });
   app.post('/admin/contacts/:id/ai-reply', contacters, async (req, res) => {
     const contactId = v.uuid(req.params.id);
     try {

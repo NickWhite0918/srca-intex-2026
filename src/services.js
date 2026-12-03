@@ -74,14 +74,16 @@ async function submitInquiry(db, body) {
     if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
     await enqueue(tx, 'inquiry', id, contact.id);
     await customerMessages.enqueue(tx,'inquiry',id,contact.id);
+    await customerMessages.enqueueStaff(tx,'staff_inquiry',id,contact.id,contact.owner_id,null);
     return { accepted: true, id };
   });
 }
 
+const fieldActivities=require('./field-activities');
 function validateEntry(body) {
   const id = v.uuid(body.id);
   const initiativeId = v.uuid(body.initiativeId);
-  const type = v.choice(body.type, ['visit', 'people_served', 'business_metrics'], 'entry type');
+  const type = v.choice(body.type, ['visit', 'people_served', 'business_metrics', 'activity'], 'entry type');
   const date = v.text(body.date, 'date', 10);
   const parsedDate = new Date(`${date}T00:00:00Z`);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Guadalcanal', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -107,11 +109,11 @@ function validateEntry(body) {
   if (photos.some(x => x.hasPeople) && !consents.length) throw fail('Record consent for every person shown before saving photos of people.');
   return { id, initiativeId, type, date, latitude, longitude, locationUnavailableReason: reason,
     note: v.text(body.note || '', 'note', 2000, false),
-    peopleServed: type === 'people_served' ? v.number(body.peopleServed, 'people served', { integer: true, max: 1000000 }) : null,
+    peopleServed: type === 'people_served' || (type === 'activity' && body.activityKind!=='check_in') ? v.number(body.peopleServed, 'people supported', { integer: true, max: 1000000, optional:type==='activity' }) : null,
     employees: type === 'business_metrics' ? v.number(body.employees, 'employees', { integer: true, max: 100000 }) : null,
     hours: type === 'business_metrics' ? v.number(body.hours, 'hours', { max: 1000000 }) : null,
     monthlyRevenue: type === 'business_metrics' ? v.number(body.monthlyRevenue, 'monthly revenue') : null,
-    photos: normalizedPhotos, consents: normalizedConsents };
+    photos: normalizedPhotos, consents: normalizedConsents, ...fieldActivities.validate(body,type,date) };
 }
 
 async function submitEntry(db, actor, body) {
@@ -136,11 +138,15 @@ async function submitEntry(db, actor, body) {
     }
     const initiative = await tx('initiatives').where({ id: entry.initiativeId, active: true }).first();
     if (!initiative) throw fail('Choose an active project or business.');
+    if(initiative.is_demo)throw fail('This is an example. Choose a real active SRCA project or business. Your saved entry remains on this device.');
+    if(entry.activityKind==='education'&&initiative.pillar_id!=='education')throw fail('Choose an education project for education support.');
+    if(['household','construction'].includes(entry.activityKind)&&initiative.pillar_id!=='basic-needs')throw fail('Choose a water, shelter or household-support project.');
+    if(entry.activityKind==='training'&&initiative.pillar_id!=='job-creation')throw fail('Choose an employment or training project.');
     if (entry.type === 'business_metrics' && initiative.kind !== 'business') throw fail('Business metrics require a business.');
     await tx('field_entries').insert({ id: entry.id, initiative_id: entry.initiativeId, recorded_by: actor.id,
       occurred_on: entry.date, entry_type: entry.type, people_served: entry.peopleServed, employees: entry.employees,
       hours: entry.hours, monthly_revenue: entry.monthlyRevenue, latitude: entry.latitude, longitude: entry.longitude,
-      location_unavailable_reason: entry.locationUnavailableReason, note: entry.note, submission_hash: hash });
+      location_unavailable_reason: entry.locationUnavailableReason, note: entry.note, submission_hash: hash, ...fieldActivities.extraColumns(entry) });
     if (entry.consents.length) await tx('consents').insert(entry.consents.map(c => ({ id: c.id, entry_id: entry.id, person_name: c.personName, consented_by: c.consentedBy, subject_is_child: c.subjectIsChild, guardian_consent: c.guardianConsent, consented_at: c.consentedAt, publication_consent_version: PUBLICATION_CONSENT_VERSION, recorded_by: actor.id })));
     if (entry.photos.length) await tx('entry_assets').insert(entry.photos.map(p => ({ id: p.id, entry_id: entry.id, alt_text: p.altText, has_people: p.hasPeople })));
     const links = entry.photos.filter(p => p.hasPeople).flatMap(p => entry.consents.map(c => ({ asset_id: p.id, consent_id: c.id })));
@@ -176,7 +182,7 @@ async function reviewEntry(db, actor, id, status, version, note = '') {
 async function publicMetrics(db, pillar) {
   let query = db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id').where({ 'e.status': 'approved', 'i.active': true });
   if (pillar) query = query.where('i.pillar_id', pillar);
-  const row = await query.select(db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people, count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits, count(*)::int as entries, max(e.occurred_on)::text as as_of")).first();
+  const row = await query.select(db.raw("coalesce(sum(CASE WHEN e.entry_type IN ('people_served','activity') THEN e.people_served ELSE 0 END),0)::int as people, count(*) FILTER (WHERE e.entry_type IN ('visit','activity'))::int as visits, count(*)::int as entries, max(e.occurred_on)::text as as_of")).first();
   return row;
 }
 // Public project and business sites: active initiatives with at least one approved field entry, with
@@ -186,8 +192,8 @@ async function publicSites(db) {
     .where('i.active', true)
     .groupBy('i.id').orderBy('i.name')
     .select('i.slug', 'i.name', 'i.kind', 'i.pillar_id', 'i.locality', 'i.summary', 'i.is_demo', 'i.public_latitude', 'i.public_longitude',
-      db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people"),
-      db.raw("count(*) FILTER (WHERE e.entry_type = 'visit')::int as visits"),
+      db.raw("coalesce(sum(CASE WHEN e.entry_type IN ('people_served','activity') THEN e.people_served ELSE 0 END),0)::int as people"),
+      db.raw("count(*) FILTER (WHERE e.entry_type IN ('visit','activity'))::int as visits"),
       db.raw('count(*)::int as entries'), db.raw('max(e.occurred_on)::text as as_of'));
 }
 // Map sites: public sites that also have a project-level public location.

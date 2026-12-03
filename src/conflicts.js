@@ -12,7 +12,7 @@ const v = require('./validation');
 const access=require('./access');
 const { PUBLICATION_CONSENT_VERSION }=require('./privacy');
 
-const ENTRY_FIELDS = ['initiative_id', 'occurred_on', 'entry_type', 'people_served', 'employees', 'hours', 'monthly_revenue', 'latitude', 'longitude', 'location_unavailable_reason', 'note', 'status', 'version', 'reviewed_by', 'reviewed_at', 'review_note'];
+const ENTRY_FIELDS = ['initiative_id', 'occurred_on', 'entry_type', 'people_served', 'employees', 'hours', 'monthly_revenue', 'latitude', 'longitude', 'location_unavailable_reason', 'note', 'status', 'version', 'reviewed_by', 'reviewed_at', 'review_note','record_format_version','activity_kind','activity_summary','support_kind','school_term','work_status','units_completed','households_supported','jobs_started','reporting_month','next_steps'];
 
 async function listConflicts(db) {
   return db('sync_conflicts as c').join('field_entries as e', 'e.id', 'c.entry_id').join('initiatives as i', 'i.id', 'e.initiative_id')
@@ -58,7 +58,7 @@ async function resolveConflict(db, user, id, body) {
       await tx('field_entries').where({ id: entry.id }).update({
         initiative_id: c.initiativeId, occurred_on: c.date, entry_type: c.type, people_served: c.peopleServed, employees: c.employees,
         hours: c.hours, monthly_revenue: c.monthlyRevenue, latitude: c.latitude, longitude: c.longitude,
-        location_unavailable_reason: c.locationUnavailableReason, note: c.note,
+        location_unavailable_reason: c.locationUnavailableReason, note: c.note, ...require('./field-activities').extraColumns(c),
         submission_hash: conflict.candidate_hash || createHash('sha256').update(JSON.stringify(c)).digest('hex'),
         version: entry.version + 1, status: 'pending', reviewed_by: null, reviewed_at: null, review_note: null,
       });

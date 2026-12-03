@@ -70,3 +70,8 @@ A separate transactional outbox captures future events, deduplicated by event/en
 Secrets and frozen payloads use AES-GCM with a purpose-derived key from the existing encryption root. Do not rotate that root casually. No new npm service SDK or AWS IAM grant is required. Migration 202612030003 adds the unassigned Manager preset, contact/inquiry consent/preferences, settings, outbox, suppression hashes and callback receipts. Customer outbox rows cascade with confirmed CRM deletion; historical sender/consent records remain read-only. SQL export and generated ERD are updated.
 
 References: [Resend sending](https://resend.com/docs/api-reference/emails/send-email), [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys), [Twilio messages](https://www.twilio.com/docs/messaging/api/message-resource), [Twilio request validation](https://www.twilio.com/docs/usage/security), [Twilio Advanced Opt-Out](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out).
+
+
+### Integrated staff email notices
+
+Optional assigned-staff new-inquiry and assignment notices now appear under Donor & Partners → Automatic messages, using the existing Resend sender and encrypted/deduplicated customer outbox. Both switches default off; no SES grant is needed. Self-assignment sends no notice. A reassigned, disabled or unauthorized staff recipient is skipped. Notices contain a generic event and sign-in link, with no lead name, address or private message. Customer acknowledgments remain the existing type-specific templates; there is no second acknowledgment worker. The AI reply result also supports explicit reviewed approval and opens the edited draft in the staff member's email app; approval is not proof it was sent.

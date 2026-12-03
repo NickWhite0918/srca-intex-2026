@@ -26,7 +26,7 @@
     if (!response.ok) throw new Error(response.status === 401 ? 'Sign in online again before syncing. Saved entries have been kept.' : 'Staff access is unavailable. Saved entries have been kept.');
     const data = await response.json().catch(() => { throw new Error('The server didn’t answer properly. Saved entries have been kept.'); });
     // canSubmit is kept so the form still opens when the app is reopened offline (the server checks again on sync).
-    await set('bootstrap', { user: data.user, initiatives: data.initiatives, canSubmit: data.canSubmit });
+    await set('bootstrap', { user: data.user, initiatives: data.initiatives, canSubmit: data.canSubmit, fieldDevice:data.fieldDevice });
     return data;
   }
   // Resumable photo upload: ask the server how many bytes it already has, then send the rest in small chunks.

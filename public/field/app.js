@@ -5,14 +5,24 @@
   const notice = message => { $('#notice').textContent = message; };
   function today() { const date = new Date(); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function connection() { $('#connection').textContent = navigator.onLine ? 'Connected · automatic sync enabled' : 'Offline · entries save on this device'; }
+  const labels={education:'Education support',household:'Food or household support',construction:'Water, sanitation or home-repair work',training:'Training / employment support',check_in:'Check-in / follow-up'};
+  const supportOptions={education:[['school_fees','School fees'],['supplies','Uniforms, books or supplies'],['mentoring','Education mentoring']],household:[['food','Food delivery'],['essentials','Household essentials'],['other','Other household support']]};
   function typeFields() {
-    const people = $('#entry-type').value === 'people_served', business = $('#entry-type').value === 'business_metrics';
-    $('#report-help').textContent = business ? 'Business report: employees, hours and revenue for an SRCA business. Choose an SRCA business and explain the reporting period.' : people ? 'People supported: how many people received support during this activity. This records service encounters, not unique people.' : 'Project visit: a check-in, school visit, water or shelter inspection, delivery, or other field activity. It counts as one visit when approved.';
-    for (const option of $('#initiative').options) option.disabled = business && !!option.value && bootstrap?.initiatives.find(i => i.id === option.value)?.kind !== 'business';
-    if ($('#initiative').selectedOptions[0]?.disabled) $('#initiative').value = '';
-    $('#people-fields').hidden = !people; $('#business-fields').hidden = !business;
-    $('#people-served').required = people;
-    for (const selector of ['#employees', '#hours', '#revenue']) $(selector).required = business;
+    const business=$('#entry-type').value==='business_metrics', kind=$('#activity-kind').value;
+    for(const [id,show] of Object.entries({'activity-fields':!business,'activity-description':!business,'support-fields':!business&&!!supportOptions[kind],'education-fields':!business&&kind==='education','people-fields':!business&&!!kind&&kind!=='check_in','household-fields':!business&&['household','construction'].includes(kind),'construction-fields':!business&&kind==='construction','training-fields':!business&&kind==='training','business-fields':business,'followup-fields':!business}))$('#'+id).hidden=!show;
+    $('#activity-kind').required=!business;$('#activity-summary').required=!business;$('#support-kind').required=!business&&!!supportOptions[kind];$('#work-status').required=!business&&kind==='construction';
+    for(const id of ['employees','hours','revenue','report-month'])$('#'+id).required=business;
+    const selectedSupport=$('#support-kind').value;$('#support-kind').replaceChildren(new Option('Choose support provided',''));
+    for(const [value,label] of supportOptions[kind]||[])$('#support-kind').append(new Option(label,value));
+    if((supportOptions[kind]||[]).some(([v])=>v===selectedSupport))$('#support-kind').value=selectedSupport;
+    $('#people-label').textContent=kind==='education'?'Students supported this time (optional)':kind==='training'?'Participants supported this time (optional)':'People supported this time (optional)';
+    $('#report-help').textContent=business?'Choose the month these figures cover. Staff review each dated snapshot; employee counts and revenue are not added across months.':kind==='check_in'?'Record observations and next steps. A check-in counts as one visit, without increasing the people-supported total.':'One activity, one entry. Include support counts here instead of recording the same visit twice.';
+    const pillar={education:'education',household:'basic-needs',construction:'basic-needs',training:'job-creation'}[kind];
+    const selected=$('#initiative').value;$('#initiative').replaceChildren(new Option('Choose a project or business',''));
+    const eligible=(bootstrap?.initiatives||[]).filter(i=>!i.is_demo&&!/^10000000-0000-4000-8000-00000000000[123]$/.test(i.id)&&(business?i.kind==='business':!pillar||i.pillar_id===pillar));
+    for(const i of eligible)$('#initiative').append(new Option(i.name,i.id));
+    if(eligible.some(i=>i.id===selected))$('#initiative').value=selected;
+    $('#project-help').textContent=bootstrap&&!eligible.length?'No active SRCA project matches this activity. Ask an administrator to add or activate the real project before recording.':'Only real, active SRCA projects and businesses appear here. Examples are excluded.';
   }
   function addPerson() {
     const row = document.createElement('div'); row.className = 'consent-person';
@@ -62,6 +72,7 @@
     const initiative = bootstrap?.initiatives.find(i => i.id === $('#initiative').value);
     if (!initiative && !errors.some(e => e.control === $('#initiative'))) add('#initiative', 'Choose a project or business.');
     if ($('#entry-type').value === 'business_metrics' && initiative && initiative.kind !== 'business') add('#initiative', 'Choose a business for a business metrics report.');
+    if ($('#entry-type').value==='business_metrics' && $('#report-month').value>$('#entry-date').value.slice(0,7)) add('#report-month','Choose a reporting month on or before the report date.');
     if (!location && !$('#location-reason').value.trim()) add('#location-reason', 'Capture GPS or explain where the work happened.');
     const files = [...$('#photos').files];
     if (files.length > 5) add('#photos', 'Choose no more than five photos.');
@@ -93,11 +104,11 @@
     const dl = document.createElement('dl'); dl.className = 'saved-entry-details';
     const body = row.body;
     const fields = [['Project / business', row.projectName], ['Entry type', body.type.replaceAll('_', ' ')], ['Date', body.date],
-      ['People served', body.peopleServed], ['Employees', body.employees], ['Hours worked', body.hours], ['Monthly revenue (SBD)', body.monthlyRevenue],
+      ['Activity', labels[body.activityKind]], ['What happened', body.activitySummary], ['Support provided', body.supportKind?.replaceAll('_',' ')], ['School term', body.schoolTerm], ['Work progress', body.workStatus?.replaceAll('_',' ')], ['Units newly completed', body.unitsCompleted], ['Households supported', body.householdsSupported], ['Confirmed job starts', body.jobsStarted], ['Reporting month', body.reportingMonth], ['Next steps', body.nextSteps], ['People served', body.peopleServed], ['Employees', body.employees], ['Hours worked', body.hours], ['Monthly revenue (SBD)', body.monthlyRevenue],
       ['Latitude', body.latitude], ['Longitude', body.longitude], ['Location note', body.locationUnavailableReason], ['Staff note', body.note], ['Entry reference', row.id]];
     for (const [label, value] of fields) {
       if (value === null || value === undefined || value === '') continue;
-      if ((label === 'People served' && body.type !== 'people_served') || (['Employees', 'Hours worked', 'Monthly revenue (SBD)'].includes(label) && body.type !== 'business_metrics')) continue;
+      if ((label === 'People served' && !['people_served','activity'].includes(body.type)) || (['Employees', 'Hours worked', 'Monthly revenue (SBD)'].includes(label) && body.type !== 'business_metrics')) continue;
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = label; dd.textContent = String(value); dl.append(dt, dd);
     }
     details.append(dl);
@@ -199,7 +210,7 @@
       const body = { id, initiativeId: initiative.id, type: $('#entry-type').value, date: $('#entry-date').value,
         latitude: location?.latitude ?? null, longitude: location?.longitude ?? null, locationUnavailableReason: $('#location-reason').value,
         peopleServed: $('#people-served').value, employees: $('#employees').value, hours: $('#hours').value, monthlyRevenue: $('#revenue').value,
-        note: $('#entry-note').value, consents, photos: files.map(file => ({ id: file.id, hasPeople, altText: $('#photo-alt').value.trim() })) };
+        formVersion:2, activityKind:$('#activity-kind').value, activitySummary:$('#activity-summary').value, supportKind:$('#support-kind').value, schoolTerm:$('#school-term').value, workStatus:$('#work-status').value, unitsCompleted:$('#units').value, householdsSupported:$('#households').value, jobsStarted:$('#jobs').value, reportingMonth:$('#report-month').value, nextSteps:$('#next-steps').value, note: $('#entry-note').value, consents, photos: files.map(file => ({ id: file.id, hasPeople, altText: $('#photo-alt').value.trim() })) };
       if (body.type === 'business_metrics' && initiative.kind !== 'business') throw new Error('Choose a business for a business metrics report.');
       await q.put({ id, userId: bootstrap.user.id, projectName: initiative.name, body, files, savedAt: Date.now(), uploadedPhotos: [] });
       locallySaved = true;
@@ -227,8 +238,9 @@
       bootstrap = await q.get('bootstrap');
       try { bootstrap = await q.bootstrap(); } catch (error) { notice(!bootstrap ? 'Sign in online once to load your project list, then return here.' : navigator.onLine ? error.message : 'Offline: using the project list saved on this device. New entries save here and sync later.'); }
       if (bootstrap) {
-        $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
-        for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
+        const role = String(bootstrap.user.role || '').replaceAll('-', ' ');
+        $('#identity').textContent = `${bootstrap.user.display_name} · ${role.charAt(0).toUpperCase()}${role.slice(1)}`;
+        $('#device-status').textContent=bootstrap.fieldDevice?'This personal phone is remembered until '+new Date(bootstrap.fieldDevice.expiresAt).toLocaleDateString()+'. Admin access still requires its normal sign-in.':'To remember field access, sign in and select the 30-day personal-phone option.';
         typeFields();
         // Copies saved before canSubmit was cached have no value: allow saving on the device; the server checks on sync.
         $('#entry-fields').disabled = bootstrap.canSubmit === false;
@@ -240,6 +252,8 @@
       renderReadiness();
     } catch { notice('Device storage is unavailable. Use a regular browser window with storage enabled before recording entries.'); }
   }
+  $('#activity-kind').addEventListener('change',()=>{clearErrors();typeFields();renderReadiness();});
+  $('#forget-phone').addEventListener('click',async()=>{try{const data=await q.bootstrap();const response=await fetch('/api/field/device/forget',{method:'POST',headers:{'X-CSRF-Token':data.csrf}});if(!response.ok)throw Error('Could not forget the phone. Reconnect and try again.');$('#device-status').textContent='Remembered access removed. Saved entries are kept. Your current short sign-in remains active.';notice('Phone forgotten. Your saved entries are kept.');}catch(error){notice(error.message);}});
   $('#entry-type').addEventListener('change', () => { clearErrors(); typeFields(); renderReadiness(); });
   $('#photos-have-people').addEventListener('change', event => { $('#consent-section').hidden = !event.target.checked; if (event.target.checked && !$('#consent-people').children.length) addPerson(); });
   $('#add-person').addEventListener('click', addPerson);

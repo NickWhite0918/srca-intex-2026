@@ -6,18 +6,32 @@ const { submitEntry, fail } = require('../services');
 const uploads = require('../field-uploads');
 const v = require('../validation');
 const access=require('../access');
+const fieldDevices=require('../field-devices');
+const { randomUUID }=require('node:crypto');
 const staff = access.requirePermission('field.view');
 const editors = access.requirePermission('field.submit');
 function mountField(app, { db, config, storage }) {
   const publicDirectory = path.join(__dirname, '../../public/field');
   // String routes also match a trailing slash by default; only redirect the exact bare path.
   app.get(/^\/field$/, (req, res) => res.redirect('/field/'));
-  app.get('/field/', staff, (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
+  app.get('/field/', (req,res,next)=>!req.user?res.redirect('/login?next=field'):staff(req,res,next), (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
   app.get('/field/offline.html', (req, res) => res.sendFile(path.join(publicDirectory, 'index.html')));
   app.get('/field/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(publicDirectory, 'manifest.webmanifest')));
   app.get('/field/sw.js', (req, res) => res.set('Service-Worker-Allowed', '/field/').type('js').sendFile(path.join(publicDirectory, 'sw.js')));
   app.get('/api/field/bootstrap', staff, async (req, res) => {
-    res.json({ user: {id:req.user.id,display_name:req.user.display_name,role:req.user.role}, canSubmit:access.can(req.user,'field.submit')&&!req.user.readOnlyPreview, csrf: req.session.csrf, initiatives: await db('initiatives').where({ active: true }).select('id', 'name', 'kind', 'pillar_id').orderBy('name') });
+    res.json({ user: {id:req.user.id,display_name:req.user.display_name,role:req.user.role}, canSubmit:access.can(req.user,'field.submit')&&!req.user.readOnlyPreview, csrf: req.session.csrf, fieldDevice:req.fieldDevice||await fieldDevices.status(db,req,req.user), initiatives: await db('initiatives').where({ active: true, is_demo:false }).select('id', 'name', 'kind', 'pillar_id').orderBy('name') });
+  });
+  app.post('/api/field/device/forget', async(req,res)=>{await fieldDevices.forget(db,req,res,config);res.json({forgotten:true});});
+  app.post('/admin/field/projects', async(req,res)=>{
+    await db.transaction(async tx=>{
+      if(!req.user||(await access.current(tx,req.user)).role!=='admin')throw access.fail('Admin access required.');
+      const name=v.text(req.body.name,'project name',120),kind=v.choice(req.body.kind,['project','business'],'project type'),pillar=v.choice(req.body.pillar,v.pillars,'focus area');
+      if(req.body.confirm!=='yes'||/^example\b/i.test(name))throw fail('Confirm this is a real SRCA project or operating business, with its real name.');
+      const id=randomUUID(),slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)+'-'+id.slice(0,8);
+      await tx('initiatives').insert({id,name,slug,kind,pillar_id:pillar,locality:v.text(req.body.locality||'','locality',120,false),is_demo:false,active:true});
+      await audit(tx,req.user.id,'field.project_created','initiative',id);
+    });
+    res.redirect(303,'/admin/review#field-projects');
   });
   app.post('/api/field/entries', editors, rateLimit(db, config, 'field', 100), async (req, res) => {
     const result = await submitEntry(db, req.user, req.body);

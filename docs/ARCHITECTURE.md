@@ -106,3 +106,8 @@ The five main public tabs are Home, Our work, Impact, About and Get involved. Ou
 Field report types retain existing contracts: visit, people_served, business_metrics. New instructions explain SRCA activities, encounter counting and dated business snapshots. Business reports offer business initiatives only and ask staff to explain the hours/revenue period in the private note. This does not introduce a new reporting-period data field or validate a monthly accounting close. Offline shell v12 refreshes assets without clearing IndexedDB or changing queue receipts.
 
 Optional customer automation uses src/customer-messages.js and a separate transactional outbox, worker and signed Twilio callbacks. Provider keys and frozen reply payloads are encrypted with a purpose-derived existing root; no provider secrets enter model context/audit/UI. Donor & Partners holds Admin sender setup; per-lead preferences reuse crm.contact and owned/shared edit scope. See COMMUNICATIONS.md. The four primary role choices are presentation plus an unassigned Manager row; no existing permission/assignment is rewritten.
+
+
+## Activity capture and remembered field devices
+
+See [FIELD-APP.md](FIELD-APP.md) for version-2 activity contracts, additive migrations 004/005, legacy receipt compatibility and field-only 30-day credentials. Only the field routes accept remembered credentials; they never grant a full admin session. Staff email notices reuse the existing Resend outbox, avoiding a second acknowledgment sender. Existing staff deletion stays recoverable.
