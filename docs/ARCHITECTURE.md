@@ -111,3 +111,5 @@ Optional customer automation uses src/customer-messages.js and a separate transa
 ## Activity capture and remembered field devices
 
 See [FIELD-APP.md](FIELD-APP.md) for version-2 activity contracts, additive migrations 004/005, legacy receipt compatibility and field-only 30-day credentials. Only the field routes accept remembered credentials; they never grant a full admin session. Staff email notices reuse the existing Resend outbox, avoiding a second acknowledgment sender. Existing staff deletion stays recoverable.
+
+Current December 3 review changes, ownership rules, migration ordering and acceptance limits: [Selected review improvements](REVIEW-IMPROVEMENTS.md).

@@ -22,11 +22,11 @@ function mountStaff(app, { db, config }) {
   app.get('/admin/staff',admin,(req,res)=>manage(res,{inviteOpen:req.query.section==='invitations'}));
   app.post('/admin/staff/invitations', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
     const created = await staff.invite(db, req.user, req.body);
-    await manage(res, { created: { ...created, url: `${config.origin}/staff/accept#${created.token}` } });
+    await manage(res, { created: await require('../staff-mail').invitation(db,config,req.user,created) });
   }, { input: { display_name: req.body.display_name, email: req.body.email, role: req.body.role } }));
   app.post('/admin/staff/invitations/:id/replace', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
     const created = await staff.invite(db, req.user, req.body, req.params.id);
-    await manage(res, { created: { ...created, url: `${config.origin}/staff/accept#${created.token}` } });
+    await manage(res, { created: await require('../staff-mail').invitation(db,config,req.user,created) });
   }));
   app.post('/admin/staff/invitations/:id/revoke', admin, (req, res) => handle(res, async () => {
     await staff.revoke(db, req.user, req.params.id, req.body.version);
