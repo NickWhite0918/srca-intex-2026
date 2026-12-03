@@ -35,8 +35,8 @@
         <% } else { %><p class="muted biz-asof"><%- ui('businesses.no-approved-business-report-yet', 'No approved business report yet.') %></p><% } %>
       </article>
       <% }) %>
-      <% content.pilots.items.forEach(pilot => { %>
-      <article class="biz-card" data-appear>
+      <% content.pilots.items.forEach((pilot, index) => { %>
+      <article class="biz-card" id="pilot-<%= index + 1 %>" data-appear>
         <p class="biz-tags"><span class="tag"><%= pilot.label %></span></p>
         <h3><%= pilot.title %></h3>
         <p><%= pilot.text %></p>

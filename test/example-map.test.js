@@ -34,7 +34,7 @@ test('example sites are labeled on the map and never counted as results', async 
   const markers = html.match(/class="map-marker[^"]*is-example"/g) || [];
   assert.ok(markers.length >= 7, `expected at least 7 example markers, got ${markers.length}`);
   assert.match(html, /<span class="stat-value">0<\/span> <span>sites with approved results<\/span>/);
-  assert.match(html, /labeled examples show the kinds of work SRCA does\. They have no results yet\./);
+  assert.match(html, /labeled examples show where SRCA is starting and the kinds of work it does\. They have no results yet\./);
   assert.match(html, /Example solar charging kiosk<small>Auki, Malaita · Example<\/small>/);
   assert.match(html, /data-example-only="yes"/);
   // The "every site with approved results" list and the counters stay empty.
@@ -56,4 +56,16 @@ test('a real site with approved results is counted, and examples stay separate',
   } finally {
     await db('field_entries').where({ initiative_id: id }).delete(); await db('initiatives').where({ id }).delete(); await db('staff_users').where({ id: staff }).delete();
   }
+});
+
+test("SRCA's planned pilots show as Planned pilot pins linked to their card, with no results", async () => {
+  const html = (await request(app).get('/impact-map').expect(200)).text;
+  for (const [index, title] of [[1, 'Café and shave ice shop'], [2, 'Farming and gardens'], [3, 'HER Project']]) {
+    assert.match(html, new RegExp(`href="/businesses#pilot-${index}"[^>]*data-name="${title}"[^>]*data-planned="yes"`), title);
+  }
+  assert.match(html, /Café and shave ice shop<small>Honiara \(Pematina Plaza or the port area\) · Planned pilot<\/small>/);
+  assert.match(html, /3 planned pilots and \d+ labeled examples show where SRCA is starting/);
+  assert.match(html, /<span class="stat-value">0<\/span> <span>sites with approved results<\/span>/);
+  const businesses = (await request(app).get('/businesses').expect(200)).text;
+  assert.match(businesses, /id="pilot-1"[\s\S]*?Café and shave ice shop/);
 });

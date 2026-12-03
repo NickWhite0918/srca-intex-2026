@@ -51,7 +51,12 @@ const contactView = ({ type, values = {}, errors = {}, gift = null, sourcePage =
 // spread apart where they would overlap.
 async function mapData(db) {
   const mapHeadquarters = { ...islandMap.headquarters, position: islandMap.placeOnMap(islandMap.headquarters.lon, islandMap.headquarters.lat) };
-  const sites = await publicMapSites(db);
+  // SRCA's planned pilots (src/content.js) show as "Planned pilot" pins with no results, linked to their card.
+  const pilots = content.pilots.items.map((pilot, index) => ({ pilot, index })).filter(({ pilot }) => pilot.map).map(({ pilot, index }) => ({
+    slug: null, link: `/businesses#pilot-${index + 1}`, name: pilot.title, kind: 'business', pillar_id: pilot.map.pillar, locality: pilot.map.place,
+    summary: pilot.text, is_demo: false, public_latitude: pilot.map.lat, public_longitude: pilot.map.lng, people: 0, visits: 0, entries: 0, as_of: null,
+    example_only: true, planned: true }));
+  const sites = [...await publicMapSites(db), ...pilots];
   const positions = islandMap.spreadMarkers([mapHeadquarters.position], sites.map(site => islandMap.placeOnMap(site.public_longitude, site.public_latitude)));
   return { mapHeadquarters, mapSites: sites.map((site, index) => ({ ...site, position: positions[index] })) };
 }
