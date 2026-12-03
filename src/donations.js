@@ -111,10 +111,12 @@ function createStripe({ secretKey = '', webhookSecret = '', fetch = globalThis.f
 }
 
 // Records a completed, paid Checkout Session once. Returns the donation row (new or existing), or null if the
-// session is not paid yet.
+// session is not paid yet. Bank debits (ACH) complete Checkout as "unpaid" and clear days later; those gifts are
+// recorded when Stripe sends checkout.session.async_payment_succeeded, for one-time and monthly gifts alike.
+// "no_payment_required" covers a subscription whose first charge is not due at checkout.
 async function recordDonation(db, session) {
   if (!SESSION_ID.test(session?.id || '')) return null;
-  const paid = session.status === 'complete' && (session.payment_status === 'paid' || session.mode === 'subscription');
+  const paid = session.status === 'complete' && ['paid', 'no_payment_required'].includes(session.payment_status);
   if (!paid || !Number.isInteger(session.amount_total) || session.amount_total <= 0) return null;
   const existing = await db('donations').where({ stripe_session_id: session.id }).first();
   if (existing) return existing;

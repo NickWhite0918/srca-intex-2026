@@ -450,6 +450,19 @@ test('Stripe donations: checkout, confirmed thank-you, signed webhook, idempoten
   } finally { await live.sessionStore.close(); await db.raw('TRUNCATE donations'); }
 });
 
+test('bank-debit gifts are recorded only once the money clears, for one-time and monthly gifts', async () => {
+  const { recordDonation } = require('../src/donations');
+  const base = { object: 'checkout.session', status: 'complete', amount_total: 4000, currency: 'usd', livemode: false, customer_details: { email: 'ach.donor@example.test', name: 'ACH Donor' }, metadata: {} };
+  for (const mode of ['payment', 'subscription']) {
+    const id = `cs_test_ach${mode}`;
+    assert.equal(await recordDonation(db, { ...base, id, mode, payment_status: 'unpaid' }), null, `${mode}: pending bank debit is not a gift yet`);
+    assert.equal(await db('donations').where({ stripe_session_id: id }).first(), undefined);
+    const gift = await recordDonation(db, { ...base, id, mode, payment_status: 'paid' });
+    assert.equal(gift.frequency, mode === 'subscription' ? 'monthly' : 'once');
+  }
+  await db('donations').whereIn('stripe_session_id', ['cs_test_achpayment', 'cs_test_achsubscription']).del();
+});
+
 test('admins edit more page text and page photos, can publish directly, and photos stay private until published', async () => {
   await db.raw('TRUNCATE content_items, content_revisions CASCADE');
   const { agent: editor, token: editorToken } = await login('editor');
