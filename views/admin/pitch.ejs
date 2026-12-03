@@ -1,5 +1,5 @@
 <%- include('../partials/header') %>
-<p class="eyebrow"><a href="/admin/pitches"><%- ui('ui-admin-pitch.s-8aab075c3bca', "← Pitches") %></a></p>
+<p class="eyebrow"><a href="/admin/pitches"><%- ui('ui-admin-pitch.s-c785554cd5e8', "← Business pitches") %></a></p>
 <div class="section-heading"><div><h1><%= pitch.title %></h1><p><code><%= pitch.reference %></code> <%- ui('ui-admin-pitch.s-3ea046dc6ade', "· received") %> <%= formatDate(pitch.created_at) %> <%- ui('ui-admin-pitch.s-01ed56b70902', "· version") %> <%= pitch.version %></p></div><span class="tag"><%= pitch.status %></span></div>
 <div class="two-column">
   <section>

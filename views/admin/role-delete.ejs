@@ -1,5 +1,5 @@
 <%- include('../partials/header') %>
-<p><a href="/admin/roles"><%- ui('ui-admin-role-delete.s-f80745ab7ba6', "← Roles & access") %></a></p><h1><%- ui('ui-admin-role-delete.s-e2d0a54968ea', "Delete") %> <%= detail.row.name %>?</h1>
+<p class="eyebrow"><a href="/admin/roles"><%- ui('ui-admin-role-delete.s-f80745ab7ba6', "← Roles & access") %></a></p><h1><%- ui('ui-admin-role-delete.s-e2d0a54968ea', "Delete") %> <%= detail.row.name %>?</h1>
 <p><%- ui('ui-admin-role-delete.s-5b58f49a8700', "The role will disappear from assignment and invitation choices. Its history stays stored, and an admin can restore it later. No leads, entries or staff accounts are deleted.") %></p>
 <section class="panel"><h2><%- ui('ui-admin-role-delete.s-c7ab6b69c289', "Affected staff (") %><%= detail.affected.length %>)</h2>
 <% if(detail.affected.length){ %><ul><% detail.affected.forEach(person=>{ %><li><%= person.display_name %> · <%= person.active?'Active':'Disabled' %><%= person.permission_override?' · personal permission exception retained':'' %></li><% }) %></ul><p><%- ui('ui-admin-role-delete.s-7852af699a17', "These accounts will receive the replacement role and must sign in again. Their personal permission exceptions remain unchanged.") %></p><% }else{ %><p><%- ui('ui-admin-role-delete.s-ac2f53a4a457', "No staff use this role.") %></p><% } %>

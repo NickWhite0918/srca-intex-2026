@@ -1,5 +1,5 @@
 <%- include('../partials/header') %>
-<section class="page-intro compact"><p class="eyebrow"><%- ui('ui-admin-pitches.s-74947339f874', "BUSINESS IDEAS") %></p><h1><%- ui('ui-admin-pitches.s-1c1c0a9ce166', "Pitches") %></h1><p class="lead"><%- ui('ui-admin-pitches.s-aaaf30473e8b', "Ideas sent from the Businesses page. Pitches are private: they are never shown on the public site.") %></p></section>
+<section class="page-intro compact"><p class="eyebrow"><%- ui('ui-admin-pitches.s-74947339f874', "BUSINESS IDEAS") %></p><h1><%- ui('ui-admin-pitches.s-b130c382cebd', "Business pitches") %></h1><p class="lead"><%- ui('ui-admin-pitches.s-aaaf30473e8b', "Ideas sent from the Businesses page. Pitches are private: they are never shown on the public site.") %></p></section>
 <nav class="pitch-filters" aria-label="<%= t('ui-admin-pitches.s-b285fcb9237c', "Filter pitches by status") %>">
   <a href="/admin/pitches" <%= !status ? 'aria-current="page"' : '' %>><%- ui('ui-admin-pitches.s-a52ace420f21', "All") %></a>
   <% statuses.forEach(s => { %><a href="/admin/pitches?status=<%= encodeURIComponent(s) %>" <%= status === s ? 'aria-current="page"' : '' %>><%= s %> <span><%= counts[s] %></span></a><% }) %>
