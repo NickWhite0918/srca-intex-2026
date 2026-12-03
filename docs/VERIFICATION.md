@@ -37,6 +37,22 @@ Deployed as `field-route-b4024f4`; Beanstalk reported successful completion and 
 
 Keep real screenshots and evidence in the appropriate course board/submission. Record failures and fixes honestly; never recreate before-sprint evidence after the sprint.
 
+### December 2 supplemental release verification
+
+| Workflow | Evidence | Remaining live acceptance |
+|---|---|---|
+| Public inquiry → CRM | Chrome on the deployed site selected the donor, university and business form types from their respective Get Involved links. Isolated integration coverage exercises persistence, repeat-email ownership/status, notes, assignment/stage, filtering and admin-only CSV. | Run the full workflow against the agreed live test account with clearly labeled data. Confirm expected notifications and clean up with the test coordinator. |
+| Field app → public results | On the deployed impact page the Businesses filter became active and the empty state explained how reports become public. The current production view had zero approved sites. The isolated suite exercises ten photo entries, retry/approval, populated map details, and withdrawn versus consented photos. Team Trello evidence records offline close/reopen and sync in Android emulation. | Run on a physical Android with ten approved synthetic photo/report fixtures. Record air­plane mode, reopening, one sync receipt per record, approval/rejection, the populated map and a consent withdrawal. Remove or reject test reports after capture. |
+| CMS → public page | Isolated integration coverage exercises draft privacy, publish/review, version history and story/photo consent. Live protected pages redirected to sign-in in the current test session. | With an independent reviewer, use the handoff guide to publish and revert a harmless test update. Capture the draft, published version and history. |
+
+The full [release QA card](https://trello.com/c/QBeVvZwm) also requires real-user observations and five planned changes with actual dispositions. Those are pending. The Chrome checks above exercised public controls only.
+
+### December 2 database recovery evidence
+
+The RDS console in Ohio showed automated backups enabled with one-day retention and exposed a point-in-time restore form. The operator role could not see Billing or Budgets. No RDS target was provisioned in this check.
+
+A separate local PostgreSQL 18.6 rehearsal used `pg_dump -Fc` and `pg_restore --exit-on-error` with synthetic data. The backup captured 20 migrations, three pillars, three initiatives and one contact. The restored copy retained the contact's earlier Contacted status after the source changed to Closed. From restore start through application verification took 1.33 seconds. The app returned 200 for readiness and the impact page, then accepted a test inquiry into the restored database only. These timings apply to the local fixture. Record RDS timing and actual recovery-point evidence after the AWS rehearsal.
+
 ## CRM pipeline verification — 2026-11-30
 
 On the CRM feature branch, npm ci, npm run check, npm audit --audit-level=high (zero vulnerabilities), all 15 integration groups against an isolated local PostgreSQL 18.6 database, and npm run package:aws passed. This includes the original eight groups and seven CRM groups for create/edit, related people, role/CSRF guards, two-session stage conflicts, archive/reopen, confirmed deletion, more than 200 records, legacy migration/SQL import, inactive-owner retention and inquiry/deletion races.
