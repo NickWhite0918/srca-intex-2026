@@ -37,10 +37,10 @@ async function administrator(tx, actor) {
 }
 async function staffList(db) {
   const [users, invitations] = await Promise.all([
-    db('staff_users').select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at', 'permission_override').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
+    db('staff_users').select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at', 'permission_override', 'deleted_at').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
     db('staff_invitations').whereNull('accepted_at').whereNull('revoked_at').select('id', 'display_name', 'email', 'role', 'expires_at', 'version').orderBy('created_at', 'desc'),
   ]);
-  return { staff: users, invitations };
+  return { staff: users.filter(user => !user.deleted_at), deletedAccounts: users.filter(user => user.deleted_at), invitations };
 }
 async function invite(db, actor, input, replaceId = null) {
   const token = crypto.randomBytes(32).toString('base64url');
@@ -78,10 +78,38 @@ async function accessTarget(db, id, input) {
   const values = accessInput(input);
   if(!await db('staff_roles').where({slug:values.role}).whereNull('deleted_at').first())throw fail('Choose an available role.');
   if(values.role==='admin')values.permission_override=null;
-  const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
+  const target = await db('staff_users').where({ id: v.uuid(id) }).whereNull('deleted_at').select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
   if (!target) throw fail('Staff account not found.', 404);
   if (target.version !== values.version) throw fail('Another administrator changed this account. Refresh Manage staff.', 409);
   return { target, values };
+}
+async function deletionTarget(db, actor, id) {
+  const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'version', 'deleted_at').first();
+  if (!target) throw fail('Staff account not found.', 404);
+  if (target.id === actor.id) throw fail('Ask another administrator to manage your account.');
+  return target;
+}
+async function changeDeletion(db, actor, id, input, deleting) {
+  if (input.confirm !== 'yes') throw fail('Review and confirm the account change first.');
+  return transaction(db, async tx => {
+    // The acting admin must still have access under the same lock as other staff changes.
+    await administrator(tx, actor);
+    const target = await deletionTarget(tx, actor, id);
+    if (target.version !== version(input.version) || Boolean(target.deleted_at) === deleting) {
+      throw fail('Another administrator changed this account. Refresh Team before trying again.', 409);
+    }
+    await tx('staff_users').where({ id: target.id }).update({
+      deleted_at: deleting ? tx.fn.now() : null,
+      active: false,
+      version: target.version + 1,
+      auth_version: tx.raw('auth_version + 1'),
+    });
+    if (deleting) {
+      await tx('staff_password_resets').where({ staff_id: target.id }).whereNull('used_at').whereNull('revoked_at')
+        .update({ revoked_at: tx.fn.now(), revoked_by: actor.id });
+    }
+    await audit(tx, actor.id, deleting ? 'staff.account_deleted' : 'staff.account_restored', 'staff', target.id);
+  });
 }
 async function changeAccess(db, actor, id, input) {
   return transaction(db, async tx => {
@@ -211,4 +239,4 @@ async function completeSelfReset(db, verified, password, confirmation) {
     return { id: user.id, authVersion: user.auth_version + 1 };
   });
 }
-module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset, verifySelfReset, completeSelfReset };
+module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, deletionTarget, changeDeletion, lookupInvitation, accept, createReset, lookupReset, completeReset, verifySelfReset, completeSelfReset };

@@ -803,6 +803,9 @@ RESET lock_timeout;
     ALTER TABLE project_report ADD CONSTRAINT project_report_status_check
       CHECK (university_report_status IS NULL OR university_report_status IN ('received','accepted','needs_changes'));
 
+    ALTER TABLE staff_users ADD COLUMN deleted_at timestamptz,
+      ADD CONSTRAINT staff_users_deleted_inactive CHECK (deleted_at IS NULL OR NOT active);
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Sample business for testing employment and revenue reporting.') ON CONFLICT(id) DO NOTHING;

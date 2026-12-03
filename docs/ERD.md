@@ -646,6 +646,7 @@ erDiagram
     integer auth_version
     jsonb permission_override "optional"
     bigint staff_key
+    timestamptz deleted_at "optional"
   }
   story {
     bigint story_key PK

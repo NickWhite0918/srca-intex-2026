@@ -56,6 +56,45 @@ beforeEach(async () => {
 });
 after(async () => { await store?.close(); await db?.destroy(); await fs.rm(directory, { recursive: true, force: true }); });
 
+test('Admin deletes and restores an account without reviving access or losing history', async () => {
+  const admin = await login();
+  const editor = await login('editor');
+  const target = users.editor;
+  const route = `/admin/staff/${target.id}`;
+  const payload = { _csrf: admin.token, version: target.version, confirm: 'yes' };
+  const reset = await staffService.createReset(db, users.admin, target.id);
+  const review = await admin.agent.get(`${route}/delete`).expect(200);
+  assert.match(review.text, /I confirm this account deletion/);
+  await editor.agent.get(`${route}/delete`).expect(403);
+  await editor.agent.post(`${route}/delete`).type('form').send({ ...payload, _csrf: editor.token }).expect(403);
+  await admin.agent.post(`/admin/staff/${users.admin.id}/delete`).type('form').send(payload).expect(400);
+  await admin.agent.post(`${route}/delete`).type('form').send({ ...payload, _csrf: '' }).expect(403);
+  await admin.agent.post(`${route}/delete`).type('form').send({ ...payload, confirm: '' }).expect(400);
+  await admin.agent.post(`${route}/delete`).type('form').send(payload).expect(303);
+  await admin.agent.post(`${route}/delete`).type('form').send(payload).expect(409);
+  await editor.agent.get('/admin').expect(302);
+
+  const deleted = await db('staff_users').where({ id: target.id }).first();
+  assert.ok(deleted.deleted_at);
+  assert.equal(deleted.active, false);
+  assert.equal(deleted.auth_version, target.auth_version + 1);
+  await assert.rejects(staffService.lookupReset(db, reset.token), /invalid/);
+  assert.ok((await db('staff_password_resets').where({ id: reset.id }).first()).revoked_at);
+  const team = await admin.agent.get('/admin/team').expect(200);
+  assert.match(team.text, /Deleted accounts \(1\)/);
+  assert.ok(!team.text.includes(`data-staff-id="${target.id}"`));
+  await admin.agent.post(`${route}/access`).type('form').send({ ...payload, version: deleted.version, role: 'editor', active: true }).expect(404);
+  await admin.agent.post(`${route}/restore`).type('form').send({ ...payload, version: deleted.version }).expect(303);
+
+  const restored = await db('staff_users').where({ id: target.id }).first();
+  assert.equal(restored.deleted_at, null);
+  assert.equal(restored.active, false);
+  assert.equal(restored.email, target.email);
+  const events = await db('audit_events').where({ entity_id: target.id }).pluck('action');
+  assert.ok(events.includes('staff.account_deleted'));
+  assert.ok(events.includes('staff.account_restored'));
+});
+
 test('Manage staff is admin-only; every mutation requires CSRF and validation', async () => {
   await request(app).get('/admin/staff').expect(302).expect('Location', '/login');
   for (const role of ['editor', 'viewer']) {

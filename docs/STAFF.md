@@ -15,7 +15,11 @@ Links expire after **48 hours**, are single use, and can be revoked or replaced 
 - Editor can also work on CRM records, field submissions and reviews. Staff administration remains admin-only.
 - Admin can also manage staff, export CSV and use guarded CRM deletion. Grant this only when needed.
 
-Role/status changes show a confirmation page and require its checkbox. Stale account versions fail with 409. Changes invalidate existing password-pending/MFA-pending and authenticated sessions, including after disable then restore. Every request loads the current role and status. Disabling preserves all work and relationships; no staff-delete route is provided. Another admin must change your own role/status, and at least one active admin must remain. Staff mutations serialize a last-admin check and recheck the acting administrator inside their transaction.
+Role/status changes show a confirmation page and require its checkbox. Stale account versions fail with 409. Changes invalidate password-pending, MFA-pending and authenticated sessions. Every request loads the current role and status. Another admin must change your own role/status, and at least one active admin must remain. Staff mutations serialize access changes and recheck the acting administrator inside their transaction.
+
+In **Team → Manage account → Delete account**, an admin can remove another account from the roster after reviewing and confirming the action. The account stops signing in, its existing sessions become invalid, and unused password reset links are revoked. The database retains the staff row, email, ownership and history so reports, consent and audit trails keep their attribution. The email stays reserved. **Deleted accounts → Restore account** brings the account back as disabled. Review its role and MFA before enabling access. Restoration does not revive old sessions or reset links.
+
+Migration `202612030002_staff_account_deletion` adds the optional `staff_users.deleted_at` timestamp and enforces that deleted accounts are inactive. The audit records are `staff.account_deleted` and `staff.account_restored`.
 
 Admins never choose or view recipients' passwords or MFA keys. Existing accounts, including disabled ones, cannot be replaced by an invitation. Re-enable them through Manage staff. Password recovery and lost-authenticator recovery are not included in this feature; use a verified operator process rather than sharing credentials or adding an authentication bypass. The interactive `npm run staff:create` remains available for initial provisioning.
 

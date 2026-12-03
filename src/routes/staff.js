@@ -13,7 +13,12 @@ function mountStaff(app, { db, config }) {
     try { await action(); }
     catch (error) { if (![400, 403, 409].includes(error.status)) throw error; await manage(res, { ...values, error: error.message }, error.status); }
   }
-  app.get('/admin/team',pages.anyPermission('crm.contact'),(req,res)=>manage(res,{inviteOpen:req.query.invite==='yes',notice:req.query.saved==='yes'?'Staff access updated. Changed accounts must sign in again.':''}));
+  const notices = new Map([
+    ['yes', 'Staff access updated. Changed accounts must sign in again.'],
+    ['deleted', 'Staff account deleted. Its work and history are preserved.'],
+    ['restored', 'Staff account restored as disabled. Review its access before enabling sign-in.'],
+  ]);
+  app.get('/admin/team',pages.anyPermission('crm.contact'),(req,res)=>manage(res,{inviteOpen:req.query.invite==='yes',notice:notices.get(req.query.saved)||''}));
   app.get('/admin/staff',admin,(req,res)=>manage(res,{inviteOpen:req.query.section==='invitations'}));
   app.post('/admin/staff/invitations', admin, rateLimit(db, config, 'staff-invite', 30), (req, res) => handle(res, async () => {
     const created = await staff.invite(db, req.user, req.body);
@@ -35,6 +40,19 @@ function mountStaff(app, { db, config }) {
     if (req.body.confirm !== 'yes') throw Object.assign(new Error('Review and confirm the access change before saving.'), { status: 400 });
     await staff.changeAccess(db, req.user, req.params.id, req.body);
     res.redirect(303, '/admin/team?saved=yes#people');
+  }));
+  app.get('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
+    const target = await staff.deletionTarget(db, req.user, req.params.id);
+    if (target.deleted_at) return res.redirect(303, '/admin/team#deleted-accounts');
+    res.render('admin/staff-delete', { title: 'Delete staff account', target });
+  }));
+  app.post('/admin/staff/:id/delete', admin, (req, res) => handle(res, async () => {
+    await staff.changeDeletion(db, req.user, req.params.id, req.body, true);
+    res.redirect(303, '/admin/team?saved=deleted#people');
+  }));
+  app.post('/admin/staff/:id/restore', admin, (req, res) => handle(res, async () => {
+    await staff.changeDeletion(db, req.user, req.params.id, req.body, false);
+    res.redirect(303, '/admin/team?saved=restored#people');
   }));
   const invitationHeaders = (req, res, next) => { res.set('Referrer-Policy', 'no-referrer'); next(); };
   // Password resets: an admin creates the link; the person opens it in their own browser.
