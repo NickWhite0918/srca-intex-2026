@@ -1,14 +1,14 @@
 <%- include('../partials/header') %>
 <section class="panel">
-  <h1>Delete staff account</h1>
-  <p>Delete <strong><%= target.display_name %></strong> (<%= target.email %>) from the staff roster?</p>
-  <p>Their sign-in and unused password reset links will stop working. Account history and work stay on record. You can restore the account as disabled from Team.</p>
+  <h1><%- ui('ui-admin-staff-delete.s-fd48a38d7cec', "Delete staff account") %></h1>
+  <p><%- ui('ui-admin-staff-delete.s-e2d0a54968ea', "Delete") %> <strong><%= target.display_name %></strong> (<%= target.email %><%- ui('ui-admin-staff-delete.s-dfa001528adb', ") from the staff roster?") %></p>
+  <p><%- ui('ui-admin-staff-delete.s-ba31ec3fcbee', "Their sign-in and unused password reset links will stop working. Account history and work stay on record. You can restore the account as disabled from Team.") %></p>
   <form method="post" action="/admin/staff/<%= target.id %>/delete">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="version" value="<%= target.version %>">
-    <label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this account deletion.</label>
-    <button class="button">Delete account</button>
-    <a href="/admin/team#people">Cancel</a>
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> <%- ui('ui-admin-staff-delete.s-11d279c0057f', "I confirm this account deletion.") %></label>
+    <button class="button"><%- ui('ui-admin-staff-delete.s-a2e20a335700', "Delete account") %></button>
+    <a href="/admin/team#people"><%- ui('ui-admin-staff-delete.s-19766ed6ccb2', "Cancel") %></a>
   </form>
 </section>
 <%- include('../partials/footer') %>

@@ -1,39 +1,39 @@
 <%- include('../partials/header') %>
 <div class="compact-heading">
   <div>
-    <p class="eyebrow">Administration</p>
-    <h1>Database backup &amp; restore</h1>
-    <p>Use an RDS snapshot to verify that SRCA can recover to an earlier database version.</p>
+    <p class="eyebrow"><%- ui('ui-admin-database-recovery.s-4b42c6690ebe', "Administration") %></p>
+    <h1><%- ui('ui-admin-database-recovery.s-ebb8372d29b3', "Database backup & restore") %></h1>
+    <p><%- ui('ui-admin-database-recovery.s-239d0e287d19', "Use an RDS snapshot to verify that SRCA can recover to an earlier database version.") %></p>
   </div>
-  <a href="/admin/guide">Back to Guide &amp; settings</a>
+  <a href="/admin/guide"><%- ui('ui-admin-database-recovery.s-25e2cf52e377', "Back to Guide & settings") %></a>
 </div>
 
 <section class="compact-panel" aria-labelledby="snapshot-demo">
-  <h2 id="snapshot-demo">Run a restore demonstration</h2>
+  <h2 id="snapshot-demo"><%- ui('ui-admin-database-recovery.s-500b4ec77a2d', "Run a restore demonstration") %></h2>
   <ol>
-    <li><strong>Take a snapshot.</strong> In AWS RDS (Ohio), select the SRCA database and choose <strong>Actions → Take snapshot</strong>. Wait for <strong>Available</strong>. To show a schema change being reversed, use an available snapshot from before the migration.</li>
-    <li><strong>Restore into a second instance.</strong> In <strong>Snapshots</strong>, select the snapshot and choose <strong>Actions → Restore snapshot</strong>. Use a distinct name such as <code>srca-restore-demo</code>. Match the source VPC, private database subnet group and approved database security group. Set public access to <strong>No</strong>.</li>
-    <li><strong>Verify the recovery.</strong> Wait for the restored instance to be <strong>Available</strong>. Connect to its endpoint using the team's authorized Session Manager tunnel with TLS verification. Compare the migration list with the live database using the read-only query below.</li>
-    <li><strong>Close the exercise.</strong> Record the snapshot ID, restore status, and comparison. Close the tunnel. Have the AWS operator remove the demo instance when the team is done with it to stop instance charges.</li>
+    <li><strong><%- ui('ui-admin-database-recovery.s-e41a2e496506', "Take a snapshot.") %></strong> <%- ui('ui-admin-database-recovery.s-bb08fe29a2a7', "In AWS RDS (Ohio), select the SRCA database and choose") %> <strong><%- ui('ui-admin-database-recovery.s-8b2eeaf153b6', "Actions → Take snapshot") %></strong><%- ui('ui-admin-database-recovery.s-c4de2ac5871f', ". Wait for") %> <strong><%- ui('ui-admin-database-recovery.s-e674447337e8', "Available") %></strong><%- ui('ui-admin-database-recovery.s-6ac5d49d31ca', ". To show a schema change being reversed, use an available snapshot from before the migration.") %></li>
+    <li><strong><%- ui('ui-admin-database-recovery.s-703b708db1ff', "Restore into a second instance.") %></strong> <%- ui('ui-admin-database-recovery.s-8bc1d53cc57c', "In") %> <strong><%- ui('ui-admin-database-recovery.s-f187f78e07ef', "Snapshots") %></strong><%- ui('ui-admin-database-recovery.s-111e9b7f21a5', ", select the snapshot and choose") %> <strong><%- ui('ui-admin-database-recovery.s-54801d05d9f1', "Actions → Restore snapshot") %></strong><%- ui('ui-admin-database-recovery.s-0dafbe44656f', ". Use a distinct name such as") %> <code>srca-restore-demo</code><%- ui('ui-admin-database-recovery.s-e4a5a82c9578', ". Match the source VPC, private database subnet group and approved database security group. Set public access to") %> <strong><%- ui('ui-admin-database-recovery.s-1ea442a134b2', "No") %></strong>.</li>
+    <li><strong><%- ui('ui-admin-database-recovery.s-09e4718ca0aa', "Verify the recovery.") %></strong> <%- ui('ui-admin-database-recovery.s-40756c4fc50c', "Wait for the restored instance to be") %> <strong><%- ui('ui-admin-database-recovery.s-e674447337e8', "Available") %></strong><%- ui('ui-admin-database-recovery.s-5a9481c8a117', ". Connect to its endpoint using the team's authorized Session Manager tunnel with TLS verification. Compare the migration list with the live database using the read-only query below.") %></li>
+    <li><strong><%- ui('ui-admin-database-recovery.s-5ce365794be0', "Close the exercise.") %></strong> <%- ui('ui-admin-database-recovery.s-1aac56517687', "Record the snapshot ID, restore status, and comparison. Close the tunnel. Have the AWS operator remove the demo instance when the team is done with it to stop instance charges.") %></li>
   </ol>
-  <p><a class="button" href="https://us-east-2.console.aws.amazon.com/rds/home?region=us-east-2#snapshots-list:" rel="noreferrer">Open RDS snapshots in AWS</a></p>
-  <p>The console uses your own AWS authorization. Restoring creates a billable instance with a separate endpoint.</p>
+  <p><a class="button" href="https://us-east-2.console.aws.amazon.com/rds/home?region=us-east-2#snapshots-list:" rel="noreferrer"><%- ui('ui-admin-database-recovery.s-a070242ee9af', "Open RDS snapshots in AWS") %></a></p>
+  <p><%- ui('ui-admin-database-recovery.s-3537739326ce', "The console uses your own AWS authorization. Restoring creates a billable instance with a separate endpoint.") %></p>
 </section>
 
 <section class="compact-panel" aria-labelledby="compare-databases">
-  <h2 id="compare-databases">Compare the live and restored versions</h2>
+  <h2 id="compare-databases"><%- ui('ui-admin-database-recovery.s-71ce00dc8d51', "Compare the live and restored versions") %></h2>
   <pre><code>SELECT name, migration_time
 FROM public.knex_migrations
 ORDER BY id DESC
 LIMIT 5;
 
 SELECT to_regclass('public.metric_observation') AS worksheet_table;</code></pre>
-  <p>For a pre-worksheet snapshot, the restored copy should show the earlier migration history and a null worksheet table. The live database should still show the newer migration and the table. Keep database endpoints, credentials, and client records out of demonstration screenshots.</p>
+  <p><%- ui('ui-admin-database-recovery.s-fc1bc05d1238', "For a pre-worksheet snapshot, the restored copy should show the earlier migration history and a null worksheet table. The live database should still show the newer migration and the table. Keep database endpoints, credentials, and client records out of demonstration screenshots.") %></p>
 </section>
 
 <section class="compact-panel" aria-labelledby="live-recovery">
-  <h2 id="live-recovery">Recover the live app during an incident</h2>
-  <p>Validate a private restored instance first. The AWS operator and app owner then coordinate a maintenance window, stop writes, account for records created after the snapshot, and switch the app to the verified endpoint and matching app release. Check app readiness and the affected workflows before reopening writes.</p>
-  <p><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html" rel="noreferrer">AWS guide to restoring a DB snapshot</a></p>
+  <h2 id="live-recovery"><%- ui('ui-admin-database-recovery.s-63b098ba7671', "Recover the live app during an incident") %></h2>
+  <p><%- ui('ui-admin-database-recovery.s-046413a123ac', "Validate a private restored instance first. The AWS operator and app owner then coordinate a maintenance window, stop writes, account for records created after the snapshot, and switch the app to the verified endpoint and matching app release. Check app readiness and the affected workflows before reopening writes.") %></p>
+  <p><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html" rel="noreferrer"><%- ui('ui-admin-database-recovery.s-d02c389e2ee6', "AWS guide to restoring a DB snapshot") %></a></p>
 </section>
 <%- include('../partials/footer') %>
