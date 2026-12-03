@@ -56,7 +56,7 @@ const pillars = {
       { title: 'Disaster-ready homes', text: 'Reinforcing homes against cyclones and other disasters.' },
       { title: 'Food support', text: '65 widows and single mothers receive food: those with no way to earn a living and no family to help.' },
     ],
-    note: 'Local SR&C crews do the building, so this work also creates jobs.',
+    note: 'Local SRCA crews do the building, so this work also creates jobs.',
     source: programSource,
   },
   'job-creation': {
@@ -76,9 +76,9 @@ const pillars = {
 };
 
 const pilots = {
-  intro: 'Two 6-month pilots to build businesses SR&C owns.',
+  intro: 'Two 6-month pilots to build businesses SRCA owns.',
   items: [
-    { label: 'Pilot 1', title: 'Café and shave ice shop', text: 'Led by the SR&C women’s team. We’re looking for a location outside the hotels, such as Pematina Plaza or the port. Rent quotes and a forecast are in progress.' },
+    { label: 'Pilot 1', title: 'Café and shave ice shop', text: 'Led by the SRCA women’s team. We’re looking for a location outside the hotels, such as Pematina Plaza or the port. Rent quotes and a forecast are in progress.' },
     { label: 'Pilot 2', title: 'Farming and gardens', text: 'Raising chickens, pigs and crops to sell in local markets. Poultry demand is high: one supplier imports all the day-old chicks.' },
     { label: 'Possible pilot', title: 'HER Project', text: 'With World Vision: women make and sell reusable sanitary pads, paired with menstrual health education for girls in Makira Province.' },
   ],

@@ -52,3 +52,11 @@ test('the public footer offers the staff workspace, not sign-in, to signed-in st
   assert.match(staff, /<footer[\s\S]*<a href="\/admin">Staff workspace<\/a>/);
   assert.doesNotMatch(staff, /<footer[\s\S]*Staff sign in/);
 });
+
+test('public prose names the organization SRCA consistently (SR&C stays only in source citations)', async () => {
+  for (const url of ['/our-work', '/businesses']) {
+    const text = (await request(app).get(url).expect(200)).text.replace(/<[^>]+>/g, ' ');
+    const uses = text.match(/[^.]{0,30}SR&amp;C[^.]{0,30}/g) || [];
+    for (const use of uses) assert.match(use, /SR&amp;C program data/, `${url}: ${use.trim()}`);
+  }
+});
