@@ -78,3 +78,15 @@ test('without a Stripe key, Get involved does not promise Stripe receipts or mon
   assert.doesNotMatch(html, /Charged once a month/);
   assert.match(html, /A year of school is about \$150/);
 });
+
+test('Team says "1 person" and an entry without photos says so instead of an empty Photos heading', async () => {
+  const { agent } = await login();
+  const team = (await agent.get('/admin/team').expect(200)).text;
+  assert.match(team, /<strong>Admin<\/strong><span class="muted">1 person ·/);
+  assert.doesNotMatch(team, /\b1 people\b/);
+  assert.doesNotMatch(team, /\b1 permissions\b/);
+  const id = crypto.randomUUID();
+  await db('field_entries').insert({ id, initiative_id: examples[0].id, recorded_by: admin.id, occurred_on: '2026-11-20', entry_type: 'visit', location_unavailable_reason: 'Office', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
+  const entry = (await agent.get(`/admin/entries/${id}`).expect(200)).text;
+  assert.match(entry, /No photos were sent with this entry\./);
+});
