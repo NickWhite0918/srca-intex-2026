@@ -58,6 +58,7 @@ async function main() {
         const email = crypto.randomUUID() + '@example.test';
         await page.getByLabel('Name', { exact: true }).fill('Synthetic teammate'); await page.getByLabel('Email', { exact: true }).fill(email);
         // Keyboard activation verifies the plain-form invitation path.
+        await page.getByRole('dialog',{name:'Invite staff',exact:true}).getByLabel('Role',{exact:true}).selectOption('viewer');
         await page.getByRole('button', { name: 'Create invitation link' }).focus(); await page.keyboard.press('Enter');
         const link = await page.getByLabel('Private invitation link').inputValue();
         const requests = []; invited.on('request', req => requests.push(req.url()));
