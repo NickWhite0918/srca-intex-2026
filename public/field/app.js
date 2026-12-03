@@ -7,6 +7,9 @@
   function connection() { $('#connection').textContent = navigator.onLine ? 'Connected · automatic sync enabled' : 'Offline · entries save on this device'; }
   function typeFields() {
     const people = $('#entry-type').value === 'people_served', business = $('#entry-type').value === 'business_metrics';
+    $('#report-help').textContent = business ? 'Business report: employees, hours and revenue for an SRCA business. Choose an SRCA business and explain the reporting period.' : people ? 'People supported: how many people received support during this activity. This records service encounters, not unique people.' : 'Project visit: a check-in, school visit, water or shelter inspection, delivery, or other field activity. It counts as one visit when approved.';
+    for (const option of $('#initiative').options) option.disabled = business && !!option.value && bootstrap?.initiatives.find(i => i.id === option.value)?.kind !== 'business';
+    if ($('#initiative').selectedOptions[0]?.disabled) $('#initiative').value = '';
     $('#people-fields').hidden = !people; $('#business-fields').hidden = !business;
     $('#people-served').required = people;
     for (const selector of ['#employees', '#hours', '#revenue']) $(selector).required = business;
@@ -226,6 +229,7 @@
       if (bootstrap) {
         $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
+        typeFields();
         // Copies saved before canSubmit was cached have no value: allow saving on the device; the server checks on sync.
         $('#entry-fields').disabled = bootstrap.canSubmit === false;
         if (bootstrap.canSubmit === false) notice('Your account is read-only. Ask an administrator for field submission permission to record entries.');
@@ -236,7 +240,7 @@
       renderReadiness();
     } catch { notice('Device storage is unavailable. Use a regular browser window with storage enabled before recording entries.'); }
   }
-  $('#entry-type').addEventListener('change', typeFields);
+  $('#entry-type').addEventListener('change', () => { clearErrors(); typeFields(); renderReadiness(); });
   $('#photos-have-people').addEventListener('change', event => { $('#consent-section').hidden = !event.target.checked; if (event.target.checked && !$('#consent-people').children.length) addPerson(); });
   $('#add-person').addEventListener('click', addPerson);
   $('#entry-form').addEventListener('submit', save); $('#sync').addEventListener('click', sync);

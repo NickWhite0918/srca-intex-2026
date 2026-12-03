@@ -84,15 +84,16 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy', privacyNoticeVersion: PRIVACY_NOTICE_VERSION }));
   app.get('/terms', (req, res) => res.render('terms', { title: 'Terms of use and giving' }));
   app.get('/cookies', (req, res) => res.render('cookies', { title: 'Cookies' }));
-  app.get('/about', (req, res) => res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image(res, 'about-founders.webp'), team: image(res, 'about-team.webp'), fieldOfficers: image(res, 'about-field-officers.webp') } }));
-  app.get('/accountability', async (req, res) => res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image(res, 'accountability-banner.webp') }));
-  app.get('/our-work', async (req, res) => res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `work-${id}.webp`) || image(res, `pillar-${id}.webp`)])), repairImages: { before: image(res, 'repair-before.webp'), after: image(res, 'repair-after.webp') } }));
+  app.get('/about', (req, res) => req.query.view === 'stories' ? storiesPage(req,res) : res.render('about', { title: 'About SRCA', content, aboutImages: { founders: image(res, 'about-founders.webp'), team: image(res, 'about-team.webp'), fieldOfficers: image(res, 'about-field-officers.webp') } }));
+  async function accountabilityPage(req,res) { return res.render('accountability', { title: 'Accountability', content, metrics: await publicMetrics(db), banner: image(res, 'accountability-banner.webp') }); }
+  app.get('/accountability', accountabilityPage);
+  app.get('/our-work', async (req, res) => req.query.view === 'businesses' ? businessesPage(req,res) : res.render('work', { title: 'Our work', content, pillars: await db('pillars').select('*'), pillarImages: Object.fromEntries(Object.keys(content.pillars).map(id => [id, image(res, `work-${id}.webp`) || image(res, `pillar-${id}.webp`)])), repairImages: { before: image(res, 'repair-before.webp'), after: image(res, 'repair-after.webp') } }));
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
     res.render('initiatives', { title: pillar.name, content, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], pillarId: pillar.id, sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode }, initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
   });
-  app.get('/businesses', async (req, res) => {
+  async function businessesPage(req,res) {
     const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');
     const profiles = await publishing.businessProfiles(db, res.locals.preview);
     // Each business shows its single latest approved report (a snapshot, never a sum of reports).
@@ -104,7 +105,8 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     const rate = await external.rate();
     businesses.forEach(business => { if (business.latest) business.latest.revenueUsd = usdFor(business.latest.monthly_revenue, rate); });
     res.render('businesses', { title: 'Businesses', content, businesses, banner: image(res, 'business-banner.webp'), rate });
-  });
+  }
+  app.get('/businesses', businessesPage);
   const pitchView = (values = {}, errors = {}) => ({ title: 'Pitch a business idea', content, values, errors, provinces: pitches.PROVINCES, stages: pitches.STAGES, privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
   app.get('/businesses/pitch', (req, res) => res.render('pitch', pitchView()));
   app.post('/businesses/pitch', rateLimit(db, config, 'pitch', 5), async (req, res) => {
@@ -132,6 +134,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     res.render('initiative', { title: initiative.name, initiative, latest, description: profile?.description || '', rate, revenueUsd: latest ? usdFor(latest.monthly_revenue, rate) : '' });
   });
   app.get('/impact-map', async (req, res) => {
+    if(req.query.view === 'accountability') return accountabilityPage(req,res);
     const { mapHeadquarters, mapSites } = await mapData(db);
     const sites = await publicSites(db);
     const photos = await publicPhotos(db);
@@ -167,7 +170,8 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     } catch (error) { if (error.stripeType) console.error(JSON.stringify({ event: 'stripe.confirm_failed', type: error.stripeType })); }
     res.render('donate-thanks', { title: gift ? 'Thank you for your gift' : 'Gift not confirmed yet', content, gift, testMode: stripe.testMode });
   });
-  app.get('/stories', async (req, res) => res.render('stories', { title: 'Stories', content, stories: await publishing.publishedStories(db) }));
+  async function storiesPage(req,res) { return res.render('stories', { title: 'Stories', content, stories: await publishing.publishedStories(db) }); }
+  app.get('/stories', storiesPage);
   app.get('/stories/:key', async (req, res) => {
     const story = /^[a-z0-9-]{1,80}$/.test(req.params.key) ? await publishing.publishedStory(db, req.params.key, res.locals.preview) : null;
     if (!story) return res.status(404).render('message', { title: 'Story not found', message: 'Choose a story from the Stories page.' });

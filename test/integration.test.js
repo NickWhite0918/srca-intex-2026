@@ -316,8 +316,10 @@ test('external APIs feed the exchange rate and field forecast, and pages fall ba
     await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
 
     const dashboard = (await agent.get('/admin').expect(200)).text;
-    assert.match(dashboard, /1 USD = 8\.05 SBD/);
-    assert.match(dashboard, /SRCA team base/); assert.match(dashboard, /Thunderstorms/); assert.match(dashboard, /Check before travelling/);
+    assert.doesNotMatch(dashboard, /conditions-heading|forecast|Thunderstorms/);
+    assert.equal(requests.length,0,'Overview does not fetch external conditions');
+    await external.rate({wait:true}); await external.weather([]);
+
     const weatherUrl = new URL(requests.find(url => url.startsWith('https://api.open-meteo.com/')));
     assert.equal(weatherUrl.searchParams.get('timezone'), 'Pacific/Guadalcanal');
     assert.ok(!weatherUrl.search.includes('159.95'), 'raw field GPS is never sent; only project-level public coordinates');
@@ -334,7 +336,8 @@ test('external APIs feed the exchange rate and field forecast, and pages fall ba
     // After the cache expires and the services fail, staff see the last known values, marked as older.
     clock += 13 * 3600 * 1000; mode = 'down';
     const stale = (await agent.get('/admin').expect(200)).text;
-    assert.match(stale, /Last known rate/); assert.match(stale, /Showing the last forecast we received/);
+    assert.doesNotMatch(stale, /conditions-heading|forecast/);
+    assert.equal((await external.rate({wait:true})).stale,true); assert.equal((await external.weather([])).stale,true);
     assert.ok(logs.some(entry => entry.event === 'external.failed'));
 
     // A slow service is cut off by the timeout, and a fresh app with no cached values shows plain fallbacks.
@@ -349,7 +352,7 @@ test('external APIs feed the exchange rate and field forecast, and pages fall ba
       const started = Date.now();
       const fallback = (await fresh.get('/admin').expect(200)).text;
       assert.ok(Date.now() - started < 2000, 'the dashboard does not hang on a slow service');
-      assert.match(fallback, /Not available/); assert.match(fallback, /forecast isn’t available right now/);
+      assert.doesNotMatch(fallback, /conditions-heading|forecast/);
       assert.doesNotMatch((await request(empty.app).get('/businesses').expect(200)).text, /≈ USD/);
     } finally { await empty.sessionStore.close(); }
   } finally { await liveSessions.close(); }
@@ -1523,6 +1526,7 @@ test('staff Overview shows what needs attention and the last 30 days, within eac
   assert.match(page, new RegExp(`<span class="dash-number">${unanswered.n}</span><span class="dash-label">inquiries waiting for a reply</span>`));
   assert.match(page, /is-urgent" href="\/admin\/contacts\?view=list&amp;reply=overdue"/);
   assert.match(page, /over 5 business days old/);
+  assert.doesNotMatch(page, /conditions-heading|Record a field visit|class="card-grid"/);
   assert.match(page, /field entries to review/); assert.match(page, /sync conflicts to resolve/); assert.match(page, /site edits waiting for review/);
   // A field worker sees only field figures, not CRM, pitches, gifts or content.
   const fieldWorker = { id: crypto.randomUUID(), email: `fw-${crypto.randomUUID()}@example.test`, display_name: 'Field Worker', role: 'field-worker', password_hash: await hashPassword(password), mfa_secret: encrypt(users.admin.secret, config.encryptionKey) };
@@ -1572,4 +1576,17 @@ test('text responses are compressed for clients that accept it, and served plain
   const health = await raw('/healthz', 'gzip');
   assert.equal(health.headers['content-encoding'], undefined, 'tiny responses stay plain');
   assert.match((await request(app).get('/').expect(200)).text, /<title>/, 'normal clients still read pages');
+});
+
+ test('shared staff links, grouped public views and private review location presentation',async()=>{
+  const admin=await login('admin');
+  const home=(await admin.agent.get('/').expect(200)).text;
+  const menu=home.match(/<nav aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
+  assert.match(menu,/Donor &amp; Partners|Donor & Partners/);assert.match(menu,/href="\/admin\/review"/);assert.doesNotMatch(menu,/href="\/admin\/(roles|donors|staff|communications|conflicts)"/);
+  for(const [url,heading] of [['/our-work?view=businesses','Businesses'],['/impact-map?view=accountability','Trust grows'],['/about?view=stories','Stories']])assert.match((await request(app).get(url).expect(200)).text,new RegExp(heading));
+  for(const url of ['/businesses','/accountability','/stories'])await request(app).get(url).expect(200);
+  const body=entry();await submitEntry(db,users.admin,body);
+  const review=(await admin.agent.get('/admin/entries/'+body.id).expect(200)).text;
+  assert.match(review,/class="review-map"/);assert.doesNotMatch(review,/<dt>(Latitude|Longitude)<\/dt>/);
+  const limited=await login('viewer');const staff=(await limited.agent.get('/').expect(200)).text.match(/<nav aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];assert.doesNotMatch(staff,/href="\/admin\/team"/);
 });

@@ -1,7 +1,7 @@
 const { requireRole, audit } = require('../security');
 const { mountCRM, csvCell } = require('./crm');
 const { mountContent } = require('./content');
-const { reviewEntry, publicMapSites } = require('../services');
+const { reviewEntry } = require('../services');
 const { usdFor } = require('../external');
 const v = require('../validation');
 const pitches = require('../pitches');
@@ -18,12 +18,8 @@ function mountAdmin(app, { db, external, storage }) {
   mountCRM(app, { db });
   mountContent(app, { db, storage });
   app.get('/admin', allStaff, async (req, res) => {
-    // Live conditions (src/external.js): today's exchange rate and a field forecast for approved project sites.
-    // Each call is capped by a timeout and falls back to the last good value or a short message.
-    const sites = await publicMapSites(db);
-    const [rate, weather] = await Promise.all([external.rate({ wait: true }), external.weather(sites)]);
     const stats = await dashboard.overview(db, req.user);
-    res.render('admin/dashboard', { title: 'Staff workspace', stats, rate, weather });
+    res.render('admin/dashboard', { title: 'Staff workspace', stats });
   });
   app.get('/admin/review',pages.anyPermission('field.view','field.conflicts'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
   app.get('/admin/database-recovery', requireRole('admin'), (req, res) => {
