@@ -302,6 +302,8 @@ fieldset:has(.field-error){border-color:#b33a24}
 /* ===== Impact page and home map preview ===== */
 .map-filter-rows{display:grid;gap:4px;margin-bottom:6px}
 .map-marker.is-business{border-radius:5px}.map-marker.is-business:before{border-radius:8px}
+/* Labeled example sites (no approved results yet): a dashed, lighter marker and a note in the panel. */
+.map-marker.is-example{border:3px dashed #fff;opacity:.8}.map-marker.is-example:hover,.map-marker.is-example.is-selected{opacity:1}.dot-example{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #6b7a93;background:transparent;flex:none}.map-example-note{display:flex;align-items:center;gap:8px;margin:-6px 0 12px;font-size:13px;color:#4e5a6e}
 .dot.is-business,.dot-business{border-radius:3px}.dot-business{background:#6b7a93}
 .map-detail-photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:14px}
 .map-detail-asof{grid-column:1/-1;margin:0}
