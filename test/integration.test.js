@@ -747,7 +747,7 @@ test('inquiries are limited to 10 and pitches to 5 per visitor in a window, and 
 
 test('field app canonical URL redirects once and serves the signed-in field workspace', async () => {
   await request(app).get('/field').expect(302).expect('Location', '/field/');
-  await request(app).get('/field/').expect(302).expect('Location', '/login');
+  await request(app).get('/field/').expect(302).expect('Location', '/login?next=field');
   const { agent } = await login('editor');
   const page = await agent.get('/field/').expect(200);
   assert.match(page.text, /id="entry-form"/);
