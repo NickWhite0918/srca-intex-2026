@@ -2,7 +2,13 @@
 
 Nick approved these defaults on December 1, 2026, including the restriction that only people permitted to contact leads receive Slack joining/channel guidance. One Express/PostgreSQL application and the existing password/MFA, CSRF and audit controls remain in use. Website accounts remain separate from AWS, GitHub and Slack accounts.
 
-## Starting roles
+## Four main choices
+
+The December 2 layout promotes Admin, Manager, Relationship staff and Field worker. Manager is a new, initially unassigned preset with daily-operation permissions across CRM, field review/submission, pitches and content editing/publication. Its edit-mode access includes the already-authorized ability to approve AI code changes and deployments. Admin-only account/role management, configuration, CSV and permanent deletion remain Admin-only. Existing role definitions, role assignments, personal exceptions, account versions/status and invitations are never rewritten by this migration.
+
+All other existing presets and custom roles remain available inside the collapsed **Custom & existing roles** section and the secondary role dropdown group. Existing staff keep their existing role and access. New invitations require an explicit role selection; no one is automatically moved to Manager.
+
+## Existing roles retained
 
 | Role | Defaults |
 |---|---|

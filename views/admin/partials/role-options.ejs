@@ -1,0 +1,1 @@
+<% for(const [label,items] of [['Main roles',roleGroups.core],['Custom & existing roles',roleGroups.other]]){if(items.length){ %><optgroup label="<%= label %>"><% for(const role of items){ %><option value="<%= role.slug %>" <%= selectedRole===role.slug?'selected':'' %>><%= role.name %></option><% } %></optgroup><% }} %>

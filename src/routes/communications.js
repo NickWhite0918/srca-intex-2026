@@ -14,6 +14,11 @@ function mountCommunications(app, { db, config }) {
     try { await operation(req); await render(res, { notice }); }
     catch (error) { if (![400, 409].includes(error.status)) throw error; await render(res, { error: error.message }, error.status); }
   };
+  app.post('/admin/customer-messages/settings',admin,rateLimit(db,config,'customer-message-settings',20),async(req,res)=>{
+    res.set('Referrer-Policy','no-referrer');
+    try{await require('../customer-messages').saveSettings(db,req.user,req.body,config);res.redirect(303,'/admin/contacts#automatic-messages');}
+    catch(error){if(![400,409].includes(error.status))throw error;res.status(error.status).render('admin/contacts',{...await pages.donorPage(db,req.user),error:error.message,autoMessagesOpen:true});}
+  });
   app.get('/admin/communications', admin, (req,res)=>{res.locals.adminQuery={section:communicationSection(req.query.section)};return render(res);});
   app.post('/admin/communications/settings', admin, rateLimit(db, config, 'communication-settings', 30), action(req => communications.saveSettings(db, req.user, req.body, config), 'Settings saved. New alerts follow these settings; customer messages remain drafts.'));
   app.post('/admin/communications/templates/:type', admin, action(req => communications.saveTemplate(db, req.user, req.params.type, req.body), 'Template saved. New drafts use this wording.'));

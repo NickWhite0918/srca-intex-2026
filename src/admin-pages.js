@@ -4,6 +4,7 @@ const relationships = require('./relationships');
 const communications = require('./communications');
 const staff = require('./staff');
 const roles = require('./roles');
+const customerMessages=require('./customer-messages');
 function anyPermission(...keys) {
   return (req, res, next) => {
     if (!req.user) return res.redirect('/login');
@@ -32,7 +33,7 @@ async function donorPage(db, user, query = {}) {
     user.role === 'admin' ? db('message_templates').orderBy('type') : [],
   ]);
   return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, giving: gifts, templates,
-    stages: crm.STAGES, types: require('./validation').types, pageSize: crm.PAGE_SIZE, error: '', notice: '',
+    stages: crm.STAGES, types: require('./validation').types, autoMessages:await customerMessages.page(db,user), pageSize: crm.PAGE_SIZE, error: '', notice: '',
     queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }
 async function teamPage(db, user) {
@@ -40,7 +41,7 @@ async function teamPage(db, user) {
   const slack = access.can(user, 'crm.contact') ? await db('communication_settings').where({ id: 1 }).select('slack_join_url', 'slack_channel_url', 'workspace_label', 'channel_label').first() : null;
   const definitions = isAdmin ? await roles.list(db) : [];
   return { title: 'Team', isAdmin, slack, ...(isAdmin ? await staff.staffList(db) : { staff: [], invitations: [] }),
-    roles: definitions.map(role => role.slug), roleDefinitions: definitions, deletedRoles: isAdmin ? await roles.list(db, true) : [], catalog: access.CATALOG,
+    roleGroups:roles.grouped(definitions), roles: definitions.map(role => role.slug), roleDefinitions: definitions, deletedRoles: isAdmin ? await roles.list(db, true) : [], catalog: access.CATALOG,
     error: '', notice: '', created: null, resetCreated: null, input: {}, inviteOpen: false };
 }
 async function guidePage(db, user) {

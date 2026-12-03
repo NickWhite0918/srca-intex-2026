@@ -11,7 +11,7 @@ const { createDatabase } = require('../src/db');
 const { createApp } = require('../src/app');
 const { seed, examples } = require('../db/seed');
 const { hashPassword, encrypt, newMfaSecret, totp } = require('../src/security');
-const { submitEntry, publicMetrics } = require('../src/services');
+const { submitInquiry, submitEntry, publicMetrics } = require('../src/services');
 const { csvCell } = require('../src/routes/admin');
 const crm = require('../src/crm');
 const { createExternal } = require('../src/external');
@@ -51,6 +51,10 @@ before(async () => {
 });
 beforeEach(async () => {
   await db.raw('TRUNCATE staff_users, contacts, field_entries, audit_events, sessions, request_limits RESTART IDENTITY CASCADE');
+  await db('customer_message_settings').insert({id:1}).onConflict('id').ignore();
+  await db('customer_message_settings').where({id:1}).update({email_enabled:false,sms_enabled:false,on_inquiry:true,on_donation:true,resend_key_encrypted:null,twilio_auth_encrypted:null,email_sender_verified:false,sms_optout_ready:false,version:1});
+  await db('message_suppressions').delete();
+  await db('customer_message_callbacks').delete();
   users = {};
   const encodedPassword = await hashPassword(password);
   for (const role of ['admin', 'editor', 'viewer']) {
@@ -1589,4 +1593,57 @@ test('text responses are compressed for clients that accept it, and served plain
   const review=(await admin.agent.get('/admin/entries/'+body.id).expect(200)).text;
   assert.match(review,/class="review-map"/);assert.doesNotMatch(review,/<dt>(Latitude|Longitude)<\/dt>/);
   const limited=await login('viewer');const staff=(await limited.agent.get('/').expect(200)).text.match(/<nav aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];assert.doesNotMatch(staff,/href="\/admin\/team"/);
+});
+
+const automated=require('../src/customer-messages');
+async function autoFixture(){await db('communication_settings').insert({id:1}).onConflict('id').ignore();await db('message_templates').delete();await require('../db/migrations/202612010005_communications').seedTemplates(db);}
+const autoInput=(extra={})=>({version:1,from_name:'SRCA',from_email:'hello@example.test',reply_to:'team@example.test',email_daily_limit:100,sms_daily_limit:10,on_inquiry:'yes',on_donation:'yes',...extra});
+test('four main role choices preserve existing roles and assignments, with collapsed custom roles',async()=>{
+ const {agent}=await login('admin');const before=await db('staff_users').select('id','role','permission_override','auth_version').orderBy('id');
+ const html=(await agent.get('/admin/team').expect(200)).text;
+ assert.match(html,/core-role-grid/);assert.match(html,/<details class="compact-panel" id="custom-roles">/);
+ const groups=require('../src/roles').grouped(await require('../src/roles').list(db));assert.deepEqual(groups.core.map(x=>x.slug),['admin','manager','relationship-staff','field-worker']);assert.ok(groups.other.some(x=>x.slug==='editor'));assert.ok(groups.other.some(x=>x.slug==='viewer'));
+ assert.deepEqual(await db('staff_users').select('id','role','permission_override','auth_version').orderBy('id'),before);
+ assert.deepEqual((await db('staff_roles').where({slug:'admin'}).first()).permissions,{});assert.equal((await db('staff_users').where({role:'manager'})).length,0);
+});
+test('automatic email replies require setup, retain sender snapshots and deduplicate provider retries',async()=>{
+ await autoFixture(); const {agent,token}=await login('admin');const editor=await login('editor');
+ await editor.agent.post('/admin/customer-messages/settings').type('form').send({_csrf:editor.token,...autoInput()}).expect(403);
+ await agent.post('/admin/customer-messages/settings').type('form').send(autoInput()).expect(403);
+ await agent.post('/admin/customer-messages/settings').type('form').send({_csrf:token,...autoInput({email_enabled:'yes'})}).expect(400);
+ await submitInquiry(db,inquiryInput({email:'before-auto@example.test'}));assert.equal((await db('customer_message_outbox')).length,0);
+ await automated.saveSettings(db,users.admin,autoInput({email_enabled:'yes',email_sender_verified:'yes',resend_key:'re_'+ 'a'.repeat(32)}),config);
+ const result=await submitInquiry(db,inquiryInput({email:'after-auto@example.test',message:'Private inquiry details must not be copied into a reply'}));
+ const i=await db('inquiries').where({id:result.id}).first();await automated.enqueue(db,'inquiry',result.id,i.contact_id);assert.equal((await db('customer_message_outbox')).length,1);
+ await db('contacts').where({id:i.contact_id}).update({display_name:'Edited display name',email:'changed-profile@example.test'});
+ const calls=[];const first=async(url,request)=>{calls.push({url,...request});return {ok:false,status:503,json:async()=>({})};};
+ await automated.deliverOne(db,config,first);const initial=await db('customer_message_outbox').first();assert.equal(initial.status,'pending');assert.ok(initial.payload_encrypted);assert.doesNotMatch(initial.payload_encrypted,/after-auto|Original Sender/);
+ await db('message_templates').where({type:'business'}).update({email_body:'A later edit must not change the frozen retry.'});await db('customer_message_outbox').update({next_attempt_at:new Date(0)});
+ await automated.deliverOne(db,config,async(url,request)=>{calls.push({url,...request});return {ok:true,status:200,json:async()=>({id:'synthetic-provider-id'})};});
+ assert.equal(calls[0].body,calls[1].body);assert.equal(calls[0].headers['Idempotency-Key'],calls[1].headers['Idempotency-Key']);const payload=JSON.parse(calls[1].body);assert.deepEqual(payload.to,['after-auto@example.test']);assert.match(payload.text,/Original Sender/);assert.doesNotMatch(payload.text,/Private inquiry details|Edited display name/);
+ assert.equal((await db('customer_message_outbox').first()).status,'accepted');assert.equal((await db('inquiries').where({id:result.id}).first()).staff_responded_at,null);
+ const html=(await agent.get('/admin/contacts').expect(200)).text;assert.match(html,/Automatic messages/);assert.doesNotMatch(html,new RegExp('re_'+'a'.repeat(32)));
+ const settings=await automated.page(db,users.admin);assert.equal(settings.emailReady,true);assert.equal(settings.resend_key_encrypted,undefined);
+});
+test('automatic message preferences enforce lead scope, consent, caps and live-only donation events',async()=>{
+ await autoFixture(); const {agent,token}=await login('admin');await automated.saveSettings(db,users.admin,autoInput({email_enabled:'yes',email_sender_verified:'yes',resend_key:'re_'+ 'b'.repeat(32),email_daily_limit:1}),config);
+ const first=await submitInquiry(db,inquiryInput({email:'cap-one@example.test'}));await automated.deliverOne(db,config,async()=>({ok:true,status:200,json:async()=>({id:'one'})}));
+ const second=await submitInquiry(db,inquiryInput({email:'cap-two@example.test'}));let called=false;await automated.deliverOne(db,config,async()=>{called=true;});assert.equal(called,false);
+ const secondInquiry=await db('inquiries').where({id:second.id}).first();const c=await db('contacts').where({id:secondInquiry.contact_id}).first();await agent.post('/admin/contacts/'+c.id+'/automatic-messages').type('form').send({_csrf:token,version:c.version,auto_sms_enabled:'yes'}).expect(303);assert.equal((await db('customer_message_outbox').where({entity_id:second.id}).first()).status,'skipped');
+ const editor=await login('editor');await db('staff_users').where({id:users.editor.id}).update({permission_override:JSON.stringify({'crm.view':true,'crm.contact':true})});await editor.agent.post('/admin/contacts/'+c.id+'/automatic-messages').type('form').send({_csrf:editor.token,version:c.version+1,auto_email_enabled:'yes'}).expect(404);
+ const session={id:'cs_test_AutoSandbox',status:'complete',payment_status:'paid',mode:'payment',amount_total:5000,currency:'usd',livemode:false,customer_details:{name:'Synthetic donor',email:'sandbox-auto@example.test'}};const gift=await require('../src/donations').recordDonation(db,session);await require('../src/donations').recordDonation(db,session);assert.equal((await db('customer_message_outbox').where({entity_id:gift.id})).length,1);
+ await db('customer_message_outbox').where({entity_id:gift.id}).update({next_attempt_at:new Date(0)});await automated.deliverOne(db,config,async()=>{throw Error('Sandbox must never send');});assert.equal((await db('customer_message_outbox').where({entity_id:gift.id}).first()).status,'skipped');
+ await db('customer_message_settings').where({id:1}).update({email_daily_limit:10});const live=await require('../src/donations').recordDonation(db,{...session,id:'cs_live_AutoSynthetic',livemode:true});await require('../src/donations').recordDonation(db,{...session,id:'cs_live_AutoSynthetic',livemode:true});assert.equal((await db('customer_message_outbox').where({entity_id:live.id})).length,1);await automated.deliverOne(db,config,async(url,request)=>{assert.match(JSON.parse(request.body).text,/Thank you for your gift/);return {ok:true,status:200,json:async()=>({id:'live-fixture-only'})};});assert.equal((await db('customer_message_outbox').where({entity_id:live.id}).first()).status,'accepted');
+});
+test('Twilio automatic texts require phone consent and signed STOP/START/status callbacks; uncertain sends do not retry',async()=>{
+ await autoFixture(); await automated.saveSettings(db,users.admin,autoInput({sms_enabled:'yes',twilio_account_sid:'AC'+'1'.repeat(32),twilio_service_sid:'MG'+'2'.repeat(32),twilio_auth_token:'3'.repeat(32),sms_optout_ready:'yes'}),config);
+ const a=await submitInquiry(db,inquiryInput({email:'no-sms-consent@example.test',phone:'+15555550100'}));let calls=0;await automated.deliverOne(db,config,async()=>{calls++;});assert.equal(calls,0);assert.equal((await db('customer_message_outbox').where({entity_id:a.id}).first()).status,'skipped');
+ const b=await submitInquiry(db,inquiryInput({email:'sms-consent@example.test',phone:'+15555550101',sms_opt_in:'yes'}));
+ await automated.deliverOne(db,config,async(url,request)=>{calls++;const body=new URLSearchParams(request.body);assert.equal(body.get('To'),'+15555550101');assert.match(body.get('Body'),/Reply STOP/);return {ok:true,status:201,json:async()=>({sid:'SM'+'4'.repeat(32)})};});assert.equal(calls,1);
+ const sign=(route,body)=>crypto.createHmac('sha1','3'.repeat(32)).update(config.origin+route+Object.keys(body).sort().map(k=>k+body[k]).join('')).digest('base64');
+ const status={AccountSid:'AC'+'1'.repeat(32),MessageSid:'SM'+'4'.repeat(32),MessageStatus:'delivered'};await request(app).post('/messages/twilio/status').type('form').send(status).expect(403);await request(app).post('/messages/twilio/status').set('x-twilio-signature',sign('/messages/twilio/status',status)).type('form').send(status).expect(200);assert.equal((await db('customer_message_outbox').where({entity_id:b.id}).first()).status,'delivered');
+ const stop={MessageSid:'SM'+'5'.repeat(32),AccountSid:'AC'+'1'.repeat(32),From:'+15555550101',Body:'STOP',OptOutType:'STOP'};await request(app).post('/messages/twilio/inbound').set('x-twilio-signature',sign('/messages/twilio/inbound',stop)).type('form').send(stop).expect(200);
+ const again=await submitInquiry(db,inquiryInput({email:'sms-consent@example.test',phone:'+15555550101',sms_opt_in:'yes'}));await automated.deliverOne(db,config,async()=>{throw Error('Opted-out phone must not send');});assert.equal((await db('customer_message_outbox').where({entity_id:again.id}).first()).status,'skipped');
+ const start={...stop,MessageSid:'SM'+'6'.repeat(32),Body:'START',OptOutType:'START'};await request(app).post('/messages/twilio/inbound').set('x-twilio-signature',sign('/messages/twilio/inbound',start)).type('form').send(start).expect(200);
+ const uncertain=await submitInquiry(db,inquiryInput({email:'sms-consent@example.test',phone:'+15555550101'}));await automated.deliverOne(db,config,async()=>{throw Error('Synthetic dropped response');});assert.equal((await db('customer_message_outbox').where({entity_id:uncertain.id}).first()).status,'unknown');assert.equal(await automated.deliverOne(db,config,async()=>{throw Error('No blind retry');}),false);
 });

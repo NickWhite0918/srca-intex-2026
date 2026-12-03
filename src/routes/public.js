@@ -34,7 +34,7 @@ const givingRangeFor = gift => {
   return yearly < 1000 ? 'Under USD 1,000' : yearly <= 10000 ? 'USD 1,000–10,000' : 'Over USD 10,000';
 };
 // Only known, string-valued fields go back into a re-shown form.
-const formFields = ['name', 'email', 'phone', 'organization', 'organization_role', 'country', 'giving_range', 'university_program', 'message', 'newsletter_opt_in'];
+const formFields = ['name', 'email', 'phone', 'organization', 'organization_role', 'country', 'giving_range', 'university_program', 'message', 'newsletter_opt_in', 'sms_opt_in'];
 function formValues(body) {
   const values = {};
   formFields.forEach(field => { if (typeof body[field] === 'string') values[field] = body[field].slice(0, 4000); });

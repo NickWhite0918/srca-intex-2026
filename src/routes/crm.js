@@ -58,7 +58,7 @@ function mountCRM(app, { db }) {
   // action shows on the page they were using instead of a separate error page.
   async function contactPage(req, res, extra = {}, status = 200) {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
-    res.status(status).render('admin/contact', { ...extra, ...detail, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+    res.status(status).render('admin/contact', { ...extra, ...detail, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], autoMessages:access.can(req.user,'crm.contact')&&await access.editable(db,req.user,detail.contact.id,'crm.contact')?await require('../customer-messages').page(db,req.user):null, autoHistory:await db('customer_message_outbox').where({contact_id:detail.contact.id}).select('id','channel','kind','status','created_at','last_error').orderBy('created_at','desc').limit(10), givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
   }
   // Expected problems (invalid input, someone else changed the record) are shown inline on the contact page.
   const inline = action => async (req, res) => {
@@ -68,6 +68,9 @@ function mountCRM(app, { db }) {
       await contactPage(req, res, { pageError: error.message, noteBody: req.path.endsWith('/notes') ? String(req.body.body || '').slice(0, 2000) : '' }, error.status);
     }
   };
+  app.post('/admin/contacts/:id/automatic-messages',access.requirePermission('crm.contact'),inline(async(req,res)=>{
+    await require('../customer-messages').preferences(db,req.user,req.params.id,req.body);res.redirect(303,'/admin/contacts/'+req.params.id+'#automatic-messages');
+  }));
   app.get('/admin/contacts/:id', allStaff, async (req, res) => contactPage(req, res));
   app.get('/admin/contacts/:id/edit', editors, async (req, res) => {
     const { contact } = await crm.contactDetail(db, req.params.id, req.user);

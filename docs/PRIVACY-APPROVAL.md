@@ -84,3 +84,5 @@ Confirm the list against the deployed environment before publishing it.
 ## AI reply-summary integration
 
 Draft notice version 2026-12-02-draft-3 describes optional staff AI tools and the chosen providers. Reply generation requires an editable staff-reviewed summary and explicit source-sharing consent. Known names/organizations, emails, phone numbers and coordinates are redacted; automatic redaction is incomplete and staff must remove other personal/beneficiary details. Original inquiries, CRM notes, giving history and field records are not automatically sent. This updates the earlier blanket statement about inquiries and still requires SRCA policy approval.
+
+December 2 draft notice 2026-12-02-draft-4 describes optional Resend/Twilio transactional replies and separate SMS consent/STOP controls. New inquiry consent snapshots use this version; historical versions are unchanged. Client approval, retention and sender-account setup remain pending. Automation is disabled by default.

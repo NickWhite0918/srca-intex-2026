@@ -98,6 +98,11 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
       res.status(500).json({ error: 'Could not record the event.' });
     }
   });
+  // Provider callbacks authenticate with Twilio's HMAC, independently of browser sessions/CSRF.
+  for(const route of ['/messages/twilio/inbound','/messages/twilio/status'])app.post(route,express.urlencoded({extended:false,limit:'16kb'}),async(req,res)=>{
+    const ok=await require('./customer-messages').twilioWebhook(db,config,route,req.body,req.get('x-twilio-signature'));
+    return ok?res.type('text/xml').send('<Response/>'):res.status(403).send('Invalid signature.');
+  });
   const sessionPool = new Pool({ ...config.connection, max: 5 });
   const sessionStore = new PgStore({ pool: sessionPool, tableName: 'sessions', createTableIfMissing: false });
   sessionStore.on('error', () => console.error('Session store unavailable'));

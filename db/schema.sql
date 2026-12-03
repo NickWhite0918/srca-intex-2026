@@ -805,6 +805,43 @@ RESET lock_timeout;
 
     ALTER TABLE staff_users ADD COLUMN deleted_at timestamptz,
       ADD CONSTRAINT staff_users_deleted_inactive CHECK (deleted_at IS NULL OR NOT active);
+  INSERT INTO staff_roles(slug,name,permissions) VALUES ('manager','Manager','{"crm.view":true,"crm.create":true,"crm.edit":true,"crm.contact":true,"crm.archive":true,"crm.all":true,"crm.assign":true,"donors.view":true,"donations.view":true,"field.view":true,"field.submit":true,"field.all":true,"field.review":true,"field.consent":true,"field.conflicts":true,"pitches.view":true,"pitches.edit":true,"content.view":true,"content.edit":true,"content.publish":true,"roadmap.view":true}') ON CONFLICT(slug) DO NOTHING;
+    ALTER TABLE contacts ADD COLUMN auto_email_enabled boolean NOT NULL DEFAULT true,
+      ADD COLUMN auto_sms_enabled boolean NOT NULL DEFAULT true,
+      ADD COLUMN sms_consent_at timestamptz, ADD COLUMN sms_consent_phone text,
+      ADD COLUMN sms_opted_out_at timestamptz;
+    ALTER TABLE inquiries ADD COLUMN sender_phone text, ADD COLUMN sms_opted_in_at timestamptz;
+    CREATE TABLE customer_message_settings (
+      id smallint PRIMARY KEY CHECK(id=1), version integer NOT NULL DEFAULT 1 CHECK(version>0),
+      email_enabled boolean NOT NULL DEFAULT false, sms_enabled boolean NOT NULL DEFAULT false,
+      on_inquiry boolean NOT NULL DEFAULT true, on_donation boolean NOT NULL DEFAULT true,
+      from_name text NOT NULL DEFAULT 'SRCA', from_email text NOT NULL DEFAULT '', reply_to text NOT NULL DEFAULT '',
+      resend_key_encrypted text, email_sender_verified boolean NOT NULL DEFAULT false,
+      twilio_account_sid text NOT NULL DEFAULT '', twilio_auth_encrypted text,
+      twilio_service_sid text NOT NULL DEFAULT '', sms_optout_ready boolean NOT NULL DEFAULT false,
+      email_daily_limit integer NOT NULL DEFAULT 100 CHECK(email_daily_limit BETWEEN 1 AND 1000),
+      sms_daily_limit integer NOT NULL DEFAULT 10 CHECK(sms_daily_limit BETWEEN 1 AND 100),
+      updated_by uuid REFERENCES staff_users(id), updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    INSERT INTO customer_message_settings(id) VALUES(1);
+    CREATE TABLE customer_message_outbox (
+      id uuid PRIMARY KEY, contact_id uuid NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      event_key text NOT NULL UNIQUE, kind text NOT NULL CHECK(kind IN ('inquiry','donation')),
+      entity_id uuid NOT NULL, channel text NOT NULL CHECK(channel IN ('email','sms')),
+      status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sending','accepted','delivered','failed','unknown','skipped')),
+      attempts integer NOT NULL DEFAULT 0, next_attempt_at timestamptz NOT NULL DEFAULT now(),
+      created_at timestamptz NOT NULL DEFAULT now(), processing_at timestamptz,
+      payload_encrypted text, provider_id text, last_error text, accepted_at timestamptz
+    );
+    CREATE INDEX customer_message_due_idx ON customer_message_outbox(status,next_attempt_at);
+    CREATE INDEX customer_message_contact_idx ON customer_message_outbox(contact_id,created_at);
+    CREATE INDEX customer_message_provider_idx ON customer_message_outbox(provider_id);
+    CREATE TABLE message_suppressions (
+      phone_hash text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE customer_message_callbacks (
+      message_sid text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now()
+    );
 
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Sample project for testing the education workflow. Replace with client-approved content.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Sample project for testing field visits and approved results.') ON CONFLICT(id) DO NOTHING;
