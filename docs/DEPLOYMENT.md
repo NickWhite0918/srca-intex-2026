@@ -301,3 +301,9 @@ Evidence: six focused isolated-database groups passed, including Admin-only real
 Live browser verification showed the unchecked 30-day checkbox on /login?next=field and all five activity choices, reporting month, Forget this phone and v14 assets on the deployed offline shell. Fresh signed-in live MFA/remembered-phone acceptance remains for the user; the browser staff session was signed out.
 
 Demo: open the installed app, sign in with the remembered-phone checkbox, choose an activity and real project, save offline, reopen and reconnect. Confirm the report is pending Review exactly once. Admin/CRM still require the normal sign-in after its short session ends. See [FIELD-APP.md](FIELD-APP.md).
+
+## Scoped deployment-backup tagging
+
+The deployment role template now includes `rds:AddTagsToResource` only for `arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-site-*`, conditioned on `aws:RequestedRegion = us-east-2`. This lets RDS copy source database tags when the approved deployment runner creates its pre-migration backup. It does not grant tagging of the database, unrelated snapshots, or snapshots in another account/region. Existing trust and other permissions are preserved.
+
+Apply the `srca-site-deploy` CloudFormation stack update with its existing OIDC parameter value; merging this template alone does not change AWS. No application rollout, database migration, or new backup is needed for this IAM-only update. AWS template validation and Access Analyzer policy error checks passed. Resource-specific simulation allowed the SRCA deployment snapshot and implicitly denied an unrelated snapshot, other region/account snapshots, and the source database.
