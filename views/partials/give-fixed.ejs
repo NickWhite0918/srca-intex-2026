@@ -1,7 +1,7 @@
 <%#
   One Give box with a fixed frequency. Get involved shows a one-time box and a monthly box side by side.
   Locals: mode ('once' or 'monthly'), amounts (whole dollars), defaultAmount, donate ({ enabled }), csrf.
-  public/give.js shows the chosen amount on the button. Without Stripe, the box opens the donor inquiry instead.
+  public/give.js shows the chosen amount on the button. Without Stripe, the box opens the donor inquiry instead and leaves out the Stripe receipt/billing notes.
 %>
 <% const monthly = mode === 'monthly', id = monthly ? 'give-monthly' : 'give-once'; %>
 <% if (donate.enabled) { %><form class="give-card give-fixed give-<%= mode %>" id="<%= id %>" method="post" action="/donate" aria-labelledby="<%= id %>-heading"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="from" value="get-involved">
@@ -16,5 +16,5 @@
   </div>
   <label class="other-input"><%- ui('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="<%= monthly ? 20 : 75 %>"></label>
   <button class="button give-button" type="submit"><span data-give-label><%- ui('ui-partials-give-fixed.s-72218225cd75', "Give $") %><%= defaultAmount.toLocaleString('en-US') %><%= monthly ? ' monthly' : '' %></span> <span aria-hidden="true">→</span></button>
-  <p class="give-note"><%= monthly ? t('involved.give-monthly-note', 'Charged once a month. Cancel anytime by contacting our team.') : t('involved.give-once-note', 'Stripe emails your receipt right away.') %><% if (!monthly) { %> <a href="#sponsor"><%- ui('involved.year-of-school-link', 'A year of school is about $150') %> →</a><% } %></p>
+  <p class="give-note"><% if (donate.enabled) { %><%= monthly ? t('involved.give-monthly-note', 'Charged once a month. Cancel anytime by contacting our team.') : t('involved.give-once-note', 'Stripe emails your receipt right away.') %><% } %><% if (!monthly) { %> <a href="#sponsor"><%- ui('involved.year-of-school-link', 'A year of school is about $150') %> →</a><% } %></p>
 </form>

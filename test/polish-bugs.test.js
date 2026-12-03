@@ -70,3 +70,11 @@ test('staff lists say "1 inquiry" and "1 matching record", not "1 inquiries"', a
   const review = (await agent.get('/admin/review').expect(200)).text;
   assert.match(review, /1 [^<]*matching record · page/);
 });
+
+test('without a Stripe key, Get involved does not promise Stripe receipts or monthly billing', async () => {
+  const html = (await request(app).get('/get-involved').expect(200)).text;
+  assert.match(html, /Online payment is coming soon/);
+  assert.doesNotMatch(html, /Stripe emails your receipt right away/);
+  assert.doesNotMatch(html, /Charged once a month/);
+  assert.match(html, /A year of school is about \$150/);
+});
