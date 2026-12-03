@@ -106,9 +106,22 @@ main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page h1{fo
 .button.recovery-danger-button { background: #912c27; border-color: #912c27; color: #fff; }
 .button.recovery-danger-button:hover { background: #77221f; border-color: #77221f; }
 .recovery-events summary { cursor: pointer; font-weight: 650; }
+.recovery-event-count { margin-left: 10px; color: #43596d; font-size: .85rem; font-weight: 500; }
+.recovery-event-note { margin: 12px 0; color: #43596d; font-size: .9rem; }
+.recovery-event-list { padding: 0; margin: 0; list-style: none; border: 1px solid #d4dfea; border-radius: 8px; }
+.recovery-event { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; }
+.recovery-event + .recovery-event { border-top: 1px solid #d4dfea; }
+.recovery-event .recovery-chip { justify-self: start; }
+.recovery-chip.recovery-event-switch { color: #244e72; background: #eaf1fa; }
+.recovery-chip.recovery-event-failure { color: #842e25; background: #fbece8; }
+.recovery-event p { margin: 0; }
+.recovery-event small, .recovery-event time { color: #43596d; font-size: .85rem; }
+.recovery-event small { display: block; margin-top: 3px; }
+.recovery-event time { font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
   .recovery-heading { align-items: flex-start; }
   .recovery-table table { min-width: 520px; }
+  .recovery-event { grid-template-columns: 1fr; gap: 7px; padding: 12px; }
 }
 /* Polish: the five CRM columns fit a 1280px laptop without cutting off Closed (they still scroll below ~1150px), and status tags in tables stay on one line. */
 @media(min-width:701px){.crm-board{grid-template-columns:repeat(5,minmax(210px,1fr))}}td .tag{white-space:nowrap}

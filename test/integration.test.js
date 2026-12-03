@@ -802,7 +802,7 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     const page = await admin.agent.get(path).expect(200).expect('Cache-Control', 'no-store');
     assert.match(page.text, /Recovery points/);
     assert.match(page.text, new RegExp(snapshot));
-    assert.match(page.text, /Review latest recovery point/);
+    assert.match(page.text, /Review latest available time/);
     const review = await admin.agent.get(`${path}/restore`).query({ snapshot }).expect(200);
     assert.match(review.text, /Restore a private copy/);
     assert.equal(calls.length, 0);
@@ -813,7 +813,7 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     assert.deepEqual(calls.shift(), ['restore', snapshot]);
     const pending = await admin.agent.get(path).expect(200);
     assert.match(pending.text, /available/i);
-    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest recovery point/);
+    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest available time/);
     const verified = await admin.agent.post(`${path}/verify`).type('form').send({ _csrf: admin.token, target }).expect(200);
     assert.match(verified.text, /1 CRM contacts, 2 inquiries, and 3 field reports/);
     await admin.agent.get(`${path}/remove`).query({ target: 'db-OUTDATED' }).expect(409);

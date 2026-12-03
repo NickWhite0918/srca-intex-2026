@@ -58,16 +58,26 @@
       <div class="recovery-datum"><span>Automatic backup retention</span><strong><%= state.retention > 0 ? state.retention + (state.retention === 1 ? ' day' : ' days') : 'Unavailable' %></strong></div>
     </section>
     <% if (liveStatus) { %>
-      <p class="notice" role="status"><%= running ? 'A live recovery is queued or running.' : liveStatus.status === 'unavailable' ? 'Live recovery status is unavailable.' : liveStatus.conclusion === 'success' ? 'The last live recovery completed.' : 'The last live recovery did not complete. Check the status before retrying.' %> <a href="/admin/database-recovery">Refresh status</a></p>
+      <p class="notice" role="status"><%= running ? 'A live recovery is queued or running.' : liveStatus.status === 'unavailable' ? 'Live recovery status is unavailable.' : liveStatus.conclusion === 'success' ? 'The last live recovery completed.' : 'The last live recovery did not complete. Check the status before retrying.' %> <a href="/admin/database-recovery">Check recovery status</a></p>
     <% } %>
     <% if (state.events?.length) { %>
-      <details class="recovery-panel recovery-events"><summary>Recent RDS failure and failover events</summary>
-        <ul><% for (const event of state.events) { %><li><%= event.type %> · <time datetime="<%= event.time %>"><%= utcTime(event.time) %></time></li><% } %></ul>
+      <details class="recovery-panel recovery-events">
+        <summary><span>Recent database incidents</span><span class="recovery-event-count"><%= state.events.length %> <%= state.events.length === 1 ? 'event' : 'events' %></span></summary>
+        <p class="recovery-event-note">Recent AWS events. A switchover can briefly interrupt connections.</p>
+        <ul class="recovery-event-list" role="list">
+          <% for (const event of state.events) { const switched = event.type === 'Failover'; %>
+            <li class="recovery-event">
+              <span class="recovery-chip <%= switched ? 'recovery-event-switch' : 'recovery-event-failure' %>"><%= switched ? 'Switchover' : 'Failure' %></span>
+              <p><strong><%= switched ? 'Standby database switchover' : 'Database failure reported' %></strong><small><%= switched ? 'May occur during maintenance or after a failure.' : 'AWS reported a database issue. Outage duration is unknown.' %></small></p>
+              <time datetime="<%= event.time %>"><%= utcTime(event.time) %></time>
+            </li>
+          <% } %>
+        </ul>
       </details>
     <% } %>
     <% if (state.target) { %>
       <section class="recovery-panel" aria-labelledby="recovery-copy">
-        <div class="recovery-section-heading"><h2 id="recovery-copy">Private recovery copy</h2><a href="/admin/database-recovery">Refresh status</a></div>
+        <div class="recovery-section-heading"><h2 id="recovery-copy">Private recovery copy</h2><a href="/admin/database-recovery">Check recovery status</a></div>
         <p><%= state.target.status.replaceAll('-', ' ') %><% if (state.target.snapshot) { %> · <%= utcTime(state.target.snapshot) %><% } %></p>
         <% if (state.target.expiresAt) { %><p>Cleanup deadline <strong><%= utcTime(state.target.expiresAt) %></strong>. Remove the copy when finished to stop charges.</p><% } %>
         <% if (state.target.status === 'available' && state.target.endpoint) { %>
@@ -84,7 +94,7 @@
     <section class="recovery-panel" aria-labelledby="backup-heading">
       <div class="recovery-section-heading">
         <h2 id="backup-heading">Recovery points</h2>
-        <% if (state.latest && !state.target && !running) { %><a class="button small secondary" href="/admin/database-recovery/latest">Review latest recovery point</a><% } %>
+        <% if (state.latest && !state.target && !running) { %><a class="button small secondary" href="/admin/database-recovery/latest">Review latest available time</a><% } %>
       </div>
       <% if (!liveEnabled) { %><p>Live recovery is awaiting setup. Restore actions create a private copy.</p><% } %>
       <% if (!state.snapshots.length) { %><p>No eligible snapshots are available.</p><% } else { %>
