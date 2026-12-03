@@ -109,7 +109,7 @@ function validateEntry(body) {
   if (photos.some(x => x.hasPeople) && !consents.length) throw fail('Record consent for every person shown before saving photos of people.');
   return { id, initiativeId, type, date, latitude, longitude, locationUnavailableReason: reason,
     note: v.text(body.note || '', 'note', 2000, false),
-    peopleServed: type === 'people_served' || (type === 'activity' && body.activityKind!=='check_in') ? v.number(body.peopleServed, 'people supported', { integer: true, max: 1000000, optional:type==='activity' }) : null,
+    peopleServed: type === 'people_served' || (type === 'activity' && body.activityKind!=='check_in') ? v.number(body.peopleServed, type==='people_served'?'people served':'people supported', { integer: true, max: 1000000, optional:type==='activity' }) : null,
     employees: type === 'business_metrics' ? v.number(body.employees, 'employees', { integer: true, max: 100000 }) : null,
     hours: type === 'business_metrics' ? v.number(body.hours, 'hours', { max: 1000000 }) : null,
     monthlyRevenue: type === 'business_metrics' ? v.number(body.monthlyRevenue, 'monthly revenue') : null,
