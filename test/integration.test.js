@@ -578,7 +578,7 @@ test('all fixed page wording and content figures are editable, and unedited word
   assert.match(after, /Give to SRCA/);
   // Figures from SRCA's records are editable too, with their source.
   await admin.post('/admin/content/page/glance-figures').type('form').send({ _csrf: token, version: '1', stat0_value: '1,024', source: 'SR&C program data, December 2026', publish_now: 'yes' }).expect(303);
-  const glance = (await request(app).get('/about').expect(200)).text;
+  const glance = (await request(app).get('/').expect(200)).text;
   assert.match(glance, /1,024/); assert.match(glance, /SR&amp;C program data, December 2026/);
   // Edit mode's banner opens the wording for the page being viewed.
   await admin.post('/admin/edit-mode').type('form').send({ _csrf: token, return_to: '/' }).expect(303);
