@@ -152,3 +152,19 @@ test('self lockout is blocked; concurrent admin demotions retain an active admin
   assert.equal(result.filter(x => x.status === 'fulfilled').length, 1);
   assert.equal(Number((await db('staff_users').where({ role: 'admin', active: true }).count('* as n').first()).n), 1);
 });
+
+test('removing staff revokes their session and keeps their historical identity', async () => {
+  const admin = await login();
+  const editor = await login('editor');
+  const target = users.editor;
+  await admin.agent.post('/admin/staff/' + target.id + '/delete').type('form')
+    .send({ _csrf: admin.token, confirm: 'yes', version: target.version }).expect(303);
+  const row = await db('staff_users').where({ id: target.id }).first();
+  assert.equal(row.display_name, target.display_name);
+  assert.equal(row.active, false);
+  assert.equal(row.mfa_secret, null);
+  assert.notEqual(row.email, target.email);
+  await editor.agent.get('/admin').expect(302);
+  await assert.rejects(staffService.changeAccess(db, users.admin, row.id,
+    { active: 'true', role: 'editor', version: row.version }), /not found/);
+});
