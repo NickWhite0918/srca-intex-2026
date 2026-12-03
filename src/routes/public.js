@@ -206,14 +206,17 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
         return res.status(400).render('contact', contactView({ type, values: formValues(body), errors, sourcePage: source, opportunity }));
       }
     }
-    const saved = await submitInquiry(db, body);
+    const team = res.locals.siteContent?.contacts?.[contactKeyFor(type)]?.team || '';
+    const saved = await submitInquiry(db, body, { teamName: team ? team[0].toLowerCase() + team.slice(1) : '' });
     if (saved.id && body.opportunity) await university.applyFromInquiry(db, saved.id, String(body.opportunity));
     res.redirect(303, `/contact/thank-you?type=${type}`);
   });
-  app.get('/contact/thank-you', (req, res) => {
+  app.get('/contact/thank-you', async (req, res) => {
     const type = v.types.includes(req.query.type) ? req.query.type : 'other';
     const key = contactKeyFor(type);
-    res.render('thank-you', { title: 'Thank you', content, person: key ? res.locals.siteContent.contacts[key] : null });
+    res.render('thank-you', { title: 'Thank you', content, person: key ? res.locals.siteContent.contacts[key] : null,
+      // Mention the emailed confirmation only when acknowledgements are really being sent.
+      acknowledgementEmail: config.emailProvider === 'ses' && Boolean(config.emailFrom) && Boolean(await db('email_settings').where({ id: 1, enabled: true, acknowledgements_enabled: true }).first()) });
   });
   // Published page photos (and, for signed-in staff, unpublished ones for preview). Stored privately like field photos.
   app.get('/site-photo/:id', async (req, res) => {

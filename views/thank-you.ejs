@@ -3,6 +3,7 @@
   <p class="eyebrow"><%- ui('thank-you.inquiry-received', 'INQUIRY RECEIVED') %></p>
   <h1><%- ui('thank-you.thank-you-we-ve-got', 'Thank you. We’ve got it.') %></h1>
   <p class="lead" role="status"><%- ui('thank-you.your-inquiry-is-saved-in', 'Your inquiry is saved in our team’s workspace. A member of our team will read it and reply to the email address you gave us.') %></p>
+  <% if (locals.acknowledgementEmail) { %><p><%- ui('ui-thank-you.s-486b1d22cae2', "We’ve also emailed you a confirmation with your reference number. If it doesn’t arrive in a few minutes, check your spam folder.") %></p><% } %>
   <% if (person) { %><div class="thank-you-contact"><p class="gi-side-label"><%- ui('thank-you.who-will-follow-up', 'Who will follow up') %></p><%- include('partials/contact-card', { person, current: true }) %></div><% } %>
   <div class="actions"><a class="button" href="/our-work"><%- ui('thank-you.see-our-work', 'See our work →') %></a><a class="quiet-link" href="/"><%- ui('thank-you.return-home', 'Return home') %></a></div>
 </section>

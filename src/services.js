@@ -1,5 +1,6 @@
 const { randomUUID, createHash } = require('node:crypto');
 const v = require('./validation');
+const emailOutbox = require('./email-outbox');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
 const { PRIVACY_NOTICE_VERSION, PUBLICATION_CONSENT_VERSION } = require('./privacy');
@@ -27,7 +28,8 @@ function inquiryErrors(body) {
   return errors;
 }
 
-async function submitInquiry(db, body) {
+// options.teamName: who will reply (from the contact page's named team), used in the acknowledgement email.
+async function submitInquiry(db, body, options = {}) {
   if (body.website) return { accepted: true }; // Honeypot: never create a CRM record for a filled hidden field.
   const email = v.text(body.email, 'email', 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail('Enter a valid email address.');
@@ -69,6 +71,7 @@ async function submitInquiry(db, body) {
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
     if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
     await enqueue(tx, 'inquiry', id, contact.id);
+    await emailOutbox.onInquiry(tx, { inquiryId: id, contact, name, email, type, teamName: options.teamName });
     return { accepted: true, id };
   });
 }

@@ -13,6 +13,8 @@ const { mountRoles } = require('./routes/roles');
 const { mountDonorUpdates } = require('./routes/donor-updates');
 const { mountUniversity } = require('./routes/university');
 const { mountReplyDrafts } = require('./routes/reply-drafts');
+const { mountEmail } = require('./routes/email');
+const { createMailer } = require('./mailer');
 const { mountAuth } = require('./routes/auth');
 const { mountStaff } = require('./routes/staff');
 const { mountCommunications } = require('./routes/communications');
@@ -57,7 +59,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, editorAi = createEditorAi(), siteGithub, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), siteGithub, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }), mailer = createMailer({ config }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -160,6 +162,7 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
   mountDonorUpdates(app, { db });
   mountUniversity(app, { db });
   mountReplyDrafts(app, { db, config, editorAi });
+  mountEmail(app, { db, config, mailer });
   mountRelationships(app, { db });
   mountStaff(app, { db, config });
   mountCommunications(app, { db, config });

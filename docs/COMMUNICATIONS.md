@@ -2,6 +2,8 @@
 
 Nick's December 1 decisions: use a **separate SRCA-owned Slack workspace**, notify on arrival with editable triggers, and open **staff-reviewed email/text drafts** rather than sending customer messages from the server. Templates are editable per lead type. No email/SMS sending provider or paid subscription is required for draft buttons.
 
+**December 3 update (product owner decision):** the server can now send two kinds of email through Amazon SES: an **acknowledgement** to each person who sends an inquiry, and a **notice to the assigned staff member**. Both stay off until SES is set up and an admin turns them on. Replies themselves, including AI drafts, are still written and sent by staff from their own email. See [EMAIL.md](EMAIL.md).
+
 ## Customer contact
 
 CRM board cards show email, phone and assigned staff. Clicking the card body opens the lead; email links, stage controls, text selection and drag/drop remain separate. The title link is the keyboard/no-JavaScript navigation path.

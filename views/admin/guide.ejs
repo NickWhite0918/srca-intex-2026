@@ -7,6 +7,11 @@
   <p>Open the recovery walkthrough and verify an RDS snapshot on a separate instance.</p>
   <a href="/admin/database-recovery">Open database recovery</a>
 </section>
+<section class="compact-panel guide-card">
+  <h3>Email acknowledgements</h3>
+  <p>Confirm each inquiry to the sender, email the assigned staff member, and check the delivery log.</p>
+  <a href="/admin/communications/email">Open email settings</a>
+</section>
 <%- include('partials/connection-settings') %>
 <details class="compact-panel"><summary><%- ui('ui-admin-guide.s-db783dc508c4', "What are Slack delivery attempts?") %></summary><p><%- ui('ui-admin-guide.s-8557193cd4b6', "When a new lead or donation arrives, the website queues a small notification for the staff Slack channel. Delivery attempts show whether Slack accepted that notification, whether it is waiting to retry, or whether it failed. This is troubleshooting history, not messages to donors. Temporary failures retry automatically; use Retry only for a failed staff alert.") %></p></details>
 <%- include('partials/slack-delivery') %><%- include('partials/handoff') %>

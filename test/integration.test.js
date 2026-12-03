@@ -704,6 +704,106 @@ test('a filled honeypot looks accepted to bots but saves no inquiry, contact or 
   assert.equal((await db('business_pitches').count('* as count').first()).count, '0');
 });
 
+test('inquiry acknowledgements and assigned-staff emails: off by default, logged, retried, and never AI-sent', async () => {
+  const emailOutbox = require('../src/email-outbox');
+  const { createMailer } = require('../src/mailer');
+  // Settings rows can be cleared by the suite's TRUNCATE ... CASCADE; restore the default row.
+  if (!await db('email_settings').where({ id: 1 }).first()) await db('email_settings').insert({ id: 1 });
+  await db('email_settings').where({ id: 1 }).update({ enabled: false, acknowledgements_enabled: true, staff_notices_enabled: true, version: 1 });
+  assert.equal(createMailer({ config }).enabled, false, 'no sender configured in tests');
+  const email = `ack.${crypto.randomUUID().slice(0, 8)}@example.test`;
+  const contactId = crypto.randomUUID();
+  await db('contacts').insert({ id: contactId, email, display_name: 'Ack Person', country: 'Fiji', type: 'donor', status: 'New', owner_id: users.editor.id });
+  const send = async (agent, extra = {}) => { const page = await agent.get('/contact').expect(200); return agent.post('/inquiries').type('form').send({ ...inquiryInput({ email, name: 'Ack Person', type: 'donor', giving_range: 'Under $100' }), _csrf: csrf(page.text), ...extra }).expect(303); };
+  // 1. Email is off: the inquiry is saved and the log shows what was not sent, without keeping the message.
+  await send(request.agent(app));
+  let rows = await db('email_outbox').where({ contact_id: contactId }).orderBy('kind');
+  assert.deepEqual(rows.map(r => [r.kind, r.status]), [['acknowledgement', 'skipped'], ['staff_inquiry', 'skipped']]);
+  assert.ok(rows.every(r => r.body === null));
+  const { agent: admin, token } = await login('admin');
+  let page = (await admin.get('/admin/communications/email').expect(200)).text;
+  assert.match(page, /Not set up/);
+  await admin.post('/admin/communications/email').type('form').send({ _csrf: token, version: '1', enabled: 'on', acknowledgements_enabled: 'on', staff_notices_enabled: 'on', ack_subject: 'Got it', ack_body: 'Hi {name}, ref {reference}' }).expect(409);
+  // 2. With a verified sender, an admin turns email on; the acknowledgement must keep {reference}.
+  const sent = []; let failNext = null;
+  const mailer = { enabled: true, from: 'hello@srca.test', origin: config.origin, send: async message => { if (failNext) { const e = failNext; failNext = null; throw e; } sent.push(message); return 'msg-' + sent.length; } };
+  const { app: mailApp, sessionStore: mailSessions } = createApp({ config: { ...config, emailProvider: 'ses', emailFrom: 'hello@srca.test' }, db, external: offline(), mailer });
+  try {
+    const user = users.admin, agent = request.agent(mailApp);
+    const login1 = await agent.get('/login').expect(200);
+    await agent.post('/login').type('form').send({ _csrf: csrf(login1.text), email: user.email, password }).expect(302);
+    const mfa = await agent.get('/login/mfa').expect(200);
+    // The admin already signed in with this period's code; codes can't be replayed, so use the next period's (allowed window: 1).
+    await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate({ timestamp: Date.now() + 30000 }) }).expect(302);
+    page = (await agent.get('/admin/communications/email').expect(200)).text; const t2 = csrf(page);
+    assert.match(page, /sends from <strong>hello@srca\.test<\/strong>/);
+    const settings = { _csrf: t2, version: '1', enabled: 'on', acknowledgements_enabled: 'on', staff_notices_enabled: 'on', reply_to: 'Team@SRCA.test', ack_subject: 'We got your message, {name}', ack_body: 'Hi {name}, thanks. {team} will reply. Reference {reference}.\n{signature}' };
+    await agent.post('/admin/communications/email').type('form').send({ ...settings, ack_body: 'No reference here' }).expect(400);
+    await agent.post('/admin/communications/email').type('form').send(settings).expect(200);
+    assert.equal((await db('email_settings').first()).enabled, true);
+    // 3. A new inquiry from a lead assigned to the editor: acknowledgement + staff notice, sent by the worker.
+    const visitor = request.agent(mailApp);
+    await send(visitor);
+    const thanks = (await visitor.get('/contact/thank-you?type=donor').expect(200)).text;
+    assert.match(thanks, /emailed you a confirmation with your reference number/);
+    rows = await db('email_outbox').where({ contact_id: contactId, status: 'pending' }).orderBy('kind');
+    assert.deepEqual(rows.map(r => r.kind), ['acknowledgement', 'staff_inquiry']);
+    while (await emailOutbox.deliverOne(db, mailer));
+    const ack = sent.find(m => m.to === email), staff = sent.find(m => m.to === users.editor.email);
+    assert.match(ack.subject, /We got your message, Ack Person/); assert.match(ack.text, /Reference SRCA-[0-9A-F]{8}\./); assert.equal(ack.replyTo, 'team@srca.test');
+    assert.match(staff.text, new RegExp(`${config.origin}/admin/contacts/${contactId}`));
+    for (const secret of ['Ack Person', email, 'A synthetic inquiry']) assert.ok(!staff.text.includes(secret) && !staff.subject.includes(secret), 'staff notice excludes ' + secret);
+    rows = await db('email_outbox').where({ contact_id: contactId, status: 'sent' });
+    assert.equal(rows.length, 2); assert.ok(rows.every(r => r.body === null && r.provider_message_id));
+    // 4. Failures: a temporary failure waits and retries; a permanent one fails and an admin can retry it.
+    await send(visitor);
+    failNext = new Error('Amazon SES could not be reached. It will try again.');
+    await emailOutbox.deliverOne(db, mailer);
+    let row = await db('email_outbox').where({ contact_id: contactId, attempts: 1, status: 'pending' }).first();
+    assert.ok(row && row.last_error.includes('could not be reached'));
+    while (await emailOutbox.deliverOne(db, mailer)); // the other email from this inquiry sends; the failed one waits
+    assert.equal((await db('email_outbox').where({ id: row.id }).first()).status, 'pending');
+    await db('email_outbox').where({ id: row.id }).update({ next_attempt_at: db.fn.now() });
+    failNext = Object.assign(new Error('Amazon SES refused the email (MessageRejected).'), { permanent: true });
+    await emailOutbox.deliverOne(db, mailer);
+    row = await db('email_outbox').where({ id: row.id }).first(); assert.equal(row.status, 'failed');
+    page = (await agent.get('/admin/communications/email').expect(200)).text;
+    assert.match(page, /MessageRejected/); assert.match(page, /ac•+@example\.test/, 'acknowledgement addresses are partly hidden');
+    await agent.post(`/admin/communications/email/${row.id}/retry`).type('form').send({ _csrf: csrf(page) }).expect(200);
+    assert.equal((await db('email_outbox').where({ id: row.id }).first()).status, 'pending');
+    while (await emailOutbox.deliverOne(db, mailer));
+    // 5. Assigning a lead emails the new owner; assigning yourself does not.
+    const assignId = crypto.randomUUID();
+    await db('contacts').insert({ id: assignId, email: `assign.${assignId.slice(0, 6)}@example.test`, display_name: 'Assign Me', country: 'Fiji', type: 'business', status: 'New' });
+    const contact = await db('contacts').where({ id: assignId }).first();
+    const form = { _csrf: csrf(page), version: String(contact.version), display_name: 'Assign Me', email: contact.email, country: 'Fiji', type: 'business', status: 'New', organization: '', organization_role: '', phone: '' };
+    await agent.post(`/admin/contacts/${assignId}`).type('form').send({ ...form, owner_id: users.editor.id }).expect(303);
+    assert.equal((await db('email_outbox').where({ contact_id: assignId, kind: 'staff_assignment' }).first()).recipient, users.editor.email);
+    await agent.post(`/admin/contacts/${assignId}`).type('form').send({ ...form, version: String(contact.version + 1), owner_id: users.admin.id }).expect(303);
+    assert.equal(await db('email_outbox').where({ contact_id: assignId, recipient: users.admin.email }).first(), undefined, 'self-assignment sends nothing');
+    // 6. AI drafts are never sent by the server: approval needs a staff tick and opens the staff member's own email app.
+    await agent.post(`/admin/contacts/${contactId}/ai-reply/approve`).type('form').send({ _csrf: csrf(page), subject: 'Thanks', body: 'Draft text', choice: 'openai:gpt-5.4-mini' }).expect(303).expect('Location', `/admin/contacts/${contactId}#ai-reply`);
+    const approved = await agent.post(`/admin/contacts/${contactId}/ai-reply/approve`).type('form').send({ _csrf: csrf(page), subject: 'Thanks', body: 'Draft text', choice: 'openai:gpt-5.4-mini', reviewed: 'yes' }).expect(303);
+    assert.ok(approved.headers.location.startsWith(`mailto:${encodeURIComponent(email)}?subject=Thanks&body=Draft%20text`));
+    assert.ok(await db('audit_events').where({ action: 'reply_ai.approved', entity_id: contactId }).first());
+    assert.equal(sent.filter(m => m.text.includes('Draft text')).length, 0, 'the server never emailed the AI draft');
+  } finally { await mailSessions.close(); await db('email_settings').where({ id: 1 }).update({ enabled: false }); }
+});
+
+test('Amazon SES requests are signed and refused emails are reported without addresses', async () => {
+  const { createMailer } = require('../src/mailer');
+  const calls = [];
+  const mailer = createMailer({ config: { ...config, emailProvider: 'ses', emailFrom: 'hello@srca.test', awsRegion: 'us-east-2' }, credentials: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret', sessionToken: 'session' },
+    fetch: async (url, options) => { calls.push({ url, options }); return calls.length === 1 ? Response.json({ MessageId: 'abc-123' }) : Response.json({ __type: 'MessageRejected', message: 'Email address is not verified: person@example.test' }, { status: 400 }); } });
+  assert.equal(await mailer.send({ to: 'person@example.test', subject: 'Hi', text: 'Body', replyTo: 'team@srca.test' }), 'abc-123');
+  assert.equal(calls[0].url, 'https://email.us-east-2.amazonaws.com/v2/email/outbound-emails');
+  assert.match(calls[0].options.headers.authorization, /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/us-east-2\/ses\/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token, Signature=[0-9a-f]{64}$/);
+  const payload = JSON.parse(calls[0].options.body);
+  assert.deepEqual(payload.Destination.ToAddresses, ['person@example.test']); assert.deepEqual(payload.ReplyToAddresses, ['team@srca.test']);
+  await assert.rejects(mailer.send({ to: 'person@example.test', subject: 'Hi', text: 'Body' }), e => e.permanent === true && e.message.includes('MessageRejected') && !e.message.includes('person@'));
+  assert.equal(createMailer({ config: { ...config, emailProvider: 'ses', emailFrom: '' } }).enabled, false);
+});
+
 test('inquiries are limited to 10 and pitches to 5 per visitor in a window, and blocked sends save nothing', async () => {
   await db('business_pitches').del();
   const agent = request.agent(app);

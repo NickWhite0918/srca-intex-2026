@@ -3,6 +3,7 @@ const v = require('./validation');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
 const access=require('./access');
+const emailOutbox = require('./email-outbox');
 // Inquiry reply times. An inquiry is overdue after 5 business days with no staff response recorded
 // (recordResponse sets staff_responded_at). Business days are Monday-Friday counted in UTC, starting the day
 // after the inquiry arrived. Public holidays are not excluded: SRCA has not given a holiday calendar.
@@ -150,11 +151,15 @@ async function saveContact(db, actor, id, body) {
       await audit(tx, actor.id, 'crm.created', 'contact', contact.id);
       await enqueue(tx, 'lead', contact.id, contact.id);
       if (ownerId) await enqueue(tx, 'assignment', contact.id, contact.id, String(contact.version));
+      await emailOutbox.onAssignment(tx, { contact, ownerId, actorId: actor.id, version: contact.version });
       return contact;
     }
     const result = await touch(tx, id, { ...fields, status, owner_id: ownerId });
     await audit(tx, actor.id, 'crm.updated', 'contact', id, { fields: Object.keys(fields).concat(['status', 'owner_id']) });
-    if (ownerId && ownerId !== existing.owner_id) await enqueue(tx, 'assignment', id, id, String(result.version));
+    if (ownerId && ownerId !== existing.owner_id) {
+      await enqueue(tx, 'assignment', id, id, String(result.version));
+      await emailOutbox.onAssignment(tx, { contact: result, ownerId, actorId: actor.id, version: result.version });
+    }
     return result;
   }));
 }
