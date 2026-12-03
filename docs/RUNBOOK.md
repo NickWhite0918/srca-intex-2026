@@ -6,9 +6,9 @@ Pull current main, `npm ci`, review new migrations, migrate your local DB, run t
 
 ## Staff workflows
 
-- **Inquiry:** submit the public contact form with processing consent. Staff opens CRM, checks history, assigns owner, changes status and adds notes. Record a response only when a person actually responds. Email automation is not connected yet. CSV is admin-only and includes personal data; store it securely and delete it when no longer needed.
+- **Inquiry:** submit the public contact form with processing consent. Staff opens CRM, checks history, assigns owner, changes status and adds notes. Record a response only when a person actually responds. Optional Resend/Twilio automation is implemented but stays off until a verified sender, consent and event switches are configured. CSV is admin-only and includes personal data; store it securely and delete it when no longer needed.
 - **Field:** log in with MFA while online, open the field app to cache its shell/reference data, then capture records. Use GPS only when appropriate; choose unavailable with reason otherwise. Record consent for every person shown and the consenting adult/guardian. Wait for the visible local-save receipt before leaving. The queue is on that browser/device and not a backup; do not clear site data while work is pending.
-- **Sync:** reconnect and use Sync. An expired session requires online login; keep the queue on the same device/account. Repeat retries do not create another database record. Leave pending records until photos are acknowledged. Another account's queue is not submitted. Conflicting payloads stay retained for staff comparison; full edit/resolve UI is still pending.
+- **Sync:** reconnect and use Sync. An expired session requires online login; keep the queue on the same device/account. Repeat retries do not create another database record. Leave pending records until photos are acknowledged. Another account's queue is not submitted. Conflicting payloads stay retained for staff comparison. Review → Sync conflicts provides the implemented comparison and resolution flow.
 - **Review:** inspect notes, metrics, consent and completed photos under Field review. Approve only verified records. Approved active initiative data enters public totals; rejecting it removes those totals. If a version is stale, reload and review the current record.
 - **Withdrawal:** withdraw the person's consent from entry detail. Public media endpoint immediately denies linked photos. Do not promise deletion from screenshots, external caches or backups; agree the retention/purge process with the client. Do not republish a withdrawn photo.
 
@@ -23,6 +23,8 @@ Follow [AWS.md](AWS.md). Package the exact reviewed commit, record EB applicatio
 For rollback, redeploy the previous known-good EB version after checking migration compatibility. Do not blindly roll back the database; additive migrations and reviewed forward fixes are safer for shared data. Before destructive schema changes, take/verify a snapshot and agree restoration/rollback procedures.
 
 ## Backup and restore
+
+[Database backup and restore](DATABASE-RECOVERY.md) covers operating the in-app recovery page, its one-time AWS setup and production incident decisions.
 
 RDS configuration has one-day automated backup retention (the account's free-plan limit), encrypted storage, deletion protection and snapshot-on-stack-removal. S3 has versioning. These are not a tested restore. Restore RDS to a **separate** instance/subnet group, validate table counts and a sample core flow privately, verify required S3 versions/consent state, then remove only the temporary restore resources after approval. Keep secret/key recovery separate from database backups. Document recovery time and data loss interval based on the actual exercise. Longer backup retention requires an explicitly approved account-plan change.
 
@@ -41,7 +43,7 @@ Give client-approved operators repository access, setup instructions, schema/ERD
 ## Interrupted uploads and sync conflicts
 
 - **Interrupted photo uploads:** these continue on their own. The field app sends photos in 256 KB pieces and asks the server how much it already has before continuing (`GET/PATCH /api/field/entries/:entry/photos/:photo/upload` with `Upload-Offset`/`Upload-Length`). Saved entries show "N% uploaded, will continue" until done. Partial bytes live in `photo_uploads` and are deleted when the photo is stored, or when its entry is removed.
-- **Sync conflicts:** open **Sync conflicts** in the staff menu. Each conflict compares the server's version with the phone's, with differing rows highlighted. Choose:
+- **Sync conflicts:** open **Review → Sync conflicts**. Each conflict compares the server's version with the phone's, with differing rows highlighted. Choose:
   - **Keep the current version:** the entry stays as it is.
   - **Use the field version:** the entry takes the phone's values and any new photos and consents, and goes back to **review**, so it leaves public results until it's approved again.
 

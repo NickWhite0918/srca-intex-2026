@@ -7,11 +7,11 @@
 </div>
 <aside class="editor-ai-panel" id="editor-ai-panel" data-inline-controls aria-label="AI wording assistant" hidden>
   <div class="editor-ai-heading"><strong>AI site assistant</strong><button type="button" data-ai-close aria-label="Close AI assistant">Close</button></div>
-  <details data-code-panel>
+  <details data-code-panel <%= can('site.propose')||can('site.deploy')?'':'hidden' %>>
     <summary>Code, design & features</summary>
-    <p class="editor-ai-hint">Describe changes to layouts, styling, pages or features. AI reads tracked source, creates a GitHub proposal, and waits for your approval. Anyone with edit-mode access can approve code and deploy; this grants developer-level control of the site.</p>
+    <p class="editor-ai-hint">Describe changes to layouts, styling, pages or features. AI reads tracked source, creates a GitHub proposal, and waits for your approval. Code proposals and live approvals have separate role permissions. Existing access is preserved; an Admin can configure each capability on Team. Live approval grants developer-level control of the site.</p>
     <p data-code-setup role="status">Loading repository connection…</p>
-    <form data-code-form>
+    <form data-code-form <%= can('site.propose')?'':'hidden' %>>
       <label for="site-code-prompt">What should change?</label><textarea id="site-code-prompt" data-code-prompt maxlength="1500" rows="4" required></textarea>
       <label class="editor-ai-consent"><input type="checkbox" data-code-consent required> Send tracked source and this request to my selected AI provider below. Each proposal can charge up to two requests, each up to 16,384 output tokens. This is not a dollar cap.</label>
       <button data-code-generate>Generate GitHub proposal</button>

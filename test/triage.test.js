@@ -121,7 +121,7 @@ test('staff overrides update the lead, are logged per field and feed the accurac
   const page = await agent.get(`/admin/contacts/${inquiry.contact_id}`).expect(200);
   // Staff decide it is really a volunteer lead with a different owner; focus area, value and spam are kept.
   await agent.post(`/admin/contacts/${inquiry.contact_id}/triage/${inquiry.id}`).type('form')
-    .send({ _csrf: csrf(page.text), type: 'volunteer', pillar: before.predicted_pillar, value: before.predicted_value, owner_id: manager.id })
+    .send({ _csrf: csrf(page.text),version:before.version,contact_version:(await db('contacts').where({id:inquiry.contact_id}).first()).version, type: 'volunteer', pillar: before.predicted_pillar, value: before.predicted_value, owner_id: manager.id })
     .expect(303).expect('location', `/admin/contacts/${inquiry.contact_id}?triage=saved#triage`);
   const contact = await db('contacts').where({ id: inquiry.contact_id }).first();
   assert.equal(contact.type, 'volunteer');
@@ -132,12 +132,12 @@ test('staff overrides update the lead, are logged per field and feed the accurac
   const after = await db('inquiry_triage').where({ inquiry_id: inquiry.id }).first();
   assert.equal(after.final_type, 'volunteer');
   assert.equal(after.reviewed_by, admin.id);
-  // A second review replaces the first: confirming the original type removes that override.
+  // A later decision keeps the original review and its overrides as history.
   const again = await agent.get(`/admin/contacts/${inquiry.contact_id}?triage=saved`).expect(200);
   assert.match(again.text, /Triage decision saved\./);
   await agent.post(`/admin/contacts/${inquiry.contact_id}/triage/${inquiry.id}`).type('form')
-    .send({ _csrf: csrf(again.text), type: 'donor', pillar: before.predicted_pillar, value: before.predicted_value, owner_id: manager.id }).expect(303);
-  assert.deepEqual((await db('triage_overrides').where({ inquiry_id: inquiry.id })).map(o => o.field), ['owner']);
+    .send({ _csrf: csrf(again.text),version:after.version,contact_version:contact.version, type: 'donor', pillar: before.predicted_pillar, value: before.predicted_value, owner_id: manager.id }).expect(303);
+  assert.deepEqual((await db('triage_overrides').where({ inquiry_id: inquiry.id }).orderBy('review_version').orderBy('field')).map(o => o.field), ['owner','type','owner']);
   // Accuracy page: one reviewed inquiry, type kept, owner changed.
   const accuracy = (await agent.get('/admin/triage').expect(200)).text;
   assert.match(accuracy, /1 inquiry triaged · 1 reviewed by staff/);

@@ -1,0 +1,611 @@
+.give-card {
+  background: #fff;
+  color: #0b2a5b;
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 24px 60px rgba(6, 20, 45, 0.35);
+}
+.give-card h2 {
+  font-size: 1.6rem;
+  margin-bottom: 18px;
+}
+.give-card fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #eef3fa;
+  border-radius: 10px;
+  padding: 4px;
+}
+.segmented label,
+.amounts label {
+  position: relative;
+  cursor: pointer;
+}
+.segmented input,
+.amounts input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.segmented span {
+  display: block;
+  text-align: center;
+  padding: 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.segmented input:checked + span {
+  background: #0b2a5b;
+  color: #fff;
+}
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.amounts span {
+  display: block;
+  text-align: center;
+  border: 1.5px solid #cdd6e3;
+  border-radius: 9px;
+  padding: 12px 6px;
+  font-weight: 650;
+  font-size: 16px;
+}
+.amounts input:checked + span {
+  border-color: #0b2a5b;
+  background: #0b2a5b;
+  color: #fff;
+}
+.segmented input:focus-visible + span,
+.amounts input:focus-visible + span {
+  outline: 3px solid #a36700;
+  outline-offset: 2px;
+}
+.other-input {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.other-input input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px;
+  border: 1.5px solid #cdd6e3;
+  border-radius: 9px;
+}
+.give-card.show-other .other-input,
+.give-card:has(.other-amount input:checked) .other-input {
+  display: block;
+}
+.give-button {
+  width: 100%;
+  justify-content: space-between;
+  background: #f6bd16;
+  border-color: #f6bd16;
+  color: #0b2a5b;
+  font-size: 17px;
+}
+.give-button:hover {
+  background: #e0aa0a;
+  color: #0b2a5b;
+}
+.give-note {
+  font-size: 12px;
+  margin: 12px 0 0;
+  color: #4e5a6e;
+}
+@media (max-width: 700px) {
+  .give-card {
+    padding: 22px;
+  }
+}
+.give-button,
+.give-button:hover {
+  color: #0b2a5b;
+}
+.give-card .segmented,
+.give-card .amounts {
+  margin: 0 0 14px;
+}
+.amounts {
+  grid-template-columns: repeat(4, 1fr);
+}
+.amounts .other-amount {
+  grid-column: 1/-1;
+}
+.amounts label:hover span,
+.segmented label:hover input:not(:checked) + span {
+  border-color: #1650b0;
+  background: #eef3fa;
+}
+.segmented span {
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.amounts span {
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+.other-input input:focus {
+  outline: 3px solid #1650b0;
+  outline-offset: 1px;
+  border-color: #1650b0;
+}
+.segmented label,
+.amounts label {
+  margin: 0;
+  display: block;
+}
+.segmented input,
+.amounts input {
+  min-height: 0;
+  height: 100%;
+}
+.gi-donors {
+  --accent: #efc04a;
+  --strong: #efc04a;
+  --pick-ink: #0b2a5b;
+}
+.gi-universities {
+  --accent: #2f5b9e;
+  --strong: #2f5b9e;
+  --pick-ink: #fff;
+}
+.gi-businesses {
+  --accent: #2e6a3d;
+  --strong: #2e6a3d;
+  --pick-ink: #fff;
+}
+.gi-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 10px 0 50px;
+}
+.gi-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--accent);
+  text-decoration: none;
+  color: #0b2a5b;
+  transition:
+    translate 0.2s,
+    box-shadow 0.2s;
+}
+.gi-pick strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.gi-pick .card-number {
+  margin: 0;
+}
+.gi-pick > span:last-child {
+  margin-top: auto;
+  font-size: 20px;
+}
+.gi-pick:hover {
+  translate: 0 -4px;
+  box-shadow: 0 14px 30px rgba(11, 42, 91, 0.14);
+  color: #0b2a5b;
+}
+.gi-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 48px;
+  align-items: start;
+  padding: 48px;
+  margin-bottom: 28px;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-top: 8px solid var(--accent);
+  border-radius: 22px;
+  scroll-margin-top: 20px;
+}
+.gi-path h2 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  margin: 12px 0 12px;
+}
+.gi-ways {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 8px;
+  display: grid;
+  gap: 14px;
+}
+.gi-ways li {
+  display: grid;
+  gap: 2px;
+  padding-left: 20px;
+  border-left: 4px solid var(--accent);
+}
+.gi-ways span {
+  color: #3d4b63;
+}
+.gi-side-label {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1e7b34;
+  margin-bottom: 10px;
+}
+.motion .gi-path {
+  opacity: 0;
+  translate: 0 40px;
+  transition:
+    opacity 0.7s,
+    translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.motion .gi-path.is-in {
+  opacity: 1;
+  translate: 0 0;
+}
+.gi-other {
+  text-align: center;
+  padding: 50px 20px;
+}
+@media (max-width: 900px) {
+  .gi-path {
+    padding: 28px 22px;
+  }
+}
+@media (max-width: 700px) {
+  .gi-picker {
+    grid-template-columns: 1fr;
+  }
+}
+.give-lock {
+  font-size: 12px;
+}
+.give-test {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff4d6;
+  color: #5a4410;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.give-cancelled {
+  color: #0b2a5b;
+  font-weight: 600;
+}
+.donate-thanks strong {
+  color: #1e7b34;
+}
+.sponsor {
+  margin: 56px 0 72px;
+  scroll-margin-top: 24px;
+}
+.sponsor > h2 {
+  margin: 6px 0 10px;
+}
+.sponsor > .lead {
+  max-width: 640px;
+  margin: 0 0 28px;
+}
+.sponsor-inline {
+  margin: 36px 0 0;
+}
+.sponsor-inline > h3 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+.sponsor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+.sponsor-card {
+  --accent: #0b2a5b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-top: 6px solid var(--accent);
+  border-radius: 16px;
+  padding: 26px;
+  box-shadow: 0 10px 30px rgba(11, 42, 91, 0.06);
+}
+.sponsor-education {
+  --accent: #efc04a;
+}
+.sponsor-basic-needs {
+  --accent: #2f5b9e;
+}
+.sponsor-job-creation {
+  --accent: #2e6a3d;
+}
+.sponsor-card h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.sponsor-card p {
+  margin: 0;
+  color: #3d4b63;
+}
+.sponsor-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sponsor-amount span {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: #0b2a5b;
+  line-height: 1;
+}
+.sponsor-amount small {
+  font-size: 13px;
+  color: #4e5a6e;
+}
+.sponsor-card .sponsor-basis {
+  font-size: 12.5px;
+  color: #4e5a6e;
+}
+.sponsor-card form {
+  margin-top: auto;
+}
+.sponsor-card .sponsor-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: auto;
+}
+.sponsor-note {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: #4e5a6e;
+}
+.give-sponsor {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.give-sponsor a {
+  color: #0b2a5b;
+}
+.gi-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+.gi-jump span {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4e5a6e;
+}
+.gi-jump a {
+  color: #0b2a5b;
+  font-weight: 650;
+}
+.sponsor-secure {
+  margin: 8px 0 0 !important;
+  font-size: 12.5px;
+  color: #4e5a6e !important;
+  text-align: center;
+}
+.gi-pick,
+.gi-pick:hover {
+  color: var(--pick-ink, #0b2a5b);
+}
+.gi-pick .card-number {
+  color: inherit;
+  opacity: 0.85;
+}
+.gi-give {
+  margin: 8px 0 40px;
+  scroll-margin-top: 20px;
+}
+.gi-give-head h2 {
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  margin: 6px 0 20px;
+}
+.gi-give-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+.give-fixed {
+  display: flex;
+  flex-direction: column;
+  padding: 30px;
+  box-shadow: 0 18px 44px rgba(11, 42, 91, 0.12);
+  border: 1px solid #dde3ec;
+}
+.give-fixed.give-once {
+  border-top: 6px solid #efc04a;
+}
+.give-fixed.give-monthly {
+  border-top: 6px solid #2f5b9e;
+}
+.give-fixed h2 {
+  margin: 2px 0 8px;
+}
+.give-kicker {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  color: #4e5a6e;
+}
+.give-intro {
+  margin: 0 0 18px;
+  color: #3d4b63;
+}
+.give-fixed .amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 14px;
+}
+.give-fixed .other-amount {
+  grid-column: 1 / -1;
+}
+.give-fixed .give-button {
+  margin-top: auto;
+}
+.give-fixed .give-note a {
+  color: #0b2a5b;
+  font-weight: 650;
+}
+.gi-pay {
+  margin: 20px 0 0;
+  padding: 18px 22px;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 14px;
+}
+.gi-pay p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #3d4b63;
+}
+.pay-badges {
+  list-style: none;
+  margin: 12px 0 10px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pay-badges li {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid #d5dbe5;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #0b2a5b;
+}
+.pay-badges .pay-visa {
+  color: #1a1f71;
+  font-style: italic;
+  letter-spacing: 0.06em;
+}
+.pay-badges .pay-mastercard {
+  color: #231f20;
+}
+.pay-badges .pay-mastercard:before {
+  content: "";
+  width: 22px;
+  height: 14px;
+  margin-right: 7px;
+  background:
+    radial-gradient(circle at 7px 7px, #eb001b 6.5px, transparent 7px),
+    radial-gradient(circle at 15px 7px, #f79e1b 6.5px, transparent 7px);
+}
+.pay-badges .pay-amex {
+  background: #1f72cd;
+  border-color: #1f72cd;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.pay-badges .pay-discover {
+  color: #231f20;
+  letter-spacing: 0.05em;
+}
+.pay-badges .pay-discover:after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #f58220;
+}
+.pay-badges .pay-apple {
+  background: #000;
+  border-color: #000;
+  color: #fff;
+}
+.pay-badges .pay-google {
+  color: #3c4043;
+}
+.pay-badges .pay-link {
+  background: #00d66f;
+  border-color: #00d66f;
+  color: #011e0f;
+}
+.pay-badges .pay-cashapp {
+  background: #00d632;
+  border-color: #00d632;
+  color: #fff;
+}
+.pay-badges .pay-amazon {
+  background: #ffd814;
+  border-color: #f2c200;
+  color: #0f1111;
+}
+.pay-badges .pay-bank {
+  color: #3d4b63;
+}
+.pay-badges .pay-logo {
+  padding: 0 10px;
+}
+.pay-badges .pay-logo svg {
+  display: block;
+  width: auto;
+  height: 24px;
+  aspect-ratio: 1;
+}
+.pay-badges .pay-logo svg.pay-wide {
+  aspect-ratio: 38/24;
+}
+.pay-badges .pay-logo:has([aria-label="Apple Pay"]) svg,
+.pay-badges .pay-logo:has([aria-label="Google Pay"]) svg,
+.pay-badges .pay-logo:has([aria-label="Amazon Pay"]) svg {
+  height: 26px;
+}
+.gi-pay-note {
+  font-size: 12.5px !important;
+  color: #4e5a6e !important;
+}
+.gi-pay .give-test {
+  margin-top: 10px;
+}
+@media (max-width: 900px) {
+  .gi-give-grid {
+    grid-template-columns: 1fr;
+  }
+  .give-fixed {
+    padding: 24px;
+  }
+}
+.pay-badges .pay-link,
+.pay-badges .pay-bank {
+  font-size: 12px;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .home-hero .give-card {
+    padding: 16px;
+  }
+}

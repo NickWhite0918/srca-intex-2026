@@ -1,0 +1,226 @@
+// Canonical CommonJS source for the inline Node 24 function. Build its CloudFormation copy with
+// node scripts/build-recovery-template.js. No database passwords or application data reach this function.
+function createHandler({ send, source, target, subnet, securityGroup, now = () => new Date() }) {
+  const removable = new Set([
+    'available',
+    'failed',
+    'incompatible-restore',
+    'incompatible-network',
+    'incompatible-parameters',
+    'storage-full',
+  ]);
+  const denied = (code) => ({ ok: false, code });
+  const timestamp = (value) => (value ? new Date(value).toISOString().replace('.000Z', 'Z') : null);
+  const tagsOf = (instance) =>
+    Object.fromEntries((instance.TagList || []).map((tag) => [tag.Key, tag.Value]));
+  const managed = (instance) => tagsOf(instance).SRCARecoverySource === source;
+  async function instance(identifier) {
+    try {
+      return (await send('DescribeDBInstances', { DBInstanceIdentifier: identifier })).DBInstances[0] || null;
+    } catch (error) {
+      if (['DBInstanceNotFound', 'DBInstanceNotFoundFault'].includes(error.name)) return null;
+      throw error;
+    }
+  }
+  function eligible(item) {
+    const name = item.DBSnapshotIdentifier || '';
+    return (
+      item.DBInstanceIdentifier === source &&
+      item.Engine === 'postgres' &&
+      item.Encrypted === true &&
+      ((item.SnapshotType === 'automated' && name.startsWith(`rds:${source}-`)) ||
+        (item.SnapshotType === 'manual' && name.startsWith('srca-pre-')))
+    );
+  }
+  async function snapshots() {
+    const items = [];
+    let Marker;
+    do {
+      const page = await send('DescribeDBSnapshots', {
+        DBInstanceIdentifier: source,
+        IncludeShared: false,
+        IncludePublic: false,
+        ...(Marker ? { Marker } : {}),
+      });
+      items.push(...page.DBSnapshots.filter((item) => eligible(item) && item.SnapshotCreateTime));
+      Marker = page.Marker;
+    } while (Marker);
+    return items
+      .sort((a, b) => new Date(b.SnapshotCreateTime) - new Date(a.SnapshotCreateTime))
+      .slice(0, 14)
+      .map((item) => ({
+        id: item.DBSnapshotIdentifier,
+        createdAt: timestamp(item.SnapshotCreateTime),
+        type: item.SnapshotType,
+        ready: item.Status === 'available',
+      }));
+  }
+  async function status() {
+    const copy = await instance(target),
+      origin = await instance(source);
+    const tags = copy ? tagsOf(copy) : {};
+    return {
+      ok: true,
+      latest: timestamp(origin?.LatestRestorableTime),
+      retention: origin?.BackupRetentionPeriod,
+      snapshots: await snapshots(),
+      target: copy
+        ? {
+            resource: managed(copy) ? copy.DbiResourceId : null,
+            status: managed(copy) ? copy.DBInstanceStatus : 'unmanaged',
+            snapshot: managed(copy) ? tags.SRCARecoveryPoint : null,
+            expiresAt: managed(copy) ? tags.SRCARecoveryExpiresAt : null,
+            removable: managed(copy) && removable.has(copy.DBInstanceStatus),
+            endpoint:
+              managed(copy) &&
+              copy.DBInstanceStatus === 'available' &&
+              !copy.PubliclyAccessible &&
+              copy.StorageEncrypted
+                ? copy.Endpoint?.Address || null
+                : null,
+          }
+        : null,
+    };
+  }
+  async function restore(event, action) {
+    if (await instance(target)) return denied('restore_exists');
+    const options = {
+      DBInstanceClass: 'db.t4g.micro',
+      AllocatedStorage: 20,
+      DBSubnetGroupName: subnet,
+      VpcSecurityGroupIds: [securityGroup],
+      PubliclyAccessible: false,
+      MultiAZ: false,
+      DeletionProtection: false,
+      CopyTagsToSnapshot: false,
+      EnableCloudwatchLogsExports: [],
+    };
+    let operation, identifiers, point;
+    if (action === 'restore') {
+      const name = event.snapshot;
+      if (typeof name !== 'string' || !/^(?:rds:)?[a-z0-9][a-z0-9-]{0,254}$/.test(name))
+        return denied('invalid');
+      const kind = name.startsWith('rds:') ? 'automated' : 'manual';
+      if (!name.startsWith(kind === 'automated' ? `rds:${source}-` : 'srca-pre-'))
+        return denied('snapshot_unavailable');
+      const items = (await send('DescribeDBSnapshots', { DBSnapshotIdentifier: name, SnapshotType: kind }))
+        .DBSnapshots;
+      if (items.length !== 1 || !eligible(items[0]) || items[0].Status !== 'available')
+        return denied('snapshot_unavailable');
+      if (items[0].AllocatedStorage !== 20) return denied('capacity');
+      operation = 'RestoreDBInstanceFromDBSnapshot';
+      identifiers = { DBInstanceIdentifier: target, DBSnapshotIdentifier: name };
+      point = timestamp(items[0].SnapshotCreateTime);
+    } else {
+      const value = event.time,
+        date = new Date(value);
+      if (
+        typeof value !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value) ||
+        !Number.isFinite(date.valueOf()) ||
+        timestamp(date) !== value
+      )
+        return denied('invalid');
+      const origin = await instance(source);
+      if (!origin || !origin.StorageEncrypted || origin.Engine !== 'postgres')
+        return denied('snapshot_unavailable');
+      if (origin.AllocatedStorage !== 20) return denied('capacity');
+      const backups = (await send('DescribeDBInstanceAutomatedBackups', { DBInstanceIdentifier: source }))
+        .DBInstanceAutomatedBackups;
+      const window = backups.find(
+        (item) => item.DbiResourceId === origin.DbiResourceId && item.RestoreWindow,
+      )?.RestoreWindow;
+      if (
+        !window?.EarliestTime ||
+        !window?.LatestTime ||
+        date < new Date(window.EarliestTime) ||
+        date > new Date(window.LatestTime)
+      )
+        return denied('snapshot_unavailable');
+      operation = 'RestoreDBInstanceToPointInTime';
+      identifiers = {
+        SourceDBInstanceIdentifier: source,
+        TargetDBInstanceIdentifier: target,
+        RestoreTime: date,
+      };
+      point = timestamp(date);
+    }
+    await send(operation, {
+      ...identifiers,
+      ...options,
+      Tags: [
+        { Key: 'Project', Value: 'srca-intex' },
+        { Key: 'SRCARecoverySource', Value: source },
+        { Key: 'SRCARecoveryPoint', Value: point },
+        { Key: 'SRCARecoveryExpiresAt', Value: new Date(now().valueOf() + 6 * 3600000).toISOString() },
+      ],
+    });
+    return { ok: true };
+  }
+  async function remove(event) {
+    const copy = await instance(target);
+    if (!copy || !managed(copy) || copy.DbiResourceId !== event.target) return denied('target_changed');
+    if (!removable.has(copy.DBInstanceStatus)) return denied('target_busy');
+    await send('DeleteDBInstance', {
+      DBInstanceIdentifier: target,
+      SkipFinalSnapshot: true,
+      DeleteAutomatedBackups: true,
+    });
+    return { ok: true };
+  }
+  return async (event) => {
+    if (source === target || !event || typeof event !== 'object' || Array.isArray(event))
+      return denied('invalid');
+    const action = event.action;
+    try {
+      if (action === 'status') return await status();
+      if (['restore', 'latest'].includes(action)) return await restore(event, action);
+      if (action === 'remove') return await remove(event);
+      return denied('invalid');
+    } catch (error) {
+      const code = error.name;
+      if (['DBInstanceAlreadyExists', 'DBInstanceAlreadyExistsFault'].includes(code))
+        return denied('restore_exists');
+      if (
+        [
+          'DBSnapshotNotFound',
+          'DBSnapshotNotFoundFault',
+          'InvalidDBSnapshotState',
+          'InvalidDBSnapshotStateFault',
+          'InvalidRestoreFault',
+          'PointInTimeRestoreNotEnabled',
+        ].includes(code)
+      )
+        return denied('snapshot_unavailable');
+      if (
+        [
+          'InstanceQuotaExceeded',
+          'InsufficientDBInstanceCapacity',
+          'StorageQuotaExceeded',
+          'FreeTierRestrictionException',
+        ].includes(code)
+      )
+        return denied('capacity');
+      console.error(JSON.stringify({ event: 'database_recovery.failed', action, code: code || 'Unknown' }));
+      return denied('unavailable');
+    }
+  };
+}
+let runtime;
+exports.handler = async (event) => {
+  if (!runtime) {
+    // CloudFormation inline functions use the SDK supplied by the supported Node 24 runtime.
+    const sdk = require('@aws-sdk/client-rds');
+    const rds = new sdk.RDSClient({ maxAttempts: 1 });
+    runtime = createHandler({
+      source: process.env.SOURCE,
+      target: process.env.TARGET,
+      subnet: process.env.SUBNET,
+      securityGroup: process.env.SECURITY_GROUP,
+      send: (operation, input) =>
+        rds.send(new sdk[operation + 'Command'](input), { abortSignal: AbortSignal.timeout(6000) }),
+    });
+  }
+  return runtime(event);
+};
+exports.createHandler = createHandler;

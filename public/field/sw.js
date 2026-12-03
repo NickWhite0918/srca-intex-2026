@@ -1,7 +1,7 @@
 /* Bump this version when changing any cached field asset. Never cache staff/API responses. */
-importScripts('/assets/field/queue.js?v=16');
-const CACHE = 'srca-field-shell-v16';
-const SHELL = ['/field/offline.html', '/assets/site.css', '/assets/icon.svg', '/assets/field/queue.js?v=16', '/assets/field/app.js?v=16', '/assets/field/ui.css?v=16'];
+importScripts('/assets/field/queue.js?v=17');
+const CACHE = 'srca-field-shell-v17';
+const SHELL = ['/field/offline.html', '/assets/site.css', '/assets/icon.svg', '/assets/field/queue.js?v=17', '/assets/field/app.js?v=17', '/assets/field/ui.css?v=17'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('srca-field-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {

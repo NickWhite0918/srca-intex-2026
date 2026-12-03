@@ -1,19 +1,55 @@
 const QRCode = require('qrcode');
-const { checkPassword, hashPassword, encrypt, decrypt, totp, newMfaSecret, audit, rateLimit } = require('../security');
+const {
+  checkPassword,
+  hashPassword,
+  encrypt,
+  decrypt,
+  totp,
+  newMfaSecret,
+  audit,
+  rateLimit,
+} = require('../security');
 const staff = require('../staff');
-const fieldDevices=require('../field-devices');
-const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+const fieldDevices = require('../field-devices');
+const regenerate = (req) =>
+  new Promise((resolve, reject) => req.session.regenerate((error) => (error ? reject(error) : resolve())));
 function mountAuth(app, { db, config }) {
   const dummyHash = hashPassword('non-account-placeholder-for-timing-only');
-  app.get('/login', (req, res) => req.user && req.query.next!=='field' ? res.redirect('/admin') : res.render('login', { title: 'Staff sign in', error: null, next: req.query.next==='field'?'field':'' }));
+  app.get('/login', (req, res) =>
+    req.user && req.query.next !== 'field'
+      ? res.redirect('/admin')
+      : res.render('login', {
+          title: 'Staff sign in',
+          error: null,
+          next: req.query.next === 'field' ? 'field' : '',
+        }),
+  );
   app.post('/login', rateLimit(db, config, 'login', 20), async (req, res) => {
-    const email = String(req.body.email || '').trim().toLowerCase();
+    const email = String(req.body.email || '')
+      .trim()
+      .toLowerCase();
     const password = String(req.body.password || '').slice(0, 200);
     const user = await db('staff_users').where({ email, active: true }).first();
-    const valid = await checkPassword(password, user?.password_hash || await dummyHash);
+    const valid = await checkPassword(password, user?.password_hash || (await dummyHash));
     if (!valid || !user || (user.locked_until && new Date(user.locked_until) > new Date())) {
-      if (user) await db('staff_users').where({ id: user.id }).update({ failed_attempts: db.raw('failed_attempts + 1'), locked_until: db.raw("CASE WHEN failed_attempts >= 9 THEN now() + interval '15 minutes' ELSE locked_until END") });
-      return res.status(401).render('login', { title: 'Staff sign in', error: 'Sign-in failed. Check your details, or wait 15 minutes if this account is temporarily locked.' });
+      // Do not extend an existing lock each time someone retries. Expired locks start a fresh attempt window.
+      if (user)
+        await db('staff_users')
+          .where({ id: user.id })
+          .where((q) => q.whereNull('locked_until').orWhere('locked_until', '<=', db.fn.now()))
+          .update({
+            failed_attempts: db.raw('CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_attempts + 1 END'),
+            locked_until: db.raw(
+              "CASE WHEN locked_until IS NULL AND failed_attempts >= 9 THEN now() + interval '15 minutes' ELSE NULL END",
+            ),
+          });
+      return res
+        .status(401)
+        .render('login', {
+          title: 'Staff sign in',
+          error:
+            'Sign-in failed. Check your details, or wait 15 minutes if this account is temporarily locked.',
+        });
     }
     await regenerate(req);
     req.session.pendingUserId = user.id;
@@ -24,82 +60,145 @@ function mountAuth(app, { db, config }) {
     res.redirect('/login/mfa');
   });
   async function pending(req, res, next) {
-    if (!req.session.pendingUserId || Date.now() - req.session.pendingSince > 5 * 60000) return res.redirect('/login');
+    if (!req.session.pendingUserId || Date.now() - req.session.pendingSince > 5 * 60000)
+      return res.redirect('/login');
     req.pendingUser = await db('staff_users').where({ id: req.session.pendingUserId, active: true }).first();
-    if (!req.pendingUser || req.pendingUser.auth_version !== (req.session.pendingAuthVersion || 1)) return res.redirect('/login');
+    if (!req.pendingUser || req.pendingUser.auth_version !== (req.session.pendingAuthVersion || 1))
+      return res.redirect('/login');
     next();
   }
   async function renderMfa(req, res, error = null, status = 200) {
-    let qr = null, secret = null;
+    let qr = null,
+      secret = null;
     if (!req.pendingUser.mfa_secret) {
       req.session.enrollment ||= encrypt(newMfaSecret(), config.encryptionKey);
       secret = decrypt(req.session.enrollment, config.encryptionKey);
       qr = await QRCode.toDataURL(totp(req.pendingUser.email, secret).toString(), { width: 220, margin: 1 });
     }
-    return res.status(status).render('mfa', { title: qr ? 'Set up your authenticator' : 'Verify your sign-in', qr, secret, error });
+    return res
+      .status(status)
+      .render('mfa', { title: qr ? 'Set up your authenticator' : 'Verify your sign-in', qr, secret, error });
   }
   app.get('/login/mfa', pending, (req, res) => renderMfa(req, res));
   app.post('/login/mfa', rateLimit(db, config, 'mfa', 20), pending, async (req, res) => {
     const token = String(req.body.token || '');
     if (!req.pendingUser.mfa_secret && !req.session.enrollment) return res.redirect('/login/mfa');
     const secret = decrypt(req.pendingUser.mfa_secret || req.session.enrollment, config.encryptionKey);
-    const delta = /^\d{6}$/.test(token) ? totp(req.pendingUser.email, secret).validate({ token, window: 1 }) : null;
+    const delta = /^\d{6}$/.test(token)
+      ? totp(req.pendingUser.email, secret).validate({ token, window: 1 })
+      : null;
     const counter = Math.floor(Date.now() / 30000) + (delta || 0);
-    const ok = delta !== null && await db.transaction(async tx => {
-      const current = await tx('staff_users').where({ id: req.pendingUser.id }).forUpdate().first();
-      if (current.mfa_secret && decrypt(current.mfa_secret, config.encryptionKey) !== secret) return false;
-      if (!current.active || current.auth_version !== req.pendingUser.auth_version || (current.mfa_last_counter !== null && counter <= Number(current.mfa_last_counter))) return false;
-      await tx('staff_users').where({ id: current.id }).update({ mfa_secret: encrypt(secret, config.encryptionKey), mfa_last_counter: counter, failed_attempts: 0, locked_until: null });
-      await audit(tx, current.id, 'staff.login', 'staff', current.id);
-      return true;
-    });
+    const ok =
+      delta !== null &&
+      (await db.transaction(async (tx) => {
+        const current = await tx('staff_users').where({ id: req.pendingUser.id }).forUpdate().first();
+        if (current.mfa_secret && decrypt(current.mfa_secret, config.encryptionKey) !== secret) return false;
+        if (
+          !current.active ||
+          current.auth_version !== req.pendingUser.auth_version ||
+          (current.mfa_last_counter !== null && counter <= Number(current.mfa_last_counter))
+        )
+          return false;
+        await tx('staff_users')
+          .where({ id: current.id })
+          .update({
+            mfa_secret: encrypt(secret, config.encryptionKey),
+            mfa_last_counter: counter,
+            failed_attempts: 0,
+            locked_until: null,
+          });
+        await audit(tx, current.id, 'staff.login', 'staff', current.id);
+        return true;
+      }));
     if (!ok) {
       req.session.mfaAttempts = (req.session.mfaAttempts || 0) + 1;
-      if (req.session.mfaAttempts >= 5) { await regenerate(req); return res.redirect('/login'); }
-      return renderMfa(req, res, 'That code was invalid or already used. Wait for a new code and try again.', 401);
+      if (req.session.mfaAttempts >= 5) {
+        await regenerate(req);
+        return res.redirect('/login');
+      }
+      return renderMfa(
+        req,
+        res,
+        'That code was invalid or already used. Wait for a new code and try again.',
+        401,
+      );
     }
-    const rememberField=req.session.rememberField, returnToField=req.session.returnToField;
+    const rememberField = req.session.rememberField,
+      returnToField = req.session.returnToField;
     const id = req.pendingUser.id;
     const authVersion = req.pendingUser.auth_version;
     await regenerate(req);
     req.session.userId = id;
     req.session.authVersion = authVersion;
-    if(rememberField)await fieldDevices.issue(db,req,res,config,req.pendingUser);
-    else await fieldDevices.forget(db,req,res,config);
-    res.redirect(returnToField?'/field/':'/admin');
+    if (rememberField) await fieldDevices.issue(db, req, res, config, req.pendingUser);
+    else await fieldDevices.forget(db, req, res, config);
+    res.redirect(returnToField ? '/field/' : '/admin');
   });
   // Forgot your password? Email + authenticator code, then a new password (src/staff.js verifySelfReset).
   // The verified step lives in the session for 10 minutes only; finishing signs the person in and ends other sessions.
-  const forgot = (res, values = {}, status = 200) => res.status(status).render('login-forgot', { title: 'Reset your password', error: '', email: '', ...values });
-  app.get('/login/forgot', (req, res) => req.user ? res.redirect('/admin') : forgot(res));
+  const forgot = (res, values = {}, status = 200) =>
+    res
+      .status(status)
+      .render('login-forgot', { title: 'Reset your password', error: '', email: '', ...values });
+  app.get('/login/forgot', (req, res) => (req.user ? res.redirect('/admin') : forgot(res)));
   app.post('/login/forgot', rateLimit(db, config, 'forgot', 10), async (req, res) => {
     if (req.user) return res.redirect('/admin');
     let verified;
-    try { verified = await staff.verifySelfReset(db, config.encryptionKey, req.body); }
-    catch (error) { if (error.status !== 400) throw error; return forgot(res, { error: error.message, email: String(req.body.email || '').slice(0, 254) }, 400); }
+    try {
+      verified = await staff.verifySelfReset(db, config.encryptionKey, req.body);
+    } catch (error) {
+      if (error.status !== 400) throw error;
+      return forgot(res, { error: error.message, email: String(req.body.email || '').slice(0, 254) }, 400);
+    }
     await regenerate(req);
     req.session.selfReset = { ...verified, at: Date.now() };
     res.redirect(303, '/login/forgot/new');
   });
   const selfResetPending = (req, res, next) => {
     const pending = req.session.selfReset;
-    if (!pending || Date.now() - pending.at > 10 * 60000) { delete req.session.selfReset; return res.redirect('/login/forgot'); }
+    if (!pending || Date.now() - pending.at > 10 * 60000) {
+      delete req.session.selfReset;
+      return res.redirect('/login/forgot');
+    }
     next();
   };
-  const choose = (req, res, error = '', status = 200) => res.status(status).render('login-forgot-new', { title: 'Choose a new password', name: req.session.selfReset.name, error });
+  const choose = (req, res, error = '', status = 200) =>
+    res
+      .status(status)
+      .render('login-forgot-new', {
+        title: 'Choose a new password',
+        name: req.session.selfReset.name,
+        error,
+      });
   app.get('/login/forgot/new', selfResetPending, (req, res) => choose(req, res));
-  app.post('/login/forgot/new', rateLimit(db, config, 'forgot-new', 20), selfResetPending, async (req, res) => {
-    let result;
-    try { result = await staff.completeSelfReset(db, req.session.selfReset, req.body.password, req.body.confirm_password); }
-    catch (error) { if (error.status !== 400) throw error; return choose(req, res, error.message, 400); }
-    await regenerate(req);
-    req.session.userId = result.id;
-    req.session.authVersion = result.authVersion;
-    res.redirect(303, '/admin');
-  });
+  app.post(
+    '/login/forgot/new',
+    rateLimit(db, config, 'forgot-new', 20),
+    selfResetPending,
+    async (req, res) => {
+      let result;
+      try {
+        result = await staff.completeSelfReset(
+          db,
+          req.session.selfReset,
+          req.body.password,
+          req.body.confirm_password,
+        );
+      } catch (error) {
+        if (error.status !== 400) throw error;
+        return choose(req, res, error.message, 400);
+      }
+      await regenerate(req);
+      req.session.userId = result.id;
+      req.session.authVersion = result.authVersion;
+      res.redirect(303, '/admin');
+    },
+  );
   app.post('/logout', async (req, res) => {
-    await fieldDevices.forget(db,req,res,config);
-    await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
+    await fieldDevices.forget(db, req, res, config);
+    await new Promise((resolve, reject) =>
+      req.session.destroy((error) => (error ? reject(error) : resolve())),
+    );
     res.clearCookie('srca.sid', { httpOnly: true, secure: config.production, sameSite: 'lax' });
     res.redirect('/login');
   });
