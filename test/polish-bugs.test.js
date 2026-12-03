@@ -55,3 +55,18 @@ test('result counters never read "As of Not yet published" before anything is ap
   assert.match(html, /As of[\s\S]{0,200}Nov 20, 2026/);
   assert.doesNotMatch(html, /No field results have been approved yet/);
 });
+
+test('staff lists say "1 inquiry" and "1 matching record", not "1 inquiries"', async () => {
+  const sender = request.agent(app), form = await sender.get('/contact').expect(200);
+  await sender.post('/inquiries').type('form').send({ _csrf: csrf(form.text), email: 'single@example.test', name: 'Single Sender', type: 'business', country: 'Solomon Islands', message: 'One inquiry only.', consent: 'yes', pillars: ['education'], support_types: ['expertise'], source_page: '/contact' }).expect(303);
+  const { agent } = await login();
+  for (const url of ['/admin/contacts', '/admin/contacts?view=list']) {
+    const html = (await agent.get(url).expect(200)).text;
+    assert.match(html, /1<\/strong> matching active lead\./, url);
+    assert.match(html, /\b1 [^<]*inquiry\b/, url);
+    assert.doesNotMatch(html, /\b1 [^<]*inquiries\b/, url);
+  }
+  await db('field_entries').insert({ id: crypto.randomUUID(), initiative_id: examples[0].id, recorded_by: admin.id, occurred_on: '2026-11-20', entry_type: 'visit', location_unavailable_reason: 'Office', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
+  const review = (await agent.get('/admin/review').expect(200)).text;
+  assert.match(review, /1 [^<]*matching record · page/);
+});
