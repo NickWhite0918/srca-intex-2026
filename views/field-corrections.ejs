@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+<section class="page-intro compact"><h1><%- ui('field.corrections', 'Correct a field report') %></h1><p><%- ui("ui-field-corrections.34cb0a5cfaeb","Your rejected reports stay under the same reference. Corrections return them for review; photos, consent and earlier reviews are preserved.") %></p><a href="/field/"><%- ui("ui-field-corrections.cc0ba4b49021","Back to field app") %></a></section>
+<% if(locals.notice){ %><p class="notice" role="status"><%= notice %></p><% } %>
+<% if(locals.error){ %><p class="error" role="alert"><%= error %></p><% } %>
+<% if(!entries.length){ %><p><%- ui("ui-field-corrections.d57d0fb08070","No reports need correction.") %></p><% } %>
+<% for(const entry of entries){ %><details class="compact-panel"><summary><%= entry.initiative_name %> · <%= formatDate(entry.occurred_on) %></summary>
+<p><strong><%- ui("ui-field-corrections.4a93eae9d096","Reviewer’s note:") %></strong> <%= entry.review_note || 'Ask your reviewer what needs changing.' %></p>
+<form method="post" action="/field/corrections/<%= entry.id %>" class="form-panel">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= entry.version %>">
+<label><%- ui("ui-field-corrections.99c40ab40592","Date") %><input type="date" name="date" value="<%= typeof entry.occurred_on==='string'?entry.occurred_on.slice(0,10):entry.occurred_on.toISOString().slice(0,10) %>" required></label>
+<% if(entry.entry_type==='activity'){ %><label><%- ui("ui-field-corrections.c4dc542b511f","What happened?") %><textarea name="activity_summary" maxlength="1000" required><%= entry.activity_summary %></textarea></label><% } %>
+<% for(const [field,label] of Object.entries({people_served:'People supported',households_supported:'Households supported',units_completed:'Units newly completed',jobs_started:'Confirmed job starts',employees:'Employees at month end',hours:'Paid hours',monthly_revenue:'Monthly revenue (SBD)'})){if(entry[field]!==null){ %><label><%= label %><input name="<%= field %>" type="number" min="0" step="<%= ['hours','monthly_revenue'].includes(field)?'0.01':'1' %>" value="<%= entry[field] %>"></label><% }} %>
+<label><%- ui("ui-field-corrections.7add09fa33ed","Private note & next steps") %><textarea name="note" maxlength="3000"><%= [entry.note,entry.next_steps].filter(Boolean).join('\n') %></textarea></label>
+<p><%- ui("ui-field-corrections.3a113a6ee62d","Existing photos and consent records remain attached. Contact the reviewer for a photo or consent correction.") %></p><button class="button"><%- ui("ui-field-corrections.92816afdc461","Save corrections & resubmit") %></button></form></details><% } %>
+<%- include('partials/footer') %>

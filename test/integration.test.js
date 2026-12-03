@@ -32,8 +32,8 @@ const inquiryInput = (extra = {}) => ({ email: 'repeat-crm@example.test', name: 
   country: 'Solomon Islands', message: 'A synthetic inquiry.', consent: 'yes', pillars: ['education'],
   support_types: ['expertise'], source_page: '/contact', ...extra });
 const entry = (extra = {}) => ({ id: crypto.randomUUID(), initiativeId: examples[0].id, type: 'people_served', date: '2026-11-29', peopleServed: 7, latitude: -9.43, longitude: 159.95, note: 'Private testing note', photos: [], consents: [], ...extra });
-async function login(role = 'admin') {
-  const user = users[role], agent = request.agent(app);
+async function login(role = 'admin', runtime = app) {
+  const user = users[role], agent = request.agent(runtime);
   const page = await agent.get('/login').expect(200);
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
@@ -119,7 +119,7 @@ test('public page shells render, escape content, and stay under the first-load b
   // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
   // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
   const linked = (await request(app).get('/').expect(200)).text;
-  assert.match(linked, /<style>[^<]*\.site-header\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
+  assert.match(linked, /<style>[^<]*\.site-header\s*\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
   assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
   const { agent: staffAgent } = await login('admin');
   const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
@@ -137,7 +137,8 @@ test('public page shells render, escape content, and stay under the first-load b
   assert.match(home.text, /id="where-we-work"/);
   assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
-  assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-/, 'projects without approved field entries stay off the impact map');
+  // Real projects without approved entries stay off the map; only labeled examples (is-example) may show, with no results.
+  assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'projects without approved field entries stay off the impact map');
   const accountability = await request(app).get('/accountability').expect(200);
   assert.match(accountability.text, /CT 134 of 2026/);
   assert.match(accountability.text, /<a href="\/impact-map" data-label="Impact" aria-current="page">/);
@@ -552,7 +553,8 @@ test('edit mode outlines editable parts for editors, opens the right editor in a
   await editor.post('/admin/edit-mode').type('form').send({ _csrf: editorToken, return_to: '//evil.example' }).expect(303).expect('location', '/').then(() => editor.post('/admin/edit-mode').type('form').send({ _csrf: editorToken, return_to: '/' }));
   const home = (await editor.get('/').expect(200)).text;
   assert.match(home, /class="edit-mode-banner"/); assert.match(home, /EDIT MODE IS ON/);
-  for (const target of ['page:home-hero', 'photo:home-hero', 'page:focus-education', 'photo:pillar-education']) assert.match(home, new RegExp(`data-edit="${target}"`));
+  for (const target of ['page:home-hero', 'photo:home-hero', 'page:focus-education']) assert.match(home, new RegExp(`data-edit="${target}"`));
+  assert.match((await editor.get('/our-work').expect(200)).text, /data-edit="photo:work-education"/);
   assert.match(home, /src="\/assets\/edit-mode\.js\?v=[a-f0-9]{10}"/);
   assert.match((await editor.get('/get-involved').expect(200)).text, /data-edit="page:contact-teams"/);
   // Visitors and viewers never see edit outlines.
@@ -638,7 +640,7 @@ test('field photos resume after interruptions without duplicates, and staff reso
   assert.equal((await send(0, image.subarray(0, 10))).body.duplicate, true);
   assert.equal((await editor.get(url).expect(200)).body.uploaded, true);
   const asset = await db('entry_assets').where({ id: photoId }).first();
-  assert.ok(asset.uploaded_at); assert.equal(asset.object_key, `${photoId}.webp`);
+  assert.ok(asset.uploaded_at); assert.match(asset.object_key,/^[a-f0-9-]+\.webp$/);
   assert.equal((await sharp(await fs.readFile(path.join(directory, asset.object_key))).metadata()).format, 'webp');
   assert.equal((await db('photo_uploads').count('* as n').first()).n, '0');
   assert.equal((await db('audit_events').where({ action: 'field.photo-uploaded', entity_id: photoId })).length, 1);
@@ -767,8 +769,63 @@ test('database recovery is visible only to signed-in administrators', async () =
   const adminGuide = await admin.agent.get('/admin/guide').expect(200);
   assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
   const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
-  assert.match(recovery.text, /Open RDS snapshots in AWS/);
-  assert.match(recovery.text, /metric_observation/);
+  assert.match(recovery.text, /Recovery setup pending/);
+  assert.doesNotMatch(recovery.text, /Open RDS snapshots in AWS/);
+});
+
+test('in-app recovery lists snapshots, confirms actions and guards the disposable copy', async () => {
+  const snapshot = 'rds:srca-example-2026-12-03-04-22';
+  const time = '2026-12-03T04:22:00Z';
+  const target = 'db-EXAMPLE';
+  const calls = [];
+  let copy = null;
+  const recovery = {
+    status: async () => ({
+      retention: 1, latest: time, target: copy,
+      snapshots: [{ id: snapshot, createdAt: time, ready: true, type: 'automated' }],
+    }),
+    restore: async id => {
+      calls.push(['restore', id]);
+      copy = { resource: target, status: 'available', removable: true, snapshot: time, endpoint: 'private.rds.amazonaws.com' };
+    },
+    latest: async value => calls.push(['latest', value]),
+    remove: async id => { calls.push(['remove', id]); copy = null; },
+    verify: async id => { calls.push(['verify', id]); return { contacts: 1, inquiries: 2, reports: 3 }; },
+  };
+  const runtime = createApp({ config, db, recovery, external: offline() });
+  const path = '/admin/database-recovery';
+  try {
+    await request(runtime.app).get(path).expect(302);
+    const editor = await login('editor', runtime.app);
+    await editor.agent.post(`${path}/restore`).type('form').send({ _csrf: editor.token, snapshot, confirm: 'yes' }).expect(403);
+    const admin = await login('admin', runtime.app);
+    const page = await admin.agent.get(path).expect(200).expect('Cache-Control', 'no-store');
+    assert.match(page.text, /Recent snapshots/);
+    assert.match(page.text, new RegExp(snapshot));
+    assert.match(page.text, /Review latest recovery point/);
+    const review = await admin.agent.get(`${path}/restore`).query({ snapshot }).expect(200);
+    assert.match(review.text, /Restore a private copy/);
+    assert.equal(calls.length, 0);
+    await admin.agent.post(`${path}/restore`).type('form').send({ snapshot, confirm: 'yes' }).expect(403);
+    await admin.agent.post(`${path}/restore`).type('form').send({ _csrf: admin.token, snapshot }).expect(400);
+    assert.equal(calls.length, 0);
+    await admin.agent.post(`${path}/restore`).type('form').send({ _csrf: admin.token, snapshot, confirm: 'yes' }).expect(303);
+    assert.deepEqual(calls.shift(), ['restore', snapshot]);
+    const pending = await admin.agent.get(path).expect(200);
+    assert.match(pending.text, /Available/);
+    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest recovery point/);
+    const verified = await admin.agent.post(`${path}/verify`).type('form').send({ _csrf: admin.token, target }).expect(200);
+    assert.match(verified.text, /1 CRM contacts, 2 inquiries, and 3 field reports/);
+    await admin.agent.get(`${path}/remove`).query({ target: 'db-OUTDATED' }).expect(409);
+    await admin.agent.get(`${path}/remove`).query({ target }).expect(200);
+    await admin.agent.post(`${path}/remove`).type('form').send({ _csrf: admin.token, target, confirm: 'yes' }).expect(303);
+    await admin.agent.post(`${path}/latest`).type('form').send({ _csrf: admin.token, time, confirm: 'yes' }).expect(303);
+    assert.deepEqual(calls, [['verify', target], ['remove', target], ['latest', time]]);
+    const actions = await db('audit_events').where({ entity_type: 'database_recovery' }).orderBy('id').pluck('action');
+    assert.deepEqual(actions, ['database_recovery.restore_requested', 'database_recovery.remove_requested', 'database_recovery.latest_requested']);
+  } finally {
+    await runtime.sessionStore.close();
+  }
 });
 test('errors use plain wording, link back, and keep a reviewer’s note on the entry', async () => {
   const { agent: admin, token } = await login('admin');
@@ -1544,7 +1601,7 @@ test('self-service password reset: email + authenticator code, new password, sig
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email: 'nobody@example.test', code: '123456' }).expect(400)).text, same);
   const wrong = String((Number(totp(email, secret).generate()) + 1) % 1000000).padStart(6, '0');
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: wrong }).expect(400)).text, same);
-  assert.equal((await db('staff_users').where({ id }).first()).failed_attempts, 1, 'a wrong code counts toward the lock');
+  assert.equal((await db('staff_users').where({ id }).first()).recovery_failed_attempts, 1, 'wrong codes count toward the independent recovery lock');
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: firstCode }).expect(400)).text, same, 'a used code is refused');
   await person.get('/login/forgot/new').expect(302).expect('location', '/login/forgot');
 

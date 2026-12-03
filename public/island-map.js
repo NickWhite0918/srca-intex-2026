@@ -26,7 +26,10 @@
       if (d.photo) { photo.src = d.photo; photo.alt = d.photoAlt || ''; photo.hidden = false; } else { photo.hidden = true; photo.removeAttribute('src'); }
       const stats = detail.querySelector('.map-detail-stats');
       stats.replaceChildren();
-      if (d.pillar !== 'hq') {
+      if (d.exampleOnly === 'yes') {
+        const note = document.createElement('p'); note.className = 'muted map-detail-asof';
+        note.textContent = 'Example: shows the kind of work SRCA does here. No approved results yet.'; stats.append(note);
+      } else if (d.pillar !== 'hq') {
         for (const [label, value] of [['Approved visits', d.visits], ['People-served reports', d.people]]) {
           const item = document.createElement('div');
           const dt = document.createElement('dt'); dt.textContent = label;

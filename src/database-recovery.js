@@ -1,0 +1,76 @@
+const { LambdaClient, InvokeCommand } = require('@aws-sdk/client-lambda');
+const { Client } = require('pg');
+
+const snapshotId = /^(?:rds:)?[a-z0-9][a-z0-9-]{0,254}$/;
+const resourceId = /^db-[A-Z0-9]+$/;
+const restoreTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const messages = {
+  invalid: [400, 'This recovery request is invalid. Refresh the page and try again.'],
+  snapshot_unavailable: [409, 'That snapshot is no longer available. Choose a current snapshot.'],
+  restore_exists: [409, 'A recovery copy already exists. Wait for it or remove it before starting another restore.'],
+  target_changed: [409, 'The recovery copy has changed. Refresh and review its status before trying again.'],
+  target_busy: [409, 'The recovery copy is still changing. Refresh and try again when it is ready.'],
+  capacity: [503, 'AWS could not allocate a recovery copy. Check the project’s RDS capacity or budget.'],
+  verification: [503, 'The recovered database could not be verified. Check that the restore is ready and the runtime credentials match that recovery point.'],
+  unavailable: [503, 'Database recovery is temporarily unavailable. Refresh to check the status before retrying.'],
+};
+
+function recoveryError(code) {
+  const [status, message] = messages[code] || messages.unavailable;
+  return Object.assign(new Error(message), { status, recoveryError: true });
+}
+
+function createRecovery(config, client = config.databaseRecoveryFunction
+  ? new LambdaClient({ region: config.awsRegion, maxAttempts: 1 }) : null) {
+  if (!client) return null;
+  async function invoke(input) {
+    let result;
+    try {
+      const response = await client.send(new InvokeCommand({
+        FunctionName: config.databaseRecoveryFunction,
+        Payload: Buffer.from(JSON.stringify(input)),
+      }), { abortSignal: AbortSignal.timeout(32000) });
+      if (response.FunctionError) throw new Error('Recovery function failed');
+      result = JSON.parse(Buffer.from(response.Payload).toString());
+    } catch {
+      throw recoveryError('unavailable');
+    }
+    if (!result?.ok) throw recoveryError(result?.code);
+    return result;
+  }
+  return {
+    status: () => invoke({ action: 'status' }),
+    restore: snapshot => invoke({ action: 'restore', snapshot }),
+    latest: time => invoke({ action: 'latest', time }),
+    remove: target => invoke({ action: 'remove', target }),
+    async verify(target) {
+      const copy = (await invoke({ action: 'status' })).target;
+      if (copy?.resource !== target) throw recoveryError('target_changed');
+      const source = config.connection;
+      const host = copy.endpoint;
+      if (!copy.endpoint || !source.ssl?.rejectUnauthorized || !source.host || source.connectionString
+        || !/^[a-z0-9.-]+\.rds\.amazonaws\.com$/.test(host) || host === source.host) {
+        throw recoveryError('verification');
+      }
+      const reader = new Client({
+        ...source, host, ssl: { ...source.ssl, servername: host }, connectionTimeoutMillis: 4000,
+        statement_timeout: 3000, options: '-c default_transaction_read_only=on',
+      });
+      try {
+        await reader.connect();
+        const { rows: [data] } = await reader.query(`
+          SELECT (SELECT COUNT(*) FROM public.contacts) AS contacts,
+                 (SELECT COUNT(*) FROM public.inquiries) AS inquiries,
+                 (SELECT COUNT(*) FROM public.field_entries) AS reports
+        `);
+        return data;
+      } catch {
+        throw recoveryError('verification');
+      } finally {
+        await reader.end().catch(() => {});
+      }
+    },
+  };
+}
+
+module.exports = { createRecovery, recoveryError, snapshotId, resourceId, restoreTime };

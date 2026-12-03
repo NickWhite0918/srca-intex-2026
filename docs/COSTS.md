@@ -98,3 +98,7 @@ No paid upgrades or subscriptions are needed. **Still to confirm:**
 - Nick checks the actual spend in AWS Billing against section 1.
 - SRCA decides who owns the AWS, domain and Stripe accounts after the course, and which entity holds payments.
 - The team re-checks the EC2 and EBS rates in the AWS Pricing Calculator before submitting the IS 404 PDF.
+
+## Read-only billing check — December 3, 2026
+
+AWS Cost Explorer for Nov 30 through Dec 3 returned approximately $10.17 in account-wide UnblendedCost after excluding Credit/Refund record types: Nov 30 $1.9135, Dec 1 $3.3685, Dec 2 $3.3798, Dec 3 $1.5054. Recent days are estimated/incomplete; Project cost-tag values were unavailable, so this conservatively includes the account’s other work. Net cost after credits was approximately zero. A simple unchanged-usage full-week projection is roughly $22–24, not a guaranteed bill. The project’s first-week $35 cap remains. A bounded $1, private db.t4g.micro/20GB/Single-AZ restore rehearsal of at most six hours was explicitly approved by Nick after this check; no restore instance has been created by this release. Tanner will perform and clean up the rehearsal. Production is currently that instance class with PostgreSQL 18.3, private networking and one-day backups.

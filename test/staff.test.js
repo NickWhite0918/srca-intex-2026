@@ -28,7 +28,7 @@ async function login(role = 'admin') {
 }
 async function createInvite(session, extra = {}) {
   const page = await session.agent.post('/admin/staff/invitations').type('form').send({ ...invitation(extra), _csrf: session.token }).expect(200);
-  assert.match(page.text, /Email has not been sent/);
+  assert.match(page.text, /Open the prewritten email/);
   const token = inviteToken(page.text); assert.ok(token);
   return token;
 }

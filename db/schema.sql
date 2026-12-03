@@ -941,6 +941,76 @@ RESET lock_timeout;
     ORDER BY stripe_reference, received_at
     ON CONFLICT DO NOTHING;
 
+  UPDATE initiatives SET summary = 'Example business showing how approved employment and revenue reports appear on the site.'
+    WHERE id = '10000000-0000-4000-8000-000000000003' AND slug = 'example-community-business' AND summary LIKE 'Sample business for testing%';
+  UPDATE initiatives SET summary = 'Example project showing how approved school-support results appear on the site.'
+    WHERE id = '10000000-0000-4000-8000-000000000001' AND slug = 'example-learning-project' AND summary LIKE 'Sample project for testing%';
+  UPDATE initiatives SET summary = 'Example project showing how approved water and shelter visits appear on the site.'
+    WHERE id = '10000000-0000-4000-8000-000000000002' AND slug = 'example-water-project' AND summary LIKE 'Sample project for testing%';
+
+  INSERT INTO initiatives (id, slug, name, kind, pillar_id, summary, locality, public_latitude, public_longitude, is_demo, active) VALUES
+  ('10000000-0000-4000-8000-000000000101', 'example-solar-charging-kiosk', 'Example solar charging kiosk', 'business', 'job-creation', 'Example of a village solar kiosk: phone charging, power bank and lantern rentals, and lanterns paid in weekly installments. Two local jobs.', 'Auki, Malaita', -8.768, 160.703, true, true),
+  ('10000000-0000-4000-8000-000000000102', 'example-ice-for-fishers', 'Example ice and cold box for fishers', 'business', 'job-creation', 'Example of a solar freezer at the wharf that makes ice and rents cold boxes so fishers can sell their catch fresh.', 'Gizo, Western Province', -8.103, 156.842, true, true),
+  ('10000000-0000-4000-8000-000000000103', 'example-uniform-sewing-group', 'Example school uniform sewing group', 'business', 'job-creation', 'Example of mothers sewing school uniforms for nearby primary schools, paid in term installments.', 'Tenaru, Guadalcanal', -9.411, 160.096, true, true),
+  ('10000000-0000-4000-8000-000000000104', 'example-rainwater-tanks', 'Example rainwater tank installs', 'project', 'basic-needs', 'Example of fitting gutters, rainwater tanks and simple filters for households that now carry or buy water.', 'White River, Honiara', -9.418, 159.917, true, true),
+  ('10000000-0000-4000-8000-000000000105', 'example-seedling-nursery', 'Example vegetable seedling nursery', 'business', 'job-creation', 'Example of a small nursery raising vegetable and fruit-tree seedlings for families and school gardens.', 'Kirakira, Makira', -10.455, 161.92, true, true),
+  ('10000000-0000-4000-8000-000000000106', 'example-school-fees-buala', 'Example school-fee support', 'project', 'education', 'Example of paying school fees and supplies so children in Isabel can stay in school through Form 7.', 'Buala, Isabel', -8.145, 159.592, true, true),
+  ('10000000-0000-4000-8000-000000000107', 'example-wash-station-lata', 'Example W.A.S.H. stations', 'project', 'basic-needs', 'Example of a water tank, toilet, shower and sink built at a member''s home for safe water and sanitation.', 'Lata, Temotu', -10.725, 165.831, true, true)
+  ON CONFLICT DO NOTHING;
+
+  ALTER TABLE staff_users ADD COLUMN recovery_failed_attempts integer NOT NULL DEFAULT 0 CHECK(recovery_failed_attempts >= 0),
+    ADD COLUMN recovery_locked_until timestamptz;
+  ALTER TABLE inquiry_triage ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version > 0);
+  ALTER TABLE triage_overrides ADD COLUMN review_version integer;
+  CREATE TABLE triage_reviews (
+    id uuid PRIMARY KEY, inquiry_id uuid NOT NULL REFERENCES inquiry_triage(inquiry_id) ON DELETE CASCADE,
+    version integer NOT NULL, staff_id uuid REFERENCES staff_users(id) ON DELETE SET NULL,
+    decision jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(inquiry_id, version)
+  );
+  UPDATE staff_roles SET permissions = permissions || '{"site.propose":true,"site.deploy":true}'::jsonb
+    WHERE slug <> 'admin' AND permissions->>'content.edit' = 'true';
+  UPDATE staff_users SET permission_override = permission_override || '{"site.propose":true,"site.deploy":true}'::jsonb
+    WHERE permission_override->>'content.edit' = 'true';
+  CREATE TABLE site_change_jobs (
+    id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES staff_users(id) ON DELETE CASCADE,
+    state text NOT NULL CHECK(state IN ('working','ready','failed')), message text NOT NULL,
+    pr integer, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX site_change_one_working ON site_change_jobs(user_id) WHERE state = 'working';
+
+  DO $$ DECLARE r record; patched jsonb; next_id uuid; next_number integer; BEGIN
+    FOR r IN SELECT i.id AS item, i.kind, i.key, i.initiative_id, v.* FROM content_items i
+      JOIN content_revisions v ON v.id=i.published_revision_id
+      WHERE (i.kind='page' AND i.key IN ('sponsorships','copy-cookies','copy-privacy'))
+         OR (i.kind='business' AND i.initiative_id='10000000-0000-4000-8000-000000000003')
+    LOOP
+      SELECT jsonb_object_agg(key, CASE
+        WHEN r.key='sponsorships' AND key='option1_title' AND value#>>'{}'='Funds a business' THEN to_jsonb('Repairs for a family home'::text)
+        WHEN r.kind='business' AND key='summary' AND value#>>'{}' LIKE 'Sample business for testing%' THEN to_jsonb('Example business showing how approved employment and revenue reports appear on the site.'::text)
+        WHEN r.key='copy-privacy' AND value#>>'{}'='The site uses one essential cookie to keep forms secure and staff signed in, and no advertising or tracking cookies. See the' THEN to_jsonb('The site uses an essential session cookie for secure forms and staff sign-in, and an optional 30-day cookie when staff choose to remember a personal phone for field work. There are no advertising or tracking cookies. See the'::text)
+        ELSE value END) INTO patched FROM jsonb_each(r.fields);
+      IF patched IS DISTINCT FROM r.fields THEN
+        next_id := gen_random_uuid(); SELECT coalesce(max(number),0)+1 INTO next_number FROM content_revisions WHERE item_id=r.item;
+        UPDATE content_revisions SET state='retired' WHERE id=r.id;
+        INSERT INTO content_revisions(id,item_id,number,fields,state,change_note,created_by,published_by,published_at)
+          VALUES(next_id,r.item,next_number,patched,'published','Correct known starter or cookie wording; preserve prior revision.',r.created_by,r.published_by,now());
+        UPDATE content_items SET published_revision_id=next_id,version=version+1,updated_at=now() WHERE id=r.item;
+      END IF;
+    END LOOP;
+  END $$;
+  CREATE TABLE field_entry_history (
+    id uuid PRIMARY KEY, entry_id uuid NOT NULL REFERENCES field_entries(id) ON DELETE CASCADE,
+    version integer NOT NULL, changed_by uuid REFERENCES staff_users(id) ON DELETE SET NULL,
+    snapshot jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(entry_id,version)
+  );
+
+  CREATE TABLE readiness_reviews (
+    topic text PRIMARY KEY CHECK(topic IN ('policies','ownership','recovery','handoff')),
+    evidence text NOT NULL DEFAULT '', confirmed boolean NOT NULL DEFAULT false,
+    policy_version text, reviewed_by uuid REFERENCES staff_users(id) ON DELETE SET NULL,
+    reviewed_at timestamptz NOT NULL DEFAULT now()
+  );
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Example project showing how approved school-support results appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Example project showing how approved water and shelter visits appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Example business showing how approved employment and revenue reports appear on the site.') ON CONFLICT(id) DO NOTHING;

@@ -86,3 +86,5 @@ Staff reset their own password from **Forgot your password?** on the sign-in pag
 ### Remember a personal field phone
 
 Password/MFA sign-in offers optional 30-day field-only access. Admin and other staff pages retain the normal short session. Forget this phone or Sign out revokes this device; the existing account authorization-version mechanism revokes devices after access/password recovery changes. See FIELD-APP.md. Existing recoverable staff deletion is preserved; no live staff credentials or permissions are rewritten by these migrations.
+
+Current December 3 review changes, ownership rules, migration ordering and acceptance limits: [Selected review improvements](REVIEW-IMPROVEMENTS.md).

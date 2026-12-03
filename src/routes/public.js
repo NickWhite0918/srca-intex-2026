@@ -6,6 +6,7 @@ const v = require('../validation');
 const content = require('../content');
 const pitches = require('../pitches');
 const publishing = require('../publishing');
+const {businessCopy}=require('../business-copy');
 const { slotForFile } = require('../site-sections');
 // Views and the wording section (src/site-copy.js) each one uses.
 const wordingPages = { home: 'home', about: 'about', work: 'work', initiatives: 'initiatives', map: 'impact', businesses: 'businesses', initiative: 'initiative', pitch: 'pitch', 'pitch-thanks': 'pitch-thanks', involved: 'involved', contact: 'contact', 'thank-you': 'thank-you', accountability: 'accountability', stories: 'stories', story: 'story', 'donate-thanks': 'donate-thanks' };
@@ -91,14 +92,14 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/our-work/:pillar', async (req, res) => {
     const pillar = await db('pillars').where({ id: req.params.pillar }).first();
     if (!pillar) return res.status(404).render('message', { title: 'Pillar not found', message: 'Choose a pillar from Our work.' });
-    res.render('initiatives', { title: pillar.name, content, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], pillarId: pillar.id, sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode }, initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }), metrics: await publicMetrics(db, pillar.id) });
+    res.render('initiatives', { title: pillar.name, content, description: 'Projects and approved results from this pillar.', pillarContent: content.pillars[pillar.id], pillarId: pillar.id, sponsorDonate: { enabled: stripe.enabled, testMode: stripe.testMode }, initiatives: await db('initiatives').where({ pillar_id: pillar.id, active: true }).then(async rows=>{const profiles=await publishing.businessProfiles(db,res.locals.preview);return rows.map(row=>row.kind==='business'?{...row,...businessCopy(row,profiles[row.id])}:row);}), metrics: await publicMetrics(db, pillar.id) });
   });
   async function businessesPage(req,res) {
     const businesses = await db('initiatives').where({ kind: 'business', active: true }).orderBy('name');
     const profiles = await publishing.businessProfiles(db, res.locals.preview);
     // Each business shows its single latest approved report (a snapshot, never a sum of reports).
     for (const business of businesses) {
-      if (profiles[business.id]) business.summary = profiles[business.id].summary;
+      Object.assign(business,businessCopy(business,profiles[business.id]));
       business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     }
     // Public pages never wait on the rate service: they use today's cached rate, or show SBD only.
@@ -129,9 +130,9 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     if (!initiative) return res.status(404).render('message', { title: 'Project not found', message: 'Choose a project from Our work.' });
     const latest = await db('field_entries').where({ initiative_id: initiative.id, status: 'approved', entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     const profile = (await publishing.businessProfiles(db, res.locals.preview))[initiative.id];
-    if (profile) initiative.summary = profile.summary;
+    Object.assign(initiative,businessCopy(initiative,profile));
     const rate = await external.rate();
-    res.render('initiative', { title: initiative.name, initiative, latest, description: profile?.description || '', rate, revenueUsd: latest ? usdFor(latest.monthly_revenue, rate) : '' });
+    res.render('initiative', { title: initiative.name, initiative, latest, description: initiative.description, rate, revenueUsd: latest ? usdFor(latest.monthly_revenue, rate) : '' });
   });
   app.get('/impact-map', async (req, res) => {
     if(req.query.view === 'accountability') return accountabilityPage(req,res);

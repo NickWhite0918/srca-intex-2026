@@ -277,7 +277,7 @@ async function getContent(db, id, user) {
 async function defaultsFor(db, kind, key) {
   if (kind === 'page') return Object.fromEntries(PAGE_SECTIONS[key].fields.map(f => [f.name, f.default]));
   if (kind === 'photo') return { object_key: '', alt: content.photos[PHOTO_SLOTS[key].altKey]?.alt || '' };
-  if (kind === 'business') { const business = await db('initiatives').where({ slug: key, kind: 'business' }).first(); return business ? { summary: business.summary, description: '' } : null; }
+  if (kind === 'business') { const business = await db('initiatives').where({ slug: key, kind: 'business' }).first(); return business ? require('./business-copy').businessCopy(business) : null; }
   return { entry_id: '', title: '', summary: '', body: '', pillar_id: '', photo_id: '' };
 }
 
