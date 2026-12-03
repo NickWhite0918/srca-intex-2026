@@ -227,7 +227,8 @@
       bootstrap = await q.get('bootstrap');
       try { bootstrap = await q.bootstrap(); } catch (error) { notice(!bootstrap ? 'Sign in online once to load your project list, then return here.' : navigator.onLine ? error.message : 'Offline: using the project list saved on this device. New entries save here and sync later.'); }
       if (bootstrap) {
-        $('#identity').textContent = `${bootstrap.user.display_name} · ${bootstrap.user.role}`;
+        const role = String(bootstrap.user.role || '').replaceAll('-', ' ');
+        $('#identity').textContent = `${bootstrap.user.display_name} · ${role.charAt(0).toUpperCase()}${role.slice(1)}`;
         for (const initiative of bootstrap.initiatives) { const option = document.createElement('option'); option.value = initiative.id; option.textContent = initiative.name; $('#initiative').append(option); }
         typeFields();
         // Copies saved before canSubmit was cached have no value: allow saving on the device; the server checks on sync.

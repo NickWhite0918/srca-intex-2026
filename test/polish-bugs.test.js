@@ -90,3 +90,10 @@ test('Team says "1 person" and an entry without photos says so instead of an emp
   const entry = (await agent.get(`/admin/entries/${id}`).expect(200)).text;
   assert.match(entry, /No photos were sent with this entry\./);
 });
+
+test('field page asset versions match the service worker shell, so installed phones pick up changes', async () => {
+  const html = await fs.readFile(path.join(__dirname, '../public/field/index.html'), 'utf8');
+  const worker = await fs.readFile(path.join(__dirname, '../public/field/sw.js'), 'utf8');
+  for (const asset of html.match(/\/assets\/field\/[a-z]+\.(?:js|css)\?v=\d+/g)) assert.ok(worker.includes(asset), `${asset} is cached by sw.js`);
+  assert.match(html, /Waiting to sync <span id="queue-count">/);
+});
