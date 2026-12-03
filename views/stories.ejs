@@ -1,4 +1,5 @@
 <%- include('partials/header') %>
+<%- include('partials/public-sections', {group:'about',selected:1}) %>
 <section class="page-intro compact"><p class="eyebrow"><%- ui('stories.stories', 'STORIES') %></p><h1><%- ui('stories.stories-from-the-field', 'Stories from the field.') %></h1><p class="lead"><%- ui('stories.short-stories-about-the-families', 'Short stories about the families, students and workers behind our numbers, shared with their permission.') %></p></section>
 <% if (stories.length) { %><%- include('partials/story-cards', { stories }) %><% } else { %><p class="empty"><%- ui('stories.stories-will-appear-here-once', 'Stories will appear here once our team publishes them.') %></p><% } %>
 <section class="section"><a class="quiet-link" href="/impact-map"><%- ui('stories.see-our-approved-results', 'See our approved results →') %></a></section>

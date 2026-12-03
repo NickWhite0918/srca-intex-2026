@@ -30,3 +30,7 @@ New confirmed gifts create New donor leads and choose the existing editable dona
 Use a dedicated _test database. Focused checks cover shared-page permission boundaries, direct URL denials, giving/record scope, donor matching and reopening, missing-email leads, migration/schema preservation, templates and publishing. The compact browser walkthrough covers desktop Chromium and iPhone WebKit, the view radio controls, single content table, invitation dialog, grouped cards and Field worker role preview. Physical-phone acceptance is separate.
 
 Demo: Donor & Partners → List/Board beside the filters → expand Donation history or Message templates. Review → choose Pending/Approved/Rejected/Sync conflicts without leaving the work surface. Site content → change Content type. Team → Invite staff → Escape; expand a role at the bottom. Guide & settings → connection defaults / Slack troubleshooting / handoff. No real account, donor or payment is used for automated tests.
+
+## December 2 simplification
+
+Public pages and the admin workspace now render the same permission-filtered staff link partial. Overview keeps its scoped attention/recent cards, removing live conditions and the duplicate bottom navigation cards. Review has a compact summary and status links; individual reports retain the map and private stored coordinates without a numeric coordinate readout. No permissions, records or data collection fields change.

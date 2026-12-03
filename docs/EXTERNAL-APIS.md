@@ -1,16 +1,16 @@
 # External APIs (IS 403)
 
-The app calls two free public APIs from the server. Both are in `src/external.js`, which explains in comments why each was chosen and how failures are handled.
+The app uses ExchangeRate-API from the server. The existing Open-Meteo adapter remains available, but the Overview no longer requests or displays weather (Nick’s December 2 simplification). Both are in `src/external.js`, which explains in comments why each was chosen and how failures are handled.
 
 | API | Used for | Where staff and visitors see it |
 |---|---|---|
-| [ExchangeRate-API open endpoint](https://www.exchangerate-api.com/docs/free) `GET https://open.er-api.com/v6/latest/USD` | Today's USD→SBD rate, so SBD amounts can show "≈ USD" for donors and staff | Staff dashboard (rate); Businesses page and business pages (monthly revenue); staff pitch detail (start-up cost) |
-| [Open-Meteo forecast](https://open-meteo.com/en/docs) `GET https://api.open-meteo.com/v1/forecast` | Three-day rain, rain chance, wind and conditions for the Honiara base and up to five approved project sites, with risky days flagged (wind ≥ 40 km/h or rain ≥ 30 mm) | Staff dashboard: "Before you plan a field visit" |
+| [ExchangeRate-API open endpoint](https://www.exchangerate-api.com/docs/free) `GET https://open.er-api.com/v6/latest/USD` | Today's USD→SBD rate, so SBD amounts can show "≈ USD" for donors and staff | Businesses page and business pages (monthly revenue); staff pitch detail (start-up cost) |
+| [Open-Meteo forecast](https://open-meteo.com/en/docs) `GET https://api.open-meteo.com/v1/forecast` | Three-day rain, rain chance, wind and conditions for the Honiara base and up to five approved project sites, with risky days flagged (wind ≥ 40 km/h or rain ≥ 30 mm) | Not displayed or requested by Overview |
 
 ## Why these
 
 - **Exchange rate:** SRCA's businesses, pitches and field reports are in Solomon Islands dollars, while most donors think in US dollars. A live rate turns SBD figures into something donors understand, without staff converting by hand.
-- **Weather:** field staff reach projects by road and boat between islands. A forecast next to the review queue helps them plan visits around heavy rain and strong wind.
+- **Weather:** field staff reach projects by road and boat between islands. The earlier Overview forecast has been removed at Nick’s request.
 - **Cost and privacy:** both are free, need no account or key, and receive no personal data. We send only the currency code and project-level public coordinates, never raw field GPS (a test checks this). The free rate endpoint asks for attribution, which every page using it shows.
 
 ## How failures are handled

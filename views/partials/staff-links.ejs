@@ -1,0 +1,1 @@
+<% const staffNav = adminNavigation(user, path, locals.adminQuery); %><a href="/admin"<%- path === '/admin' ? ' aria-current="page"' : '' %>><%- ui('ui-partials-admin-navigation.s-d4b1ea5708dd', 'Overview') %></a><% for(const group of staffNav.groups){ %><a href="<%= group.href %>"<%- group.active ? ' aria-current="location"' : '' %>><%- navWord(group) %></a><% } %>

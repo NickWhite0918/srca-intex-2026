@@ -1,4 +1,5 @@
 <%- include('partials/header') %>
+<%- include('partials/public-sections', {group:'about',selected:0}) %>
 <section class="page-intro compact about-intro"<%- edit('page:about-intro', 'About introduction') %>><img class="about-logo" src="/assets/images/logo-full.webp" width="760" height="219" alt="<%= t('ui-about.s-69179f0f8251', "Solomon Rise & Care Association (SRCA)") %>"><p class="eyebrow"><%- ui('about.about-srca', 'ABOUT SRCA') %></p><h1><%- inlineField("page:about-intro", "heading", copy['about-intro'].heading) %></h1><p class="lead"><%- inlineField("page:about-intro", "lead", copy['about-intro'].lead) %></p></section>
 <% if (aboutImages.founders) { %>
 <section class="about-founders" aria-labelledby="founders-heading">
@@ -16,14 +17,11 @@
   </div>
 </section>
 <% } %>
-<%- include('partials/glance', { content }) %>
+
 <section class="section"><div class="section-heading"><div><p class="eyebrow"><%- ui('about.the-solomon-islands', 'THE SOLOMON ISLANDS') %></p><h2><%- ui('about.why-this-work-matters', 'Why this work matters.') %></h2></div><p><%- inlineValue("content.country.issues", content.country.issues) %></p></div>
 <div class="stat-band country"><% content.country.stats.forEach(s => { %><article class="stat"><span class="stat-value"><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %></div>
 <h3 class="timeline-heading"><%- ui('about.a-brief-history', 'A brief history') %></h3>
 <ol class="timeline"><% content.country.history.forEach(h => { %><li><span class="timeline-year"><%= h.year %></span><span><%= h.event %></span></li><% }) %></ol>
 <p class="source-note"><%- ui('ui-about.s-949b2bad4e06', "Sources:") %> <%- inlineValue("content.country.source", content.country.source) %>.</p></section>
-<section class="section"><div class="section-heading"><div><p class="eyebrow"><%- ui('about.what-s-next', 'WHAT’S NEXT') %></p><h2><%- ui('about.businesses-srca-owns', 'Businesses SRCA owns.') %></h2></div><p><%- inlineValue("content.pilots.intro", content.pilots.intro) %></p></div>
-<div class="card-grid"><% content.pilots.items.forEach(p => { %><article class="card"><span class="tag"><%= p.label %></span><h3><%= p.title %></h3><p><%= p.text %></p></article><% }) %></div><p class="source-note"><%- ui('ui-about.s-c707ee4ecc24', "Source:") %> <%- inlineValue("content.pilots.source", content.pilots.source) %>.</p></section>
-<figure class="quote"><blockquote>“<%- inlineValue("content.quote.text", content.quote.text) %>”</blockquote><figcaption>— <%- inlineValue("content.quote.author", content.quote.author) %></figcaption></figure>
 <section class="section"><a class="button" href="/contact"><%- ui('about.talk-with-our-team', 'Talk with our team →') %></a></section>
 <%- include('partials/footer') %>
