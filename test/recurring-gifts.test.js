@@ -78,6 +78,23 @@ test('a monthly gift is tracked, and each later month is recorded once', async (
   assert.ok(gift.last_paid_at);
 });
 
+test('a gift can go to a focus area, which shows in the CRM, Donation history and later months', async () => {
+  const { readGift } = require('../src/donations');
+  assert.deepEqual(readGift({ amount: '50', focus: 'education' }).focus, { id: 'education', title: 'Focus area: Education' });
+  assert.equal(readGift({ amount: '50', focus: '' }).focus, undefined, 'blank means where it is needed most');
+  assert.equal(readGift({ amount: '50', focus: 'anything-else' }).focus, undefined, 'unknown choices are ignored');
+  await send('checkout.session.completed', { ...checkout, metadata: { frequency: 'monthly', source: 'home-give-box', focus: 'basic-needs', designation: 'Focus area: Clean water & shelter' } });
+  const contact = await db('contacts').where({ email: 'monthly@example.test' }).first();
+  assert.match((await db('contact_notes').where({ contact_id: contact.id }).first()).body, /Gave \$25 monthly for Clean water & shelter online/);
+  await send('invoice.paid', { id: 'in_focus2', parent: { subscription_details: { subscription: 'sub_monthly1' } }, billing_reason: 'subscription_cycle', amount_paid: 2500, currency: 'usd', livemode: false });
+  assert.deepEqual((await db('donations').orderBy('received_at')).map(g => g.designation), ['Focus area: Clean water & shelter', 'Focus area: Clean water & shelter']);
+  const page = await (await login(admin)).get('/admin/donations').expect(200);
+  assert.match(page.text, /Focus area: Clean water &amp; shelter/); assert.doesNotMatch(page.text, /Sponsors: Focus area/);
+  const home = await request(app).get('/').expect(200);
+  assert.match(home.text, /Where should your gift go\?/); assert.match(home.text, /<select name="focus"><option value="">Where it’s needed most/);
+  assert.equal(((await request(app).get('/get-involved').expect(200)).text.match(/<select name="focus">/g) || []).length, 2, 'both Get involved boxes offer the choice');
+});
+
 test('failed payments and cancellations update the status and add a CRM note', async () => {
   await send('checkout.session.completed', checkout);
   const contact = await db('contacts').where({ email: 'monthly@example.test' }).first();

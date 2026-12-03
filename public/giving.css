@@ -88,6 +88,30 @@
 .give-card:has(.other-amount input:checked) .other-input {
   display: block;
 }
+.give-focus {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.give-focus select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 11px;
+  border: 1.5px solid #cdd6e3;
+  border-radius: 9px;
+  background: #fff;
+  color: #0b2a5b;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+.give-focus select:focus {
+  outline: 3px solid #1650b0;
+  outline-offset: 1px;
+  border-color: #1650b0;
+}
 .give-button {
   width: 100%;
   justify-content: space-between;

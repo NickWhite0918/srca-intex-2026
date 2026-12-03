@@ -157,7 +157,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     // loading only runs for page views.
     const gift = donations.readGift(req.body, req.body?.sponsor !== undefined ? (await publishing.siteForRequest(db)).content : content);
     if (!gift) return res.status(400).render('message', { title: req.body?.sponsor !== undefined ? 'Choose what to sponsor' : 'Choose an amount', message: req.body?.sponsor !== undefined ? 'That sponsorship isn’t available. Choose one from Get involved.' : 'Choose a gift amount between $1 and $1,000,000, then try again.' });
-    const fallback = `/contact?type=donor&amount=${gift.amount}&frequency=${gift.frequency}`;
+    const fallback = `/contact?type=donor&amount=${gift.amount}&frequency=${gift.frequency}${gift.focus ? `&pillar=${gift.focus.id}` : ''}`;
     if (!stripe.enabled) return res.redirect(303, fallback);
     try {
       const session = await stripe.createCheckout({ gift, origin: config.origin });

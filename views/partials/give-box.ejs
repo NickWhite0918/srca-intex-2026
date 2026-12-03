@@ -13,6 +13,7 @@
     <label class="other-amount"><input type="radio" name="amount" value="other"><span><%- ui('home.other-amount', 'Other amount') %></span></label>
   </div>
   <label class="other-input"><%- ui('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
+  <%- include('give-focus') %>
   <button class="button give-button" type="submit"><span data-give-label><%- ui('home.give-50', 'Give $50') %></span> <span aria-hidden="true">→</span></button>
   <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%- ui('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
   <% if (donate.enabled) { %><p class="give-note"><span class="give-lock" aria-hidden="true">🔒</span> <%- ui('home.secure-payment-by-stripe-card', 'Secure checkout by Stripe. Monthly gifts can be cancelled anytime.') %></p>

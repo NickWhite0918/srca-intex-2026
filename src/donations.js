@@ -25,6 +25,10 @@ const API = 'https://api.stripe.com/v1';
 const TIMEOUT_MS = 8000;
 const MIN_USD = 1, MAX_USD = 1000000;
 const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]+$/;
+// Focus areas a general gift can be given to. Saved as the gift's purpose (designation) with this prefix, so
+// staff pages can tell a focus-area gift from a sponsorship.
+const FOCUS_AREAS = { education: 'Education', 'basic-needs': 'Clean water & shelter', 'job-creation': 'Job creation' };
+const FOCUS_PREFIX = 'Focus area: ';
 
 // Reads the Give box (amount 25/50/100/250 or other_amount, frequency once/monthly) into a bounded gift.
 // A sponsorship (body.sponsor = an option id from content.sponsorships) is a one-time gift of exactly the
@@ -39,7 +43,10 @@ function readGift(body = {}, content = null) {
   const amount = Number.parseInt(body.amount === 'other' ? body.other_amount : body.amount, 10);
   if (!Number.isFinite(amount) || amount < MIN_USD || amount > MAX_USD) return null;
   // `from` only chooses where Stripe sends someone who cancels: back to the page they gave from.
-  return { amount, frequency: body.frequency === 'monthly' ? 'monthly' : 'once', from: body.from === 'get-involved' ? 'get-involved' : 'home' };
+  // `focus` is the optional "Where should your gift go?" choice: a focus area, or blank for where it's needed most.
+  const name = FOCUS_AREAS[body.focus];
+  return { amount, frequency: body.frequency === 'monthly' ? 'monthly' : 'once', from: body.from === 'get-involved' ? 'get-involved' : 'home',
+    ...(name ? { focus: { id: body.focus, title: `${FOCUS_PREFIX}${name}` } } : {}) };
 }
 
 // Stripe's form encoding for nested parameters: { a: { b: 1 } } -> a[b]=1.
@@ -84,11 +91,11 @@ function createStripe({ secretKey = '', webhookSecret = '', fetch = globalThis.f
       return call('POST', '/checkout/sessions', {
         mode: monthly ? 'subscription' : 'payment',
         submit_type: monthly ? undefined : 'donate',
-        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: gift.sponsor ? `Sponsorship: ${gift.sponsor.title} (Solomon Rise & Care Association)` : monthly ? 'Monthly gift to Solomon Rise & Care Association' : 'Gift to Solomon Rise & Care Association' }, recurring: monthly ? { interval: 'month' } : undefined } } },
+        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: gift.sponsor ? `Sponsorship: ${gift.sponsor.title} (Solomon Rise & Care Association)` : `${monthly ? 'Monthly gift' : 'Gift'} to Solomon Rise & Care Association${gift.focus ? ` (${gift.focus.title.slice(FOCUS_PREFIX.length)})` : ''}` }, recurring: monthly ? { interval: 'month' } : undefined } } },
         billing_address_collection: 'auto',
         success_url: `${origin}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: gift.sponsor ? `${origin}/get-involved?gift=sponsor-cancelled#sponsor` : gift.from === 'get-involved' ? `${origin}/get-involved?gift=cancelled#give` : `${origin}/?gift=cancelled#give`,
-        metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: gift.from === 'get-involved' ? 'get-involved-give-box' : 'home-give-box' },
+        metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: gift.from === 'get-involved' ? 'get-involved-give-box' : 'home-give-box', ...(gift.focus ? { focus: gift.focus.id, designation: gift.focus.title } : {}) },
       });
     },
     getCheckout(id) {
@@ -135,7 +142,7 @@ async function recordDonation(db, session) {
     const created=matchingEmail?await tx('contacts').insert(newLead).onConflict('email').ignore().returning('id'):await tx('contacts').insert(newLead).returning('id');
     const contact=matchingEmail?await tx('contacts').where({email:matchingEmail}).forUpdate().first():await tx('contacts').where({id:created[0].id}).first();
     if(!created.length)await tx('contacts').where({id:contact.id}).update({...(contact.archived_at?{archived_at:null,archived_by:null,status:'New'}:{}),version:tx.raw('version+1'),updated_at:tx.fn.now()});
-    await tx('contact_notes').insert({id:crypto.randomUUID(),contact_id:contact.id,author_id:null,body:'Gave '+amount+(frequency==='monthly'?' monthly':' (one time)')+(inserted.designation?' to sponsor: '+inserted.designation:'')+' online through Stripe'+(session.livemode?'':' (test mode, no real money)')+'.'});
+    await tx('contact_notes').insert({id:crypto.randomUUID(),contact_id:contact.id,author_id:null,body:'Gave '+amount+(frequency==='monthly'?' monthly':' (one time)')+(inserted.designation?(inserted.designation.startsWith(FOCUS_PREFIX)?' for '+inserted.designation.slice(FOCUS_PREFIX.length):' to sponsor: '+inserted.designation):'')+' online through Stripe'+(session.livemode?'':' (test mode, no real money)')+'.'});
     await tx('donations').where({id:inserted.id}).update({contact_id:contact.id});inserted.contact_id=contact.id;
     if(created.length)await enqueue(tx,'lead',contact.id,contact.id);
     await audit(tx, null, 'donation.received', 'donation', inserted.id, { frequency, amount_cents: inserted.amount_cents, livemode: inserted.livemode, designation: inserted.designation });
@@ -149,4 +156,4 @@ async function recordDonation(db, session) {
 // A monthly gift starts tracking its Stripe subscription, so later months and cancellations are recorded (src/recurring-gifts.js).
 const startRecurring = (db, session, donation) => require('./recurring-gifts').startFromCheckout(db, session, donation);
 
-module.exports = { createStripe, readGift, recordDonation, SESSION_ID };
+module.exports = { createStripe, readGift, recordDonation, SESSION_ID, FOCUS_AREAS, FOCUS_PREFIX };
