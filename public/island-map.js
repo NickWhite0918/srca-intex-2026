@@ -19,7 +19,7 @@
       markers.forEach(m => m.classList.toggle('is-selected', m === marker));
       const d = marker.dataset;
       const kindLabel = d.kind === 'business' ? 'Business' : 'Project';
-      detail.querySelector('.map-detail-pillar').textContent = d.pillar === 'hq' ? 'Team base' : `${kindLabel} · ${d.pillarName}${d.demo === 'yes' ? ' · Example' : ''}`;
+      detail.querySelector('.map-detail-pillar').textContent = d.pillar === 'hq' ? 'Team base' : `${kindLabel} · ${d.pillarName}${d.planned === 'yes' ? ' · Planned pilot' : d.demo === 'yes' ? ' · Example' : ''}`;
       set('.map-detail-name', d.name);
       set('.map-detail-locality', d.locality);
       set('.map-detail-summary', d.summary);
@@ -28,7 +28,7 @@
       stats.replaceChildren();
       if (d.exampleOnly === 'yes') {
         const note = document.createElement('p'); note.className = 'muted map-detail-asof';
-        note.textContent = 'Example: shows the kind of work SRCA does here. No approved results yet.'; stats.append(note);
+        note.textContent = d.planned === 'yes' ? 'Planned pilot: SRCA is preparing this business. No results yet.' : 'Example: shows the kind of work SRCA does here. No approved results yet.'; stats.append(note);
       } else if (d.pillar !== 'hq') {
         for (const [label, value] of [['Approved visits', d.visits], ['People-served reports', d.people]]) {
           const item = document.createElement('div');
