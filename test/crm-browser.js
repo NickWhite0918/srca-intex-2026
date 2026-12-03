@@ -84,7 +84,7 @@ async function main() {
         assert.equal((await db('contacts').where({ id: contact.id }).first()).status, movedStatus);
         const routePattern = '**/api/crm/contacts/*/stage';
         await context.route(routePattern, route => route.abort('failed'));
-        await card().getByLabel('Move to').selectOption('Closed');
+        await openActions(card()); await card().getByLabel('Move to').selectOption('Closed');
         await card().getByRole('button', { name: 'Move' }).click();
         await page.locator('#crm-error:not([hidden])').waitFor();
         assert.equal(await card().getAttribute('data-status'), movedStatus);
