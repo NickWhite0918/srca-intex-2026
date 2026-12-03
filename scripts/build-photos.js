@@ -9,6 +9,7 @@ const sharp = require('sharp');
 
 const out = name => path.join(__dirname, '..', 'public', 'images', name);
 // [source file, output file, width, height (crop to fill), focus, WebP quality (default 72; lower for busy photos)]
+// Banners also get a phone-size copy (-800 / -640) that pages offer through srcset, for slow mobile connections.
 const photos = [
   ['att.UiJVnUxLEF1zL5r02HqUHISaymgTZj9rLZjY2UYJNfM.JPG', 'home-hero.webp', 1600, 1067],
   ['att.UiJVnUxLEF1zL5r02HqUHISaymgTZj9rLZjY2UYJNfM.JPG', 'home-hero-800.webp', 800, 533],
@@ -21,9 +22,13 @@ const photos = [
   ['Home Repair - Before.JPG', 'repair-before.webp', 1000, 750],
   ['Home Repair - After.JPG', 'repair-after.webp', 1000, 750],
   ['EC204BE1-A513-4E1D-B9CA-C657BDBD2599.JPG', 'impact-banner.webp', 1600, 700],
+  ['EC204BE1-A513-4E1D-B9CA-C657BDBD2599.JPG', 'impact-banner-800.webp', 800, 350],
   ['IMG_8956.jpg', 'involved-banner.webp', 1600, 700],
+  ['IMG_8956.jpg', 'involved-banner-800.webp', 800, 350],
   ['IMG_8957.jpg', 'business-banner.webp', 1600, 700, 'centre', 58],
+  ['IMG_8957.jpg', 'business-banner-800.webp', 800, 350, 'centre', 58],
   ['att.WLOJMS-eQR1XUAz_jufJBEx9vQPhBPklcABpA8gPAac.JPG', 'accountability-banner.webp', 1000, 1250, 'centre', 56],
+  ['att.WLOJMS-eQR1XUAz_jufJBEx9vQPhBPklcABpA8gPAac.JPG', 'accountability-banner-640.webp', 640, 800, 'centre', 56],
   ['Corey & Janis - 2.jpeg', 'about-founders.webp', 1200, 800],
   ['Office Team.jpg', 'about-team.webp', 1200, 800],
   ['Field Officers.JPG', 'about-field-officers.webp', 800, 1000, 'north'],

@@ -35,6 +35,13 @@ Release check for the Trello card "Release QA · Verify accessibility and fix fa
 - **Education accent number:** `--strong` changed from `#c98a00` to `#b07800`, which is 3.8:1 on white.
 - **Small "← back" links on staff pages** (field entry, CRM contact) now have a 24 px tall tap area (WCAG 2.2 target size). The layout doesn't move.
 
+## December 3 rerun
+
+Run on December 3, 2026 against a local build of `main` plus the overnight polish PRs, with synthetic data (approved field entries, so map pins appear).
+
+- **axe** (`scripts/a11y-audit.js`, 42 page loads: public pages at 1280 and 375 px, signed-in staff pages, the field app): one rule, `target-size`, on `/impact-map` at phone width. The project pins sit close together around Honiara, so their 16 px dots have less than 24 px of spacing. WCAG 2.5.8 allows this when an equivalent control exists; the "Across the islands" list beside the map links to the same sites. Enlarging the pins would still overlap while sites cluster, so they were left as they are.
+- **Lighthouse** (mobile): accessibility 100 on Home, About, Our work, Get involved, Contact, Accountability, Businesses and Staff sign-in; 96 on Impact (the same pins).
+
 ## Not covered by this check
 
 - A full screen-reader walkthrough (VoiceOver or NVDA) has not been done. Automated tools catch roughly a third to half of issues, so a score of 100 is not proof of full WCAG 2.2 AA conformance.
