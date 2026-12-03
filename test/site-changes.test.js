@@ -3,7 +3,7 @@ const {allowedPath,applyChanges,createSiteChanges}=require('../src/site-changes'
 const {createSiteGithub}=require('../src/site-github');
 test('repository edits validate paths, exact snippets and immutable migrations',()=>{
  for(const path of ['src/app.js','views/page.ejs','public/site.css','db/schema.sql','db/migrations/202612030001_example.js'])assert.ok(allowedPath(path),path);
- for(const path of ['.env','.github/workflows/site-deploy.yml','infra/foundation.yaml','src/../server.js','public/uploads/private.json','docs/OPERATORS.md','scripts/deploy-approved-site.py'])assert.equal(allowedPath(path),false,path);
+ for(const path of ['.env','.github/workflows/site-deploy.yml','infra/foundation.yaml','src/../server.js','public/uploads/private.json','docs/OPERATORS.md','scripts/deploy-approved-site.js'])assert.equal(allowedPath(path),false,path);
  const files=new Map([['src/example.js','alpha beta gamma']]),tree=new Map(files);
  assert.equal(applyChanges([{path:'src/example.js',operation:'replace',before:'beta',after:'BETA'}],files,tree).get('src/example.js'),'alpha BETA gamma');
  assert.throws(()=>applyChanges([{path:'src/example.js',operation:'replace',before:'missing',after:'x'}],files,tree),/match exactly once/);
