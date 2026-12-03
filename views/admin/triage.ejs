@@ -6,6 +6,7 @@
 
 <section class="card triage-summary" aria-labelledby="live-heading">
 <h2 id="live-heading"><%- ui('ui-admin-triage.live-heading', "Accuracy from staff reviews") %></h2>
+<p class="muted"><%- ui("ui-admin-triage.scoped-report", "This report includes only leads you can access.") %></p>
 <p class="muted"><%= totals.triaged %> <%= totals.triaged === 1 ? 'inquiry' : 'inquiries' %> <%- ui('ui-admin-triage.triaged', "triaged") %> · <%= totals.reviewed %> <%- ui('ui-admin-triage.reviewed', "reviewed by staff") %> · <%= totals.flagged %> <%- ui('ui-admin-triage.flagged', "flagged as possible spam") %></p>
 <% if (totals.reviewed) { %>
 <div class="triage-scores"><% for (const field of ['type', 'pillar', 'value', 'spam', 'owner']) { %><div class="triage-score"><span class="triage-score-value"><%= pct(totals[field], totals.reviewed) %></span><span class="triage-score-label"><%= fieldNames[field] %></span><span class="muted"><%= totals[field] %> <%- ui('ui-admin-triage.of', "of") %> <%= totals.reviewed %> <%- ui('ui-admin-triage.kept', "kept") %></span></div><% } %></div>
