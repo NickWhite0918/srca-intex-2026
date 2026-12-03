@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<section class="panel">
+  <h1>Delete staff account</h1>
+  <p>Delete <strong><%= target.display_name %></strong> (<%= target.email %>) from the staff roster?</p>
+  <p>Their sign-in and unused password reset links will stop working. Account history and work stay on record. You can restore the account as disabled from Team.</p>
+  <form method="post" action="/admin/staff/<%= target.id %>/delete">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="version" value="<%= target.version %>">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this account deletion.</label>
+    <button class="button">Delete account</button>
+    <a href="/admin/team#people">Cancel</a>
+  </form>
+</section>
+<%- include('../partials/footer') %>
