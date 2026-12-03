@@ -19,9 +19,11 @@ const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 async function command(file, args, options = {}) {
   try {
     return (await execute(file, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, ...options })).stdout;
-  } catch {
+  } catch (error) {
     // Child-process errors can contain their output. Never print DB credentials or provider tokens.
-    throw new Error(`${file} ${args[0] || ''} failed; deployment stopped. Review the workflow step and AWS events.`);
+    const code=String(error.stderr||'').match(/An error occurred \(([A-Za-z0-9_.-]+)\)/)?.[1];
+    const detail=file==='aws'&&args[0]==='rds'?String(error.stderr||'').replace(/[\r\n]+/g,' ').slice(0,600):code||'';
+    throw new Error(`${file} ${args.slice(0,file==='aws'?2:1).join(' ')} failed${detail?' ('+detail+')':''}; deployment stopped.`);
   }
 }
 async function aws(service, operation, ...args) {
