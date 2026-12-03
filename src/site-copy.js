@@ -11,6 +11,7 @@ const PAGES = {
   pitch: ['Pitch form', '/businesses/pitch'], 'pitch-thanks': ['Pitch received page', '/businesses/pitch/thank-you'],
   involved: ['Get involved', '/get-involved'], contact: ['Contact form', '/contact'], 'thank-you': ['Inquiry received page', '/contact/thank-you'],
   accountability: ['Accountability', '/accountability'], stories: ['Stories list', '/stories'], story: ['Story pages', '/stories'],
+  'ui-field-corrections':['Field corrections','/field/corrections'],
   'donate-thanks': ['Gift thank-you page', '/donate/thank-you'], shared: ['Shared footer and panels', '/'],
 };
 

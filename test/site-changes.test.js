@@ -27,9 +27,9 @@ test('generation uses two bounded model calls, saves a proposal and rechecks acc
   if(path.startsWith('/git/blobs/'))return {content:Buffer.from('color: red;').toString('base64')};throw Error(path);
  };
  const engine=createSiteChanges({github:{configured:true,client:async()=>gh},editorAi:{structured:async input=>{modelCalls.push(input);return modelCalls.length===1?{summary:'Change color',files:['public/site.css']}:{summary:'Make the theme blue',changes:[{path:'public/site.css',operation:'replace',before:'red',after:'blue'}]};}}});
- const job=engine.start({userId:'synthetic',provider:'openai',model:'gpt-5.4-mini',key:'personal-secret',prompt:'Use blue',authorize:async()=>{authorized++;},record:async data=>records.push(data)});
- for(let n=0;n<100&&engine.job(job.id,'synthetic').state==='working';n++)await new Promise(r=>setTimeout(r,5));
- assert.equal(engine.job(job.id,'synthetic').state,'ready');assert.equal(modelCalls.length,2);assert.equal(authorized,3);assert.equal(records[0].pr,12);
+ const job=await engine.start({userId:'synthetic',provider:'openai',model:'gpt-5.4-mini',key:'personal-secret',prompt:'Use blue',authorize:async()=>{authorized++;},record:async data=>records.push(data)});
+ for(let n=0;n<100&&(await engine.job(job.id,'synthetic')).state==='working';n++)await new Promise(r=>setTimeout(r,5));
+ assert.equal((await engine.job(job.id,'synthetic')).state,'ready');assert.equal(modelCalls.length,2);assert.equal(authorized,3);assert.equal(records[0].pr,12);
  assert.ok(!JSON.stringify(modelCalls.map(c=>c.input)).includes('personal-secret'));assert.ok(!JSON.stringify(writes).includes('personal-secret'));
- assert.throws(()=>engine.job(job.id,'different-user'),/another sign-in/);
+ await assert.rejects(()=>engine.job(job.id,'different-user'),/another sign-in/);
 });

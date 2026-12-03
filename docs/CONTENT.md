@@ -147,3 +147,5 @@ Focused `_test` integration checks cover drafts/publication, sibling preservatio
 ## Personal AI wording assistant
 
 **Ask AI** in edit mode lets each editor connect a personal OpenAI, Claude or Gemini API key for that sign-in, choose a supported model and ask about selected descriptive wording. Suggestions have an editable before/after preview and Apply to draft; they never publish automatically or change record forms/permissions. Paid API usage is charged to the connected account, with explicit consent, bounded requests and no shared SRCA fallback. Keys are encrypted in the existing session and never returned. See [setup, billing, privacy and acceptance limits](EDITOR-AI.md).
+
+Current December 3 review changes, ownership rules, migration ordering and acceptance limits: [Selected review improvements](REVIEW-IMPROVEMENTS.md).

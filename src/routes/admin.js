@@ -14,25 +14,26 @@ const access=require('../access');
 const { donationQuery }=require('../relationships');
 const crm=require('../crm');
 const pages=require('../admin-pages');
-function mountAdmin(app, { db, external, storage }) {
+function mountAdmin(app, { db, config, external, storage }) {
   mountCRM(app, { db });
   mountContent(app, { db, storage });
   app.get('/admin', allStaff, async (req, res) => {
     const stats = await dashboard.overview(db, req.user);
     res.render('admin/dashboard', { title: 'Staff workspace', stats });
   });
+  app.post('/admin/readiness',requireRole('admin'),async(req,res)=>{await require('../readiness').save(db,req.user,req.body);res.redirect(303,'/admin/guide#readiness');});
   app.get('/admin/review',pages.anyPermission('field.view','field.conflicts'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
   app.get('/admin/database-recovery', requireRole('admin'), (req, res) => {
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
       .render('admin/database-recovery', { title: 'Database backup & restore' });
   });
-  app.get('/admin/guide',pages.anyPermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
+  app.get('/admin/guide',pages.anyPermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',{...await pages.guidePage(db,req.user),readiness:await require('../readiness').page(db,req.user,config)}));
   app.get('/admin/entries',access.requirePermission('field.view'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
   async function entryPage(req, res, extra = {}, status = 200) {
     const id = v.uuid(req.params.id);
     const entry = await access.scopeEntries(db('field_entries as e'),req.user).join('initiatives as i', 'i.id', 'e.initiative_id').join('staff_users as u', 'u.id', 'e.recorded_by').where('e.id', id).select('e.*', 'i.name as initiative_name', 'u.display_name as author').first();
     if (!entry) return res.status(404).render('message', { title: 'Entry not found', message: 'This field entry doesn’t exist or isn’t shared with you.', back: '/admin/review' });
-    res.status(status).render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id), reviewError: '', reviewNote: '', ...extra });
+    res.status(status).render('admin/entry', { title: 'Review field entry', entry, mapEmbedUrl: fieldMap(entry), assets: await db('entry_assets').where('entry_id', id), consents: await db('consents').where('entry_id', id), history:await db('field_entry_history').where({entry_id:id}).orderBy('version','desc'),reviewError: '', reviewNote: '', ...extra });
   }
   app.get('/admin/entries/:id', access.requirePermission('field.view'), (req, res) => entryPage(req, res));
   // Review problems (changed entry, photos still syncing, consent, missing reason) show on the entry itself,

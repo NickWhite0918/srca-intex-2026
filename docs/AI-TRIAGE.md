@@ -83,3 +83,5 @@ All misses are listed on `/admin/triage`.
   - SRCA should decide on this deliberately.
 
 The live report scopes totals and override links to the same assigned/shared contacts the signed-in staff member can view. Admin and staff with `crm.all` retain the complete report.
+
+Current December 3 review changes, ownership rules, migration ordering and acceptance limits: [Selected review improvements](REVIEW-IMPROVEMENTS.md).

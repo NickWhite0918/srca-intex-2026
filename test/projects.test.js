@@ -121,3 +121,18 @@ test('people without content access cannot reach the projects pages', async () =
   // Site content links to the new page.
   assert.match((await (await login(admin)).get('/admin/content').expect(200)).text, /href="\/admin\/projects"/);
 });
+
+test('published business descriptions have one owner across cards, details and structural editing',async()=>{
+ const service=require('../src/projects'),id=await service.create(db,admin,form({name:'Synthetic business',kind:'business',pillar_id:'job-creation',summary:'Unpublished fallback'})),itemId=crypto.randomUUID(),revisionId=crypto.randomUUID();
+ try{
+   const project=await service.get(db,id);
+   await db('content_items').insert({id:itemId,kind:'business',key:project.slug,label:'Synthetic business',initiative_id:id,created_by:admin.id});
+   await db('content_revisions').insert({id:revisionId,item_id:itemId,number:1,fields:JSON.stringify({summary:'Published description',description:'Published detail'}),state:'published',created_by:admin.id});
+   await db('content_items').where({id:itemId}).update({published_revision_id:revisionId});
+   await service.update(db,manager,id,form({name:'Renamed business',kind:'business',pillar_id:'job-creation',summary:'Must not override publication'}));
+   assert.equal((await service.get(db,id)).summary,'Unpublished fallback');
+   for(const url of ['/businesses','/initiatives/'+project.slug,'/our-work/job-creation'])assert.match((await request(app).get(url).expect(200)).text,/Published description/);
+   const agent=await login(manager);assert.match((await agent.get('/admin/projects/'+id+'/edit').expect(200)).text,/Edit and publish its description/);
+   await assert.rejects(service.update(db,admin,id,form({kind:'project'})),{status:400});
+ }finally{await db('content_items').where({id:itemId}).delete();await db('initiatives').where({id}).delete();}
+});

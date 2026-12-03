@@ -1,135 +1,26 @@
 <%- include('partials/header') %>
 <%- include('partials/public-sections', {group:'work',selected:0}) %>
-<%
-  const order = pillars.map(row => row.id).filter(id => content.pillars[id]);
-  const shortName = { education: 'Education', 'basic-needs': 'Water & shelter', 'job-creation': 'Jobs' };
-  // Decorative icons for the parts of a WASH station (from the pillar intro in src/content.js).
-  const washParts = [
-    { name: 'Water tank', icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="10" width="24" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 22h24M12 30h24M20 6h8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>' },
-    { name: 'Toilet', icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M10 22h28c0 9-6 14-14 14S10 31 10 22Zm8 14-2 6h16l-2-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>' },
-    { name: 'Shower', icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 42V12a6 6 0 0 1 12 0v2M14 20h16l-8-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 26v3M24 26v6M30 26v3M21 35v3M27 35v3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>' },
-    { name: 'Sink', icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24h36c0 9-7 14-18 14S6 33 6 24Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M24 24V10h8v4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
-  ];
-%>
-<div class="ow">
-  <section class="ow-intro ow-bleed" data-pin aria-labelledby="ow-title">
-    <div class="ow-stage ow-intro-stage">
-      <div class="ow-intro-copy"<%- edit('page:work-intro', 'Our work introduction') %>>
-        <p class="eyebrow"><%- ui('work.our-work', 'OUR WORK') %></p>
-        <h1 id="ow-title"><%- ui('work.three-focus-areas', 'Three focus areas.') %> <span class="ow-underline"><%- ui('work.one-community', 'One community.') %></span></h1>
-        <p class="lead"><%- inlineField("page:work-intro", "lead", copy['work-intro'].lead) %></p>
-      </div>
-      <div class="ow-venn" aria-hidden="true">
-        <span class="ow-orb orb-education"><b><%- ui('work.education', 'Education') %></b></span>
-        <span class="ow-orb orb-basic-needs"><b><%- ui('work.water-shelter', 'Water & shelter') %></b></span>
-        <span class="ow-orb orb-job-creation"><b><%- ui('work.jobs', 'Jobs') %></b></span>
-        <strong class="ow-venn-core"><%- ui('work.one', 'One') %><br><%- ui('work.community', 'community') %></strong>
-      </div>
-      <span class="ow-cue" aria-hidden="true"><%- ui('work.scroll', 'Scroll') %> <i>↓</i></span>
+<section class="page-intro compact"<%- edit('page:work-intro', 'Our work introduction') %>>
+  <p class="eyebrow"><%- ui('work.our-work', 'OUR WORK') %></p>
+  <h1><%- ui('work.three-focus-areas', 'Three focus areas.') %> <%- ui('work.one-community', 'One community.') %></h1>
+  <p class="lead"><%- inlineField('page:work-intro','lead',copy['work-intro'].lead) %></p>
+</section>
+<nav class="public-sections" aria-label="Focus areas on this page">
+  <% for(const row of pillars){if(content.pillars[row.id]){ %><a href="#<%= row.id %>"><%= content.pillars[row.id].name %></a><% }} %>
+</nav>
+<div class="work-summary">
+<% for(const row of pillars){const id=row.id,p=content.pillars[id];if(!p)continue; %>
+  <article class="work-summary-card" id="<%= id %>" aria-labelledby="focus-<%= id %>">
+    <% if(pillarImages[id]){ %><img src="<%= pillarImages[id] %>" alt="<%= (content.photos['work-'+id]||content.photos[id])?.alt || '' %>" width="800" height="500" loading="lazy"><% } %>
+    <div<%- edit('page:focus-'+id,p.name+' text') %>>
+      <p class="eyebrow"><%= p.number %> / <%= p.name %></p>
+      <h2 id="focus-<%= id %>"><%= p.headline || p.name %></h2>
+      <p><%= p.intro %></p>
+      <details><summary><%- ui("work.review-a619c5f7c61d","What this support includes") %></summary><ul><% for(const item of p.items){ %><li><strong><%= item.title %>:</strong> <%= item.text %></li><% } %></ul></details>
+      <p><a href="/our-work/<%= id %>"><%- ui("work.review-83a862a8bbda","Projects & approved results →") %></a></p>
     </div>
-  </section>
-
-  <div class="ow-chapters">
-    <nav class="ow-chapter-nav" aria-label="<%= t('ui-work.s-90d751f47c81', "Focus areas on this page") %>" data-chapters>
-      <% order.forEach(id => { %><a href="#<%= id %>" class="nav-<%= id %>"><span><%= content.pillars[id].number %></span> <%= shortName[id] || content.pillars[id].name %><i aria-hidden="true"></i></a><% }) %>
-    </nav>
-
-    <% order.forEach(id => { const p = content.pillars[id]; const photo = pillarImages[id] ? (content.photos[`work-${id}`] || content.photos[id]) : null; %>
-    <article class="ow-chapter ow-<%= id %>" id="<%= id %>" aria-labelledby="heading-<%= id %>">
-      <div class="ow-open ow-bleed" data-pin>
-        <div class="ow-stage ow-open-stage card-<%= (photo && photo.card) || 'bottom-left' %>">
-          <span class="ow-bignum" aria-hidden="true"><%= p.number %></span>
-          <% if (photo) { %><div class="ow-window"><img<%- edit(`photo:work-${id}`, `${p.name} opener photo`) %> src="<%= pillarImages[id] %>" alt="<%= photo.alt %>" loading="lazy" width="1600" height="1000"<% if (photo.focus) { %> style="object-position:<%= photo.focus %>"<% } %>></div><% } %>
-          <div class="ow-open-title"<%- edit(`page:focus-${id}`, `${p.name} text`) %>>
-            <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
-            <h2 id="heading-<%= id %>"><%= p.heading %></h2>
-            <p><%= p.summary %></p>
-          </div>
-        </div>
-      </div>
-
-      <div class="ow-why">
-        <p class="ow-words" data-scrub data-words data-start="0.9" data-end="0.55"><%= p.intro %></p>
-        <div class="ow-ring" data-play data-duration="1600">
-          <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="ring-track"/><circle cx="60" cy="60" r="52" class="ring-fill" pathLength="100"/></svg>
-          <span class="ow-ring-value"><span class="visually-hidden"><%= p.stat.value %></span><span aria-hidden="true" data-tally><%= p.stat.value %></span></span>
-          <span class="ow-ring-label"><%= p.stat.label %></span>
-        </div>
-      </div>
-
-      <% if (id === 'education') { %>
-      <div class="ow-feature ow-school-feature" data-play data-duration="2400">
-        <div>
-          <p class="eyebrow"><%- ui('work.every-school-year-covered', 'Every school year covered') %></p>
-          <h3><%- ui('work.from-nursery-to-form-7', 'From nursery to Form 7.') %></h3>
-          <p><%- ui('work.we-help-with-school-fees', 'We help with school fees at every level, from a child’s first year in nursery, through Standard 1 to 6, to Form 1 to 7: the local equivalent of K–12.') %></p>
-        </div>
-        <div class="ow-school" aria-hidden="true">
-          <span class="ow-school-flag"><i><svg viewBox="0 0 72 36" width="36" height="18"><polygon points="0,0 72,0 0,36" fill="#0051ba"/><polygon points="72,0 72,36 0,36" fill="#215b33"/><line x1="-2" y1="37" x2="74" y2="-1" stroke="#fcd116" stroke-width="3.2"/><g fill="#fff"><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(8 6)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(22 6)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(15 11)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(8 16)"/><polygon points="0.00,-3.20 0.73,-1.01 3.04,-0.99 1.19,0.39 1.88,2.59 0.00,1.25 -1.88,2.59 -1.19,0.39 -3.04,-0.99 -0.73,-1.01" transform="translate(22 16)"/></g></svg></i></span>
-          <div class="ow-school-roof"><span class="ow-school-clock"></span></div>
-          <div class="ow-school-body">
-            <% const levels = [['Secondary', ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'], 7], ['Nursery & primary', ['N', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6'], 0]]; %>
-            <% levels.forEach(([floor, rooms, start]) => { %>
-            <p class="ow-school-floor"><%= floor %></p>
-            <div class="ow-school-row"><% rooms.forEach((room, n) => { %><span class="ow-school-window" style="--i:<%= start + n %>"><b><%= room %></b></span><% }) %></div>
-            <% }) %>
-            <span class="ow-school-door"></span>
-          </div>
-          <span class="ow-school-ground"></span>
-          <p class="ow-school-key"><%- ui('work.n-nursery-s-standard-f', 'N = Nursery · S = Standard · F = Form') %></p>
-        </div>
-      </div>
-      <% } else if (id === 'basic-needs') { %>
-      <div class="ow-feature ow-wash" data-play data-duration="1500">
-        <div><p class="eyebrow"><%- ui('work.what-one-w-a-s', 'What one W.A.S.H. station includes') %></p><h3><%- ui('work.four-parts-built-at-a', 'Four parts, built at a member’s home.') %></h3><p><%- ui('work.together-they-give-a-family', 'Together they give a family safe water and sanitation.') %></p></div>
-        <ul class="ow-wash-parts">
-          <% washParts.forEach((part, n) => { %><li style="--k:<%= n %>"><%- part.icon %><span><%= part.name %></span></li><% }) %>
-        </ul>
-      </div>
-      <% if (repairImages.before && repairImages.after) { %>
-      <div class="ow-feature ow-repair">
-        <div><p class="eyebrow"><%- ui('work.home-repair', 'Home repair') %></p><h3><%- ui('work.before-and-after', 'Before and after.') %></h3><p><%- ui('work.we-fix-and-rebuild-homes', 'We fix and rebuild homes for widows, the elderly and single parents. Drag the handle to compare.') %></p></div>
-        <div class="ow-compare" data-compare>
-          <img<%- edit('photo:repair-after', 'Repair after photo') %> src="<%= repairImages.after %>" alt="<%= content.photos.repairAfter.alt %>" width="1000" height="750" loading="lazy">
-          <div class="ow-compare-before"><img<%- edit('photo:repair-before', 'Repair before photo') %> src="<%= repairImages.before %>" alt="<%= content.photos.repairBefore.alt %>" width="1000" height="750" loading="lazy"></div>
-          <span class="ow-compare-tag is-before" aria-hidden="true"><%- ui('work.before', 'Before') %></span><span class="ow-compare-tag is-after" aria-hidden="true"><%- ui('work.after', 'After') %></span>
-          <span class="ow-compare-handle" aria-hidden="true"></span>
-          <input type="range" min="0" max="100" value="50" step="1" aria-label="<%= t('ui-work.s-9a5126684e5d', "Slide to compare the home before and after repair") %>" data-compare-range>
-        </div>
-      </div>
-      <% } %>
-      <% } else if (id === 'job-creation') { %>
-      <div class="ow-feature ow-gap" data-play data-duration="1600">
-        <div><p class="eyebrow"><%- ui('work.the-jobs-gap-each-year', 'The jobs gap, each year') %></p><h3><%- ui('work.for-every-4-young-people', 'For every 4 young people looking for work, there is about 1 formal job.') %></h3></div>
-        <div class="ow-bars">
-          <div class="ow-bar"><span class="ow-bar-label"><%- ui('work.young-people-entering-the-job', 'Young people entering the job market') %></span><span class="ow-bar-track"><i style="--w:1"></i></span><b><span class="visually-hidden"><%- ui('work.about-9-000', 'about 9,000') %></span><span aria-hidden="true">~<span data-tally>9,000</span></span></b></div>
-          <div class="ow-bar"><span class="ow-bar-label"><%- ui('work.formal-jobs-created', 'Formal jobs created') %></span><span class="ow-bar-track"><i style="--w:.233"></i></span><b><span class="visually-hidden"><%- ui('work.about-2-100', 'about 2,100') %></span><span aria-hidden="true">~<span data-tally>2,100</span></span></b></div>
-          <small><%- ui('work.source-world-bank-solomon-islands', 'Source: World Bank, Solomon Islands Economic Update, June 2026.') %></small>
-        </div>
-      </div>
-      <% } %>
-
-      <section class="ow-what"<%- edit(`page:focus-${id}`, `${p.name} items`) %> data-appear aria-labelledby="what-<%= id %>">
-        <div class="ow-what-head"><span class="card-number"><%- ui('work.what-we-do', 'WHAT WE DO') %></span><h3 id="what-<%= id %>"><%= p.items.length %> <%- ui('ui-work.s-59e7237ebb98', "ways we help with") %> <%= p.name.toLowerCase() %>.</h3></div>
-        <div class="ow-card-grid" style="--cols:<%= p.items.length %>">
-          <% p.items.forEach((item, n) => { %><article class="ow-card" style="--k:<%= n %>"><span class="ow-card-num" aria-hidden="true"><%= String(n + 1).padStart(2, '0') %></span><h3><%= item.title %></h3><p><%= item.text %></p></article><% }) %>
-        </div>
-      </section>
-
-      <footer class="ow-chapter-foot">
-        <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
-        <p class="source-note"><%- ui('ui-work.s-c707ee4ecc24', "Source:") %> <%= p.source %>.</p>
-        <a class="quiet-link" href="/our-work/<%= id %>"><%- ui('ui-work.s-3570e949799b', "Projects and approved results for") %> <%= p.name.toLowerCase() %> →</a>
-      </footer>
-    </article>
-    <% }) %>
-  </div>
-
-  <section class="ow-cta" data-appear aria-labelledby="ow-cta-heading">
-    <p class="eyebrow"><%- ui('work.take-the-next-step', 'TAKE THE NEXT STEP') %></p>
-    <h2 id="ow-cta-heading"><%- ui('work.help-a-family-move-from', 'Help a family move from need to opportunity.') %></h2>
-    <div class="actions"><a class="button ow-cta-give" href="/contact?type=donor"><%- ui('work.give-to-srca', 'Give to SRCA') %></a><a class="button secondary" href="/impact-map"><%- ui('work.see-where-we-work', 'See where we work') %></a></div>
-  </section>
+  </article>
+<% } %>
 </div>
-<script src="<%= asset('motion.js') %>"></script>
+<section class="section"><h2><%- ui("work.review-11a0f1b8967e","Take the next step") %></h2><div class="actions"><a class="button" href="/get-involved"><%- ui("work.review-56ec1a286774","Support the work") %></a><a href="/impact-map"><%- ui("work.review-553406b2985e","Explore the impact map") %></a></div></section>
 <%- include('partials/footer') %>

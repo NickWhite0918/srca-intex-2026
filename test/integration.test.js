@@ -119,7 +119,7 @@ test('public page shells render, escape content, and stay under the first-load b
   // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
   // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
   const linked = (await request(app).get('/').expect(200)).text;
-  assert.match(linked, /<style>[^<]*\.site-header\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
+  assert.match(linked, /<style>[^<]*\.site-header\s*\{/); assert.doesNotMatch(linked, /href="\/assets\/site\.css/);
   assert.match(linked, /src="\/assets\/home\.js\?v=[a-f0-9]{10}"/);
   const { agent: staffAgent } = await login('admin');
   const cssLink = (await staffAgent.get('/admin').expect(200)).text.match(/href="\/assets\/site\.css\?v=([a-f0-9]{10})"/);
@@ -638,7 +638,7 @@ test('field photos resume after interruptions without duplicates, and staff reso
   assert.equal((await send(0, image.subarray(0, 10))).body.duplicate, true);
   assert.equal((await editor.get(url).expect(200)).body.uploaded, true);
   const asset = await db('entry_assets').where({ id: photoId }).first();
-  assert.ok(asset.uploaded_at); assert.equal(asset.object_key, `${photoId}.webp`);
+  assert.ok(asset.uploaded_at); assert.match(asset.object_key,/^[a-f0-9-]+\.webp$/);
   assert.equal((await sharp(await fs.readFile(path.join(directory, asset.object_key))).metadata()).format, 'webp');
   assert.equal((await db('photo_uploads').count('* as n').first()).n, '0');
   assert.equal((await db('audit_events').where({ action: 'field.photo-uploaded', entity_id: photoId })).length, 1);
@@ -1544,7 +1544,7 @@ test('self-service password reset: email + authenticator code, new password, sig
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email: 'nobody@example.test', code: '123456' }).expect(400)).text, same);
   const wrong = String((Number(totp(email, secret).generate()) + 1) % 1000000).padStart(6, '0');
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: wrong }).expect(400)).text, same);
-  assert.equal((await db('staff_users').where({ id }).first()).failed_attempts, 1, 'a wrong code counts toward the lock');
+  assert.equal((await db('staff_users').where({ id }).first()).recovery_failed_attempts, 1, 'wrong codes count toward the independent recovery lock');
   assert.match((await person.post('/login/forgot').type('form').send({ _csrf: token, email, code: firstCode }).expect(400)).text, same, 'a used code is refused');
   await person.get('/login/forgot/new').expect(302).expect('location', '/login/forgot');
 
