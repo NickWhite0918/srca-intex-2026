@@ -23,7 +23,7 @@ const money = n => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigi
 // Approved entries in the period, grouped by project or business.
 async function sourcesFor(db, start, end, pillar) {
   let q = db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id')
-    .where('e.status', 'approved').where('i.active', true).whereBetween('e.occurred_on', [start, end]);
+    .where('e.status', 'approved').where('e.is_demo',false).where('i.active', true).whereBetween('e.occurred_on', [start, end]);
   if (pillar) q = q.where('i.pillar_id', pillar);
   return q.select('e.id', 'e.entry_type', 'e.people_served', 'e.employees', 'e.monthly_revenue', 'e.reporting_month', db.raw('e.occurred_on::text as occurred_on'),
     'i.id as initiative_id', 'i.name', 'i.kind', 'i.locality', 'i.is_demo', 'i.pillar_id').orderBy('i.name').orderBy('e.occurred_on');

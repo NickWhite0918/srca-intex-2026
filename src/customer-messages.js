@@ -143,6 +143,7 @@ async function preferences(db, actor, id, input) {
   return db.transaction(async (tx) => {
     const user = await access.current(tx, actor),
       contact = await access.contactAccess(tx, user, id, true, 'crm.contact');
+    if(contact.is_demo)throw fail('Automatic messages are unavailable for fictional demo relationships.');
     if (contact.archived_at) throw fail('Restore this lead before changing automatic messages.');
     if (contact.version !== version(input.version))
       throw fail('This lead changed. Refresh before saving.', 409);
@@ -173,6 +174,7 @@ async function preferences(db, actor, id, input) {
   });
 }
 async function enqueue(tx, kind, id, contactId) {
+  if(await tx('contacts').where({id:contactId,is_demo:true}).first())return;
   const s = await tx('customer_message_settings').where({ id: 1 }).first();
   if (!s || !['inquiry', 'donation'].includes(kind) || !s['on_' + kind]) return;
   // No retrospective scan: only events arriving while an enabled channel is ready are queued.
@@ -191,6 +193,7 @@ async function enqueue(tx, kind, id, contactId) {
         .ignore();
 }
 async function enqueueStaff(tx, kind, id, contactId, ownerId, actorId, version = 1) {
+  if(await tx('contacts').where({id:contactId,is_demo:true}).first())return;
   if (!ownerId || ownerId === actorId) return;
   const s = await tx('customer_message_settings').where({ id: 1 }).first();
   if (!s?.email_enabled || !s['on_' + kind] || !ready(s, 'email')) return;
@@ -270,7 +273,7 @@ async function claim(db, config) {
     const c = await tx('contacts').where({ id: row.contact_id }).first(),
       data =
         c &&
-        !c.archived_at &&
+        !c.archived_at && !c.is_demo &&
         s['on_' + row.kind] &&
         (row.kind.startsWith('staff_') || c['auto_' + row.channel + '_enabled'])
           ? await source(tx, row, c)

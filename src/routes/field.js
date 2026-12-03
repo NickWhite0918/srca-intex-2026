@@ -163,7 +163,7 @@ function mountField(app, { db, config, storage }) {
     res
       .type('webp')
       .set('Cache-Control', 'no-store')
-      .send(await storage.get(asset.object_key));
+      .send(asset.demo_placeholder?await require('../demo-photo').image():await storage.get(asset.object_key));
   });
 }
 module.exports = { mountField };

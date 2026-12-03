@@ -34,9 +34,9 @@ function mountCRM(app, { db }) {
   });
   app.get('/admin/contacts/export', requireRole('admin'), async (req, res) => {
     // Preserve the explicit all-record export; filters never silently change its scope.
-    const rows = await db('contacts').select('display_name', 'email', 'phone', 'organization', 'country', 'type', 'status', 'archived_at').orderBy('created_at');
+    const rows = await db('contacts').select('display_name', 'email', 'phone', 'organization', 'country', 'type', 'status', 'archived_at','is_demo').orderBy('created_at');
     await audit(db, req.user.id, 'crm.exported', 'contact', null, { rows: rows.length });
-    const keys = ['display_name', 'email', 'phone', 'organization', 'country', 'type', 'status', 'archived_at'];
+    const keys = ['display_name', 'email', 'phone', 'organization', 'country', 'type', 'status', 'archived_at','is_demo'];
     res.attachment('srca-contacts.csv').type('csv').send('\uFEFF' + [keys, ...rows.map(row => keys.map(key => row[key] instanceof Date ? row[key].toISOString() : row[key]))].map(row => row.map(csvCell).join(',')).join('\r\n'));
   });
   async function form(res, values, status = 200) {
@@ -61,7 +61,7 @@ function mountCRM(app, { db }) {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
     const assignStaff=access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db):[];
     const ownerName=detail.contact.owner_id?(await db('staff_users').where({id:detail.contact.owner_id}).first('display_name'))?.display_name:null;
-    res.status(status).render('admin/contact', { ...extra, ...detail, assignStaff, ownerName, triage: await triage.forContact(db, detail.contact.id), triageNotice: ['saved','saved-no-assign'].includes(req.query.triage) ? req.query.triage : '', triageStaff: access.can(req.user,'crm.edit') ? await relationships.eligibleStaff(db) : [], drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], autoMessages:access.can(req.user,'crm.contact')&&await access.editable(db,req.user,detail.contact.id,'crm.contact')?await require('../customer-messages').page(db,req.user):null, autoHistory:await db('customer_message_outbox').where({contact_id:detail.contact.id}).select('id','channel','kind','status','created_at','last_error').orderBy('created_at','desc').limit(10), givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, recurringGifts:access.can(req.user,'donors.view')?((await require('../recurring-gifts').forContacts(db,[detail.contact.id]))[detail.contact.id]||[]):[], collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+    res.status(status).render('admin/contact', { ...extra, ...detail, responseSaved:req.query.response==='saved', assignStaff, ownerName, triage: await triage.forContact(db, detail.contact.id), triageNotice: ['saved','saved-no-assign'].includes(req.query.triage) ? req.query.triage : '', triageStaff: access.can(req.user,'crm.edit') ? await relationships.eligibleStaff(db) : [], drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], autoMessages:access.can(req.user,'crm.contact')&&await access.editable(db,req.user,detail.contact.id,'crm.contact')?await require('../customer-messages').page(db,req.user):null, autoHistory:await db('customer_message_outbox').where({contact_id:detail.contact.id}).select('id','channel','kind','status','created_at','last_error').orderBy('created_at','desc').limit(10), givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, recurringGifts:access.can(req.user,'donors.view')?((await require('../recurring-gifts').forContacts(db,[detail.contact.id]))[detail.contact.id]||[]):[], collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
   }
   // Expected problems (invalid input, someone else changed the record) are shown inline on the contact page.
   const inline = action => async (req, res) => {
@@ -106,7 +106,7 @@ function mountCRM(app, { db }) {
   }));
   app.post('/admin/contacts/:id/stage', editors, inline(async (req, res) => {
     await crm.moveContact(db, req.user, req.params.id, req.body.status, req.body.version);
-    res.redirect(303, '/admin/contacts');
+    res.redirect(303, req.body.return_to==='contact'?'/admin/contacts/'+v.uuid(req.params.id):'/admin/contacts');
   }));
   for (const [action, archived] of [['archive', true], ['restore', false]]) app.post(`/admin/contacts/:id/${action}`, access.requirePermission('crm.archive'), inline(async (req, res) => {
     const row = await crm.setArchived(db, req.user, req.params.id, req.body.version, archived);
@@ -151,6 +151,10 @@ function mountCRM(app, { db }) {
     await crm.removePerson(db, req.user, req.params.id, req.params.personId, req.body);
     res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}`);
   });
+  app.post('/admin/contacts/:id/responses',access.requirePermission('crm.contact'),inline(async(req,res)=>{
+    await crm.logResponse(db,req.user,req.params.id,req.body);
+    res.redirect(303,'/admin/contacts/'+v.uuid(req.params.id)+'?response=saved#activity');
+  }));
   app.post('/admin/contacts/:id/notes', editors, inline(async (req, res) => {
     await crm.addNote(db, req.user, req.params.id, req.body);
     res.redirect(303, `/admin/contacts/${v.uuid(req.params.id)}`);

@@ -88,3 +88,7 @@ Staff reset their own password from **Forgot your password?** on the sign-in pag
 Password/MFA sign-in offers optional 30-day field-only access. Admin and other staff pages retain the normal short session. Forget this phone or Sign out revokes this device; the existing account authorization-version mechanism revokes devices after access/password recovery changes. See FIELD-APP.md. Existing recoverable staff deletion is preserved; no live staff credentials or permissions are rewritten by these migrations.
 
 Current December 3 review changes, ownership rules, migration ordering and acceptance limits: [Selected review improvements](REVIEW-IMPROVEMENTS.md).
+
+## Permanent removal after archive
+
+Admin can permanently remove an already archived staff account after typing its email. This destroys the login profile, password/MFA, remembered phones and reset links, hides the account and prevents restoration. Existing work and audits keep an inert Former staff member attribution row for referential integrity; this is not deletion of the person's historical work. Owned leads become unassigned and versioned. It cannot target the acting Admin or an unarchived account. No existing accounts are automatically removed.

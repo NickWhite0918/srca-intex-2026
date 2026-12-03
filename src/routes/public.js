@@ -105,7 +105,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
     // Each business shows its single latest approved report (a snapshot, never a sum of reports).
     for (const business of businesses) {
       Object.assign(business,businessCopy(business,profiles[business.id]));
-      business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
+      business.latest = await db('field_entries').where({ initiative_id: business.id, status: 'approved', is_demo:false, entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     }
     // Public pages never wait on the rate service: they use today's cached rate, or show SBD only.
     const rate = await external.rate();
@@ -133,7 +133,7 @@ function mountPublic(app, { db, config, storage, external, stripe }) {
   app.get('/initiatives/:slug', async (req, res) => {
     const initiative = await db('initiatives').where({ slug: req.params.slug, active: true }).first();
     if (!initiative) return res.status(404).render('message', { title: 'Project not found', message: 'Choose a project from Our work.' });
-    const latest = await db('field_entries').where({ initiative_id: initiative.id, status: 'approved', entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
+    const latest = await db('field_entries').where({ initiative_id: initiative.id, status: 'approved', is_demo:false, entry_type: 'business_metrics' }).orderByRaw("coalesce(reporting_month,to_char(occurred_on,'YYYY-MM')) DESC").orderBy('occurred_on', 'desc').orderBy('reviewed_at', 'desc').first();
     const profile = (await publishing.businessProfiles(db, res.locals.preview))[initiative.id];
     Object.assign(initiative,businessCopy(initiative,profile));
     const rate = await external.rate();

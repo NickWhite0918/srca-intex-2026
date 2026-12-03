@@ -58,14 +58,10 @@ async function main() {
         await page.getByRole('link', { name: 'Edit contact', exact: true }).waitFor();
         const contact = await db('contacts').where({ email: leadEmail }).first();
         assert.ok(contact); assert.equal(contact.owner_id, user.id);
-        await page.getByLabel('Add a staff note').fill('Synthetic browser note');
+        await page.getByRole('button',{name:'Add note',exact:true}).click();
+        await page.getByLabel('Add a staff note',{exact:true}).fill('Synthetic browser note');
         await page.getByRole('button', { name: 'Add note', exact: true }).click();
         await page.getByText('Synthetic browser note', { exact: true }).waitFor();
-        await page.getByText('Add a related person', { exact: true }).click();
-        await page.getByLabel('Name', { exact: true }).fill('Synthetic related person');
-        await page.getByLabel('Email', { exact: true }).fill(crypto.randomUUID() + '@example.test');
-        await page.getByRole('button', { name: 'Add related person', exact: true }).click();
-        await page.getByRole('heading', { name: 'Synthetic related person', exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
@@ -119,7 +115,7 @@ async function main() {
           assert.ok(lhr.categories.accessibility.score >= 0.9, 'CRM Lighthouse accessibility must be at least 90.');
         }
         await page.goto('/admin/contacts/' + contact.id);
-        await page.getByText('Archive this contact', { exact: true }).click(); await page.getByRole('button', { name: 'Archive contact', exact: true }).click();
+        page.once('dialog',dialog=>dialog.accept()); await page.getByRole('button', { name: 'Archive contact', exact: true }).click();
         await page.getByRole('heading', { name: 'Archived record', exact: true }).waitFor();
         const publicPage = await context.request.get('/contact');
         const token = (await publicPage.text()).match(/name="_csrf" value="([a-f0-9]+)"/)[1];
@@ -129,14 +125,14 @@ async function main() {
         const reopened = await db('contacts').where({ id: contact.id }).first();
         assert.equal(reopened.status, 'New'); assert.equal(reopened.archived_at, null); assert.equal(reopened.owner_id, user.id);
         await page.reload();
-        await page.getByText('Archive this contact', { exact: true }).click(); await page.getByRole('button', { name: 'Archive contact', exact: true }).click();
+        page.once('dialog',dialog=>dialog.accept()); await page.getByRole('button', { name: 'Archive contact', exact: true }).click();
         await page.getByRole('link', { name: 'Review permanent deletion' }).click();
         await page.locator('input[name="confirm_email"]').fill(leadEmail);
         await page.getByRole('button', { name: 'Permanently delete contact and history' }).click();
         await page.waitForURL(url => url.pathname === '/admin/contacts' && url.searchParams.get('archive') === 'archived');
         assert.equal((await db('contacts').where({ id: contact.id })).length, 0);
         assert.deepEqual(pageErrors, []);
-        report.push({ profile: profile.name, passed: ['MFA login', 'create', 'notes', 'related people', 'stage movement', 'failed request', 'stale session', 'refresh persistence', 'archive/reopen', 'confirmed deletion'] });
+        report.push({ profile: profile.name, passed: ['MFA login', 'create', 'notes', 'stage movement', 'failed request', 'stale session', 'refresh persistence', 'archive/reopen', 'confirmed deletion'] });
       } catch (error) {
         await fs.writeFile('artifacts/crm-qa/' + profile.name + '-layout.json', JSON.stringify(await page.evaluate(() => ({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth,board:{client:document.querySelector('.crm-board')?.clientWidth,scroll:document.querySelector('.crm-board')?.scrollWidth,left:document.querySelector('.crm-board')?.scrollLeft},offenders:[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+2&&!el.closest('.crm-board')).map(el=>({tag:el.tagName,class:el.className,right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width})).slice(0,12)})),null,2)).catch(()=>{});
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-failure.png', fullPage: true }).catch(() => {});

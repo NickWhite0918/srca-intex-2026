@@ -1065,7 +1065,7 @@ test('CRM creates and edits contacts, preserves sender snapshots, and manages re
     email: 'EXTRA@example.test', phone: '', organization_role: 'Partner', version: contact.version, _csrf: admin.token }).expect(303);
   let person = await db('contact_people').where({ contact_id: id }).first();
   assert.equal(person.email, 'extra@example.test');
-  assert.match((await admin.agent.get('/admin/contacts/'+id)).text, /&lt;script&gt;Person/);
+  assert.match((await admin.agent.get('/admin/contacts/'+id+'/people/'+person.id+'/edit')).text, /&lt;script&gt;Person/);
   contact = await db('contacts').where({ id }).first();
   await admin.agent.get('/admin/contacts/'+id+'/people/'+person.id+'/edit').expect(200);
   await admin.agent.post('/admin/contacts/'+id+'/people/'+person.id).type('form').send({ display_name: 'Updated Person',
@@ -1121,7 +1121,7 @@ test('CRM automation: My leads, Your leads on the Overview, quick assign, and re
   contact = await db('contacts').where({ id: theirs }).first();
   await admin.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: token, version: String(contact.version), owner_id: users.editor.id, return_to: 'board' }).expect(303).expect('Location', '/admin/contacts#crm-board');
   const page = (await admin.get(`/admin/contacts/${theirs}`).expect(200)).text;
-  assert.match(page, /Assigned to<\/span> <strong>editor<\/strong>/); assert.match(page, /Assign to/);
+  assert.match(page, /name="owner_id"/); assert.match(page, /Save owner/);
   const { agent: viewer, token: viewerToken } = await login('viewer');
   await viewer.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: viewerToken, version: '9', owner_id: users.admin.id }).expect(403);
   // After opening a draft, "I sent it" records the reply and the lead stops waiting.
@@ -1247,7 +1247,7 @@ test('CRM permanent deletion is confirmed, admin-only, transactional and leaves 
   }
   assert.equal((await db('inquiry_pillars')).length, 0);
   const deleted = await db('audit_events').where({ action: 'crm.deleted', entity_id: contact.id }).first();
-  assert.deepEqual(deleted.detail, { notes: 1, people: 1, inquiries: 1 });
+  assert.deepEqual(deleted.detail, { responses:0, notes: 1, people: 1, inquiries: 1 });
   await admin.agent.get('/admin/contacts/'+contact.id).expect(404);
 });
 

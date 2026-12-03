@@ -1011,6 +1011,22 @@ RESET lock_timeout;
     reviewed_at timestamptz NOT NULL DEFAULT now()
   );
 
+  ALTER TABLE contacts ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+  ALTER TABLE field_entries ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+  ALTER TABLE entry_assets ADD COLUMN demo_placeholder boolean NOT NULL DEFAULT false;
+  ALTER TABLE donations ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+  ALTER TABLE staff_users ADD COLUMN purged_at timestamptz;
+  CREATE TABLE contact_responses (
+    id uuid PRIMARY KEY, contact_id uuid NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    inquiry_id uuid REFERENCES inquiries(id) ON DELETE SET NULL,
+    staff_id uuid REFERENCES staff_users(id), channel text NOT NULL CHECK(channel IN ('email','sms','phone','other')),
+    summary text NOT NULL DEFAULT '', occurred_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX contact_responses_contact_idx ON contact_responses(contact_id, occurred_at DESC);
+  INSERT INTO contact_responses(id,contact_id,inquiry_id,channel,summary,occurred_at)
+    SELECT id,contact_id,id,'other','Historical staff response; channel was not recorded.',staff_responded_at
+    FROM inquiries WHERE staff_responded_at IS NOT NULL;
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Example project showing how approved school-support results appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Example project showing how approved water and shelter visits appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Example business showing how approved employment and revenue reports appear on the site.') ON CONFLICT(id) DO NOTHING;
