@@ -87,7 +87,7 @@
 /* Logo palette: navy #0b2a5b, royal blue #1650b0, island green #1e7b34, sun yellow #f6bd16. */
 .brand img{width:48px;height:auto}
 .footer-logo{display:block;width:min(320px,100%);height:auto;background:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px}
-.about-logo{display:block;width:min(420px,90%);height:auto;margin-bottom:28px}
+
 .pillar-education{background:#ffe08a;color:#0b2a5b}.pillar-education .pillar-panel-media{background:#fff2c4;color:#c98a00}
 .pillar-basic-needs{background:#cfe0fa;color:#0b2a5b}.pillar-basic-needs .pillar-panel-media{background:#e8f0fd;color:#1650b0}
 .pillar-job-creation{background:#1e6b30;color:#f3f8f1}.pillar-job-creation .pillar-panel-media{background:#2a7d3d;color:#f6bd16}.pillar-job-creation .card-number{color:#d6ecd8}
@@ -700,6 +700,17 @@ body:has(.pillar-stack),body:has(.ac){overflow-x:clip}
 .preview-mode{position:sticky;top:0;z-index:60;background:#f6bd16;color:#0b2a5b;text-align:center;font-size:14px;padding:10px 16px}
 .preview-mode a{font-weight:700}
 .about-intro h1{text-wrap:balance;max-width:16ch}
+/* User testing (Wednesday): less scrolling, About intro with the mark on the right, back-to-top button. */
+.page .page-intro{padding:48px 0}.page .page-intro.compact{padding-bottom:20px}.page .section{padding:40px 0}.page{padding-bottom:56px}
+.page .ac-section{padding:44px 0}.page .impact-teaser{padding:40px 0}.page .impact-section{padding:28px 0}.page .ow-cta{padding:52px 56px}
+.page .about-founders{margin:8px 0 32px}.page .about-team{padding:28px 0}.page .glance{margin:12px 0 28px}
+.about-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:48px;max-width:none}.about-intro-text{max-width:820px}.about-mark{width:clamp(150px,18vw,240px);height:auto}
+.impact-context .stat-band.country{margin-bottom:28px}
+/* Shorter scroll for the pinned animations: they play in full over less scrolling. */
+.motion .ow-intro{height:150vh}.motion .ow-open{height:150vh}.motion .ac-hero{height:150vh}
+@media(min-height:621px){.motion .ac-path{height:240vh}}
+#main:focus,#main:focus-visible{outline:none}.back-to-top{position:fixed;right:20px;bottom:20px;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:999px;background:#0b2a5b;color:#fff;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 6px 20px rgba(11,42,91,.25)}.back-to-top:hover{background:#163e7f;color:#fff}.back-to-top[hidden]{display:none}
+@media(max-width:700px){.page .page-intro{padding:32px 0}.page .page-intro.compact{padding-bottom:16px}.page .section{padding:24px 0}.page{padding-bottom:40px}.page .ac-section{padding:32px 0}.page .ow-cta{padding:40px 22px}.about-intro{grid-template-columns:minmax(0,1fr) 88px;gap:16px;align-items:start}.about-mark{width:88px}.back-to-top{right:14px;bottom:14px;width:44px;height:44px;padding:0;justify-content:center;font-size:18px}.back-to-top-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .initiative-description{max-width:720px;font-size:17px}
 .story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .story-card{background:#fff;border:1px solid #dde3ec;border-radius:14px;overflow:hidden}

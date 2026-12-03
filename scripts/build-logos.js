@@ -1,6 +1,6 @@
 // Builds the web logo files from the team's source artwork.
 // Usage: node scripts/build-logos.js <compact-mark-image> <full-logo-image>
-// Writes public/images/logo-mark.webp, public/images/logo-full.webp, public/favicon.png, public/srca-icon.png,
+// Writes public/images/logo-mark.webp, public/images/logo-mark-large.webp, public/images/logo-full.webp, public/favicon.png, public/srca-icon.png,
 // and the field app icons (public/icon-192.png, public/icon-512.png).
 // The source art has a white background; near-white pixels become transparent so the logo
 // sits cleanly on the site's off-white header without a visible white box.
@@ -28,6 +28,8 @@ async function main() {
   if (!markSource || !fullSource) throw new Error('Usage: node scripts/build-logos.js <compact-mark-image> <full-logo-image>');
   const mark = await (await transparentWhite(markSource, 512)).png().toBuffer();
   await sharp(mark).resize({ width: 128 }).webp({ quality: 82, alphaQuality: 85 }).toFile(out('images', 'logo-mark.webp'));
+  // Larger copy of the mark for the About page introduction.
+  await sharp(mark).resize({ width: 400 }).webp({ quality: 88, alphaQuality: 100, exact: true }).toFile(out('images', 'logo-mark-large.webp'));
   await sharp(mark).resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toFile(out('favicon.png'));
   // Pages link the tab icon as srca-icon.png: a name no browser had cached for the old leaf icon. favicon.png serves /favicon.ico.
   await sharp(out('favicon.png')).toFile(out('srca-icon.png'));
