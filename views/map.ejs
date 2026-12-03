@@ -23,6 +23,10 @@
     <p class="lead"><%- inlineField("page:impact-intro", "lead", copy['impact-intro'].lead) %></p>
   </section>
 
+  <%# At a glance first, so visitors see the difference SRCA makes before anything else (user testing, Wednesday). %>
+  <%- include('partials/glance', { content }) %>
+
+
   <% if (banner) { %><img<%- edit('photo:impact-banner', 'Impact banner photo') %> class="page-banner" src="<%= banner %>" <% if (banner.startsWith('/assets/')) { %>srcset="/assets/images/impact-banner-800.webp 800w, <%= banner %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= content.photos.impactBanner.alt %>" width="1600" height="700"><% } %>
   <section class="impact-stats" data-play data-duration="1500" aria-label="<%= t('ui-map.s-71c3f2915f8c', "Approved results so far") %>">
     <div><span class="impact-stat-value"><%- tally(sites.length) %></span><span class="impact-stat-label"><%= sites.length === 1 ? 'project or business' : 'projects and businesses' %> <%- ui('ui-map.s-24a87fe420d9', "with approved results") %></span></div>
@@ -82,6 +86,13 @@
     <div class="impact-photos"><% photos.forEach(photo => { %><figure><img src="/media/<%= photo.id %>" alt="<%= photo.alt_text %>" loading="lazy"><figcaption><%= photo.name %></figcaption></figure><% }) %></div>
   </section>
   <% } %>
+
+  <%# The need SRCA works against, moved here from About so About is only about SRCA (user testing, Wednesday). %>
+  <section class="impact-section impact-context" aria-labelledby="impact-context-heading"><div class="section-heading"><div><p class="eyebrow"><%- ui('about.the-solomon-islands', 'THE SOLOMON ISLANDS') %></p><h2 id="impact-context-heading"><%- ui('about.why-this-work-matters', 'Why this work matters.') %></h2></div><p><%- inlineValue("content.country.issues", content.country.issues) %></p></div>
+<div class="stat-band country"><% content.country.stats.forEach(s => { %><article class="stat"><span class="stat-value"><%= s.value %></span><span class="stat-label"><%= s.label %></span></article><% }) %></div>
+<h3 class="timeline-heading"><%- ui('about.a-brief-history', 'A brief history') %></h3>
+<ol class="timeline"><% content.country.history.forEach(h => { %><li><span class="timeline-year"><%= h.year %></span><span><%= h.event %></span></li><% }) %></ol>
+<p class="source-note"><%- ui('ui-about.s-949b2bad4e06', "Sources:") %> <%- inlineValue("content.country.source", content.country.source) %>.</p></section>
 
   <section class="impact-section" aria-labelledby="impact-count-heading">
     <div class="section-heading"><div><p class="eyebrow"><%- ui('impact.how-we-count', 'HOW WE COUNT') %></p><h2 id="impact-count-heading"><%- ui('impact.honest-numbers', 'Honest numbers.') %></h2></div></div>
