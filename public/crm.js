@@ -1,6 +1,8 @@
-(() => {
+// Board behavior (drag and drop, Move forms, Load more). initBoard runs on load and again after the Board/List
+// switch swaps the results in place (public/crm-view.js).
+function initCrmBoard() {
   const region = document.querySelector('#crm-board-region');
-  if (!region) return;
+  if (!region || region.dataset.ready) return;
   const feedback = document.querySelector('#crm-feedback');
   const errorBox = document.querySelector('#crm-error');
   let dragged = null, busy = false, ignoreCardClickUntil = 0;
@@ -129,4 +131,6 @@
     finally { delete link.dataset.loading; link.removeAttribute('aria-disabled'); }
   });
   region.dataset.ready = 'true';
-})();
+}
+window.srcaInitCrmBoard = initCrmBoard;
+initCrmBoard();

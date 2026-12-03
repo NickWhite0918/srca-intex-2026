@@ -72,6 +72,8 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
     res.locals.inlineAsset = file => inlineAsset(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
     // Sentence-case labels for stored slugs (field entry types, support types) so pages never show raw values like "people_served".
+    // CRM stage meanings (src/crm.js) for board columns and every stage menu.
+    res.locals.stageHelp = require('./crm').STAGE_HELP; res.locals.stageOption = status => require('./crm').STAGE_OPTION[status] || status;
     res.locals.slugLabel = value => { const text = String(value || '').replace(/[_-]+/g, ' ').trim(); return text ? text[0].toUpperCase() + text.slice(1) : ''; };
     next();
   });
@@ -95,6 +97,9 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
     if (!event) return res.status(400).json({ error: 'Invalid signature.' });
     try {
       if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') await recordDonation(db, event.data?.object);
+      // Monthly gifts: later monthly charges, failed payments and cancellations (src/recurring-gifts.js).
+      else if (event.type === 'invoice.paid') await require('./recurring-gifts').recordInvoice(db, event.data?.object);
+      else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') await require('./recurring-gifts').updateSubscription(db, event.data?.object, event.type === 'customer.subscription.deleted');
       res.json({ received: true });
     } catch (error) {
       console.error(JSON.stringify({ event: 'stripe.webhook_failed', code: error.code || error.name }));

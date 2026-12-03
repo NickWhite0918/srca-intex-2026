@@ -119,12 +119,12 @@ async function recordDonation(db, session) {
   const paid = session.status === 'complete' && ['paid', 'no_payment_required'].includes(session.payment_status);
   if (!paid || !Number.isInteger(session.amount_total) || session.amount_total <= 0) return null;
   const existing = await db('donations').where({ stripe_session_id: session.id }).first();
-  if (existing) return existing;
+  if (existing) { await startRecurring(db, session, existing); return existing; }
   const email = typeof session.customer_details?.email === 'string' ? session.customer_details.email.trim().toLowerCase().slice(0, 254) : null;
   const name = typeof session.customer_details?.name === 'string' ? session.customer_details.name.trim().slice(0, 120) : null;
   const frequency = session.mode === 'subscription' ? 'monthly' : 'once';
   const amount = `$${(session.amount_total / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-  return db.transaction(async tx => {
+  const donation = await db.transaction(async tx => {
     // Claim the session first: if the webhook and the thank-you page arrive together, only one inserts the
     // gift, and only that one writes the CRM note and audit event.
     const row = { id: crypto.randomUUID(), stripe_session_id: session.id, stripe_reference: session.subscription || session.payment_intent || null, frequency, amount_cents: session.amount_total, currency: (session.currency || 'usd').toLowerCase(), donor_name: name, donor_email: email, livemode: Boolean(session.livemode) , designation: typeof session.metadata?.designation === 'string' && session.metadata.designation.trim() ? session.metadata.designation.trim().slice(0, 120) : null };
@@ -143,6 +143,10 @@ async function recordDonation(db, session) {
     await require('./customer-messages').enqueue(tx,'donation',inserted.id,inserted.contact_id);
     return inserted;
   });
+  await startRecurring(db, session, donation);
+  return donation;
 }
+// A monthly gift starts tracking its Stripe subscription, so later months and cancellations are recorded (src/recurring-gifts.js).
+const startRecurring = (db, session, donation) => require('./recurring-gifts').startFromCheckout(db, session, donation);
 
 module.exports = { createStripe, readGift, recordDonation, SESSION_ID };
