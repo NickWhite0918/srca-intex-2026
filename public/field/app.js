@@ -21,8 +21,11 @@
     const selected=$('#initiative').value;$('#initiative').replaceChildren(new Option('Choose a project or business',''));
     const eligible=(bootstrap?.initiatives||[]).filter(i=>!i.is_demo&&!/^10000000-0000-4000-8000-00000000000[123]$/.test(i.id)&&(business?i.kind==='business':!pillar||i.pillar_id===pillar));
     for(const i of eligible)$('#initiative').append(new Option(i.name,i.id));
-    if(eligible.some(i=>i.id===selected))$('#initiative').value=selected;
-    $('#project-help').textContent=bootstrap&&!eligible.length?'No active SRCA project matches this activity. Ask an administrator to add or activate the real project before recording.':'Only real, active SRCA projects and businesses appear here. Examples are excluded.';
+    if(eligible.length===1)$('#initiative').value=eligible[0].id;
+    else if(eligible.some(i=>i.id===selected))$('#initiative').value=selected;
+    $('#project-choice').hidden=eligible.length<=1;
+    $('#project-help').hidden=!bootstrap||eligible.length>0||(!business&&!kind);
+    $('#project-help').textContent='No active SRCA project matches this activity. Ask an administrator to add or activate the real project before recording.';
   }
   function addPerson() {
     const row = document.createElement('div'); row.className = 'consent-person';
@@ -49,13 +52,14 @@
     for (const { control, message } of errors) {
       const li = document.createElement('li');
       if (control) {
+        const section=control.closest('details.field-attachment');if(section)section.open=true;
         control.setAttribute('aria-invalid', 'true');
         const inline = document.createElement('span'); inline.className = 'field-error';
         inline.id = `${control.id}-error`; inline.dataset.fieldError = control.id; inline.textContent = message;
         control.insertAdjacentElement('afterend', inline);
         control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), inline.id].filter(Boolean).join(' '));
         const link = document.createElement('a'); link.href = `#${control.id}`; link.textContent = message;
-        link.addEventListener('click', event => { event.preventDefault(); control.focus(); }); li.append(link);
+        link.addEventListener('click', event => { event.preventDefault(); if(section)section.open=true; control.focus(); }); li.append(link);
       } else li.textContent = message;
       $('#entry-error-list').append(li);
     }
@@ -70,7 +74,10 @@
       if (!control.validity.valid) errors.push({ control, message: `${control.closest('label')?.childNodes[0]?.textContent.trim() || 'Field'}: ${control.validationMessage}` });
     }
     const initiative = bootstrap?.initiatives.find(i => i.id === $('#initiative').value);
-    if (!initiative && !errors.some(e => e.control === $('#initiative'))) add('#initiative', 'Choose a project or business.');
+    if (!initiative && ($('#entry-type').value==='business_metrics'||$('#activity-kind').value) && !errors.some(e => e.control === $('#initiative'))) {
+      if($('#project-choice').hidden)errors.push({message:'No matching project is available for this activity. Ask an administrator to add or activate one.'});
+      else add('#initiative', 'Choose a project or business.');
+    }
     if ($('#entry-type').value === 'business_metrics' && initiative && initiative.kind !== 'business') add('#initiative', 'Choose a business for a business metrics report.');
     if ($('#entry-type').value==='business_metrics' && $('#report-month').value>$('#entry-date').value.slice(0,7)) add('#report-month','Choose a reporting month on or before the report date.');
     if (!location && !$('#location-reason').value.trim()) add('#location-reason', 'Capture GPS or explain where the work happened.');
@@ -92,6 +99,8 @@
     return errors;
   }
   function renderReadiness() {
+    $('#location-summary').textContent=location?'GPS captured':$('#location-reason').value.trim()?'Location noted':'Add location';
+    const photoCount=$('#photos').files.length;$('#photos-summary').textContent=photoCount?`${photoCount} ${photoCount===1?'photo':'photos'}`:'Optional';
     const panel = $('#entry-readiness');
     if (!panel || !bootstrap || bootstrap.canSubmit === false) return;
     const errors = entryErrors(); panel.replaceChildren();
@@ -214,7 +223,7 @@
       if (body.type === 'business_metrics' && initiative.kind !== 'business') throw new Error('Choose a business for a business metrics report.');
       await q.put({ id, userId: bootstrap.user.id, projectName: initiative.name, body, files, savedAt: Date.now(), uploadedPhotos: [] });
       locallySaved = true;
-      event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; typeFields();
+      event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; $('#gps-section').open=false;$('#photos-section').open=false;typeFields();
       $('#save-feedback').dataset.state = 'success'; $('#save-feedback').dataset.entryId = id;
       $('#save-feedback').textContent = 'Success: entry and photos saved safely on this device. They will sync when connected. You can record another entry now.';
       $('#save-feedback').focus(); notice('Saved safely on this device.'); await renderQueue();
