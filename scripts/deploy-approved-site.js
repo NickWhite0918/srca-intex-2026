@@ -65,19 +65,24 @@ async function freePort() {
   await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
   return port;
 }
-async function stopTunnel(child) {
-  if (!child?.pid || child.exitCode !== null || child.signalCode) return;
+async function stopTunnel(child,ops,sessionId) {
+  let remoteError;
+  if(sessionId){
+    try{await ops.aws('ssm','terminate-session','--session-id',sessionId);}
+    catch(error){if(!error.message.includes('ValidationException'))remoteError=error;}
+  }
+  if (!child?.pid || child.exitCode !== null || child.signalCode) {if(remoteError)throw remoteError;return;}
   const exited = once(child, 'exit');
   child.kill('SIGTERM');
   let timer;
   try {
     const stopped = await Promise.race([exited.then(() => true), new Promise(resolve => { timer = setTimeout(() => resolve(false), 10000); })]);
     if (!stopped) { child.kill('SIGKILL'); await exited; }
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); if(remoteError)throw remoteError; }
 }
 async function migrate(bundle, version, ops, env) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'srca-approved-'));
-  let tunnel, dbEnv;
+  let tunnel, dbEnv, sessionId;
   try {
     const names = (await command('unzip', ['-Z1', bundle])).trim().split(/\r?\n/);
     validateArchive(names, root);
@@ -95,7 +100,8 @@ async function migrate(bundle, version, ops, env) {
     const port = await freePort();
     tunnel = spawn('aws', ['ssm', 'start-session', '--region', region, '--target', instances[0].Id,
       '--document-name', 'AWS-StartPortForwardingSessionToRemoteHost', '--parameters',
-      JSON.stringify({ host: [host], portNumber: ['5432'], localPortNumber: [String(port)] })], { stdio: 'ignore', env: installEnv });
+      JSON.stringify({ host: [host], portNumber: ['5432'], localPortNumber: [String(port)] })], { stdio: ['ignore','pipe','ignore'], env: installEnv });
+    let tunnelOutput='';tunnel.stdout.on('data',data=>{tunnelOutput=(tunnelOutput+data).slice(-4096);sessionId=tunnelOutput.match(/SessionId:\s*([A-Za-z0-9-]+)/)?.[1]||sessionId;});
     // Attach immediately so a missing executable cannot become an unhandled process error.
     let tunnelError; tunnel.on('error', error => { tunnelError = error; });
     assert(tunnel.pid, 'Private database tunnel could not start.');
@@ -131,7 +137,7 @@ async function migrate(bundle, version, ops, env) {
     }
   } finally {
     if (dbEnv) delete dbEnv.DB_PASSWORD;
-    await stopTunnel(tunnel);
+    await stopTunnel(tunnel,ops,sessionId);
     await fs.rm(root, { recursive: true, force: true });
   }
 }
@@ -198,4 +204,4 @@ async function deployApproved(env = process.env, overrides = {}) {
 }
 
 if (require.main === module) deployApproved().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { deployApproved, validateArchive };
+module.exports = { deployApproved, validateArchive, stopTunnel };

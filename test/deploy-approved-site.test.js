@@ -68,3 +68,12 @@ test('bundle extraction rejects absolute and escaping paths', () => {
     assert.throws(() => validateArchive([name], root), /Invalid bundle path/, name);
   }
 });
+
+test('release cleanup terminates its remote session even after the local process exits',async()=>{
+ const calls=[];const child={pid:12345,exitCode:0};
+ const {stopTunnel}=require('../scripts/deploy-approved-site');
+ await stopTunnel(child,{aws:async(...args)=>calls.push(args)},'synthetic-session');
+ assert.deepEqual(calls,[['ssm','terminate-session','--session-id','synthetic-session']]);
+ await stopTunnel(child,{aws:async()=>{throw Error('ValidationException: already closed');}},'synthetic-session');
+ await assert.rejects(stopTunnel(child,{aws:async()=>{throw Error('AccessDenied');}},'synthetic-session'),/AccessDenied/);
+});
