@@ -769,7 +769,7 @@ test('database recovery is visible only to signed-in administrators', async () =
   const adminGuide = await admin.agent.get('/admin/guide').expect(200);
   assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
   const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
-  assert.match(recovery.text, /Recovery setup pending/);
+  assert.match(recovery.text, /Recovery is awaiting setup/);
   assert.doesNotMatch(recovery.text, /Open RDS snapshots in AWS/);
 });
 
@@ -800,9 +800,9 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     await editor.agent.post(`${path}/restore`).type('form').send({ _csrf: editor.token, snapshot, confirm: 'yes' }).expect(403);
     const admin = await login('admin', runtime.app);
     const page = await admin.agent.get(path).expect(200).expect('Cache-Control', 'no-store');
-    assert.match(page.text, /Recent snapshots/);
+    assert.match(page.text, /Recovery points/);
     assert.match(page.text, new RegExp(snapshot));
-    assert.match(page.text, /Review latest recovery point/);
+    assert.match(page.text, /Review latest available time/);
     const review = await admin.agent.get(`${path}/restore`).query({ snapshot }).expect(200);
     assert.match(review.text, /Restore a private copy/);
     assert.equal(calls.length, 0);
@@ -812,8 +812,8 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     await admin.agent.post(`${path}/restore`).type('form').send({ _csrf: admin.token, snapshot, confirm: 'yes' }).expect(303);
     assert.deepEqual(calls.shift(), ['restore', snapshot]);
     const pending = await admin.agent.get(path).expect(200);
-    assert.match(pending.text, /Available/);
-    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest recovery point/);
+    assert.match(pending.text, /available/i);
+    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest available time/);
     const verified = await admin.agent.post(`${path}/verify`).type('form').send({ _csrf: admin.token, target }).expect(200);
     assert.match(verified.text, /1 CRM contacts, 2 inquiries, and 3 field reports/);
     await admin.agent.get(`${path}/remove`).query({ target: 'db-OUTDATED' }).expect(409);
@@ -827,6 +827,56 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     await runtime.sessionStore.close();
   }
 });
+test('live restore dispatch requires the exact confirmed recovery time and a current admin', async () => {
+  const time = '2026-12-03T04:22:00Z';
+  const snapshot = 'rds:srca-example-2026-12-03-04-22';
+  const calls = [], page = '/admin/database-recovery';
+  const runtime = createApp({ config, db, external: offline(),
+    recovery: { status: async () => ({ sourceStatus: 'available', retention: 1,
+      latest: time, snapshots: [{ id: snapshot, createdAt: time, ready: true, type: 'automated' }], target: null }) },
+    liveRecovery: { status: async () => null, start: async (...args) => calls.push(args) },
+  });
+  try {
+    const admin = await login('admin', runtime.app);
+    const preview = await admin.agent.get(`${page}/restore`).query({ snapshot }).expect(200);
+    assert.match(preview.text, /Newer changes may be lost/);
+    assert.match(preview.text, /Restore live database/);
+    await admin.agent.post(`${page}/restore`).type('form').send({
+      _csrf: admin.token, confirm: 'yes', snapshot, confirmed_time: '2026-12-03T04:19:00Z',
+    }).expect(409);
+    assert.equal(calls.length, 0);
+    await admin.agent.post(`${page}/restore`).type('form').send({
+      _csrf: admin.token, confirm: 'yes', snapshot, confirmed_time: time,
+    }).expect(303).expect('Location', `${page}?notice=live`);
+    assert.deepEqual(calls, [['snapshot', snapshot, time]]);
+  } finally { await runtime.sessionStore.close(); }
+});
+
+test('maintenance returns a distinct readiness status and stops requests before sessions and webhooks', async () => {
+  const runtime = createApp({ config: { ...config, databaseRecoveryMaintenance: true }, db, external: offline() });
+  try {
+    await request(runtime.app).get('/readyz').expect(200, { status: 'maintenance' });
+    await request(runtime.app).get('/admin/database-recovery').expect(503);
+    await request(runtime.app).post('/stripe/webhook').send({}).expect(503).expect('Retry-After', '120');
+    await request(runtime.app).post('/api/field/sync').send({}).expect(503);
+  } finally { await runtime.sessionStore.close(); }
+});
+
+test('recovery checks and candidate preparation use the current PostgreSQL schema', async () => {
+  const { Client } = require('pg');
+  const { databaseFingerprint, prepareCandidate } = require('../scripts/live-database-recovery');
+  const client = new Client({ connectionString: connection });
+  await client.connect();
+  try {
+    const state = await databaseFingerprint(client);
+    assert.ok(state.migrations.length);
+    assert.ok(state.protections.consents);
+    assert.ok(state.counters.length);
+    await prepareCandidate(client, state);
+    assert.equal((await databaseFingerprint(client)).protections.consents, state.protections.consents);
+  } finally { await client.end(); }
+});
+
 test('errors use plain wording, link back, and keep a reviewer’s note on the entry', async () => {
   const { agent: admin, token } = await login('admin');
   // A database constraint error (note on a contact that doesn't exist) never shows SQL or internals.

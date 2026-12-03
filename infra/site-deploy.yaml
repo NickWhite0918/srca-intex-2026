@@ -40,6 +40,7 @@ Resources:
                 Action:
                   - elasticbeanstalk:DescribeEnvironments
                   - elasticbeanstalk:DescribeEnvironmentResources
+                  - elasticbeanstalk:DescribeConfigurationSettings
                   - elasticbeanstalk:DescribeApplicationVersions
                   - ec2:DescribeInstanceCreditSpecifications
                   - ec2:DescribeLaunchTemplates
@@ -47,6 +48,7 @@ Resources:
                   - autoscaling:DescribeAutoScalingGroups
                   - cloudformation:ValidateTemplate
                   - rds:DescribeDBSnapshots
+                  - rds:DescribeDBInstances
                 Resource: '*'
                 Condition: {StringEquals: {'aws:RequestedRegion': us-east-2}}
               - Effect: Allow
@@ -96,6 +98,7 @@ Resources:
                 Action: rds:CreateDBSnapshot
                 Resource:
                   - arn:aws:rds:us-east-2:024505387065:db:srca-intex-core-database-pabofhkbdvvi
+                  - arn:aws:rds:us-east-2:024505387065:db:srca-portal-live-*
                   - arn:aws:rds:us-east-2:024505387065:snapshot:srca-pre-site-*
               - Sid: TagSrcaDeploymentBackups
                 Effect: Allow

@@ -1,5 +1,7 @@
 const { LambdaClient, InvokeCommand } = require('@aws-sdk/client-lambda');
 const { Client } = require('pg');
+const crypto = require('node:crypto');
+const { createSiteGithub } = require('./site-github');
 
 const snapshotId = /^(?:rds:)?[a-z0-9][a-z0-9-]{0,254}$/;
 const resourceId = /^db-[A-Z0-9]+$/;
@@ -13,6 +15,8 @@ const messages = {
   capacity: [503, 'AWS could not allocate a recovery copy. Check the project’s RDS capacity or budget.'],
   verification: [503, 'The recovered database could not be verified. Check that the restore is ready and the runtime credentials match that recovery point.'],
   unavailable: [503, 'Database recovery is temporarily unavailable. Refresh to check the status before retrying.'],
+  live_busy: [409, 'A live restore is already queued or running. Check its status before starting another.'],
+  live_unavailable: [503, 'Live recovery could not be started or confirmed. Refresh to check for an existing request before retrying.'],
 };
 
 function recoveryError(code) {
@@ -39,7 +43,7 @@ function createRecovery(config, client = config.databaseRecoveryFunction
     return result;
   }
   return {
-    status: () => invoke({ action: 'status' }),
+    status: () => invoke({ action: 'status', host: config.connection.host }),
     restore: snapshot => invoke({ action: 'restore', snapshot }),
     latest: time => invoke({ action: 'latest', time }),
     remove: target => invoke({ action: 'remove', target }),
@@ -73,4 +77,33 @@ function createRecovery(config, client = config.databaseRecoveryFunction
   };
 }
 
-module.exports = { createRecovery, recoveryError, snapshotId, resourceId, restoreTime };
+function createLiveRecovery(config, github = createSiteGithub(config)) {
+  if (!config.databaseRecoveryLiveEnabled || !github.configured || !config.connection.host) return null;
+  const workflow = '/actions/workflows/database-recovery.yml';
+  async function runs(client) {
+    const { workflow_runs: recent } = await client(`${workflow}/runs?event=workflow_dispatch&branch=main&per_page=10`);
+    return recent;
+  }
+  async function withGithub(action) {
+    try { return await action(await github.client()); }
+    catch (error) { throw error.recoveryError ? error : recoveryError('live_unavailable'); }
+  }
+  return {
+    status: () => withGithub(async client => {
+      const [latest] = await runs(client);
+      return latest ? { status: latest.status, conclusion: latest.conclusion } : null;
+    }),
+    start: (mode, point, time) => withGithub(async client => {
+      if ((await runs(client)).some(run => run.status !== 'completed')) throw recoveryError('live_busy');
+      await client(`${workflow}/dispatches`, {
+        method: 'POST', body: {
+          ref: 'main', inputs: {
+            request_id: crypto.randomUUID(), mode, point, recovery_time: time, source_host: config.connection.host,
+          },
+        },
+      });
+    }),
+  };
+}
+
+module.exports = { createRecovery, createLiveRecovery, recoveryError, snapshotId, resourceId, restoreTime };

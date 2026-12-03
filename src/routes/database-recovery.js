@@ -4,16 +4,18 @@ const { recoveryError, snapshotId, resourceId, restoreTime } = require('../datab
 const page = '/admin/database-recovery';
 const admin = requireRole('admin');
 const notices = new Map([
+  ['live', 'Live recovery requested. Refresh this page to check progress. Sign in again after the switch.'],
   ['restoring', 'Restore requested. The recovered database can take several minutes to become available.'],
   ['removing', 'Removal requested. Refresh to see when AWS has removed the recovery copy.'],
 ]);
 
-function mountDatabaseRecovery(app, { db, recovery }) {
+function mountDatabaseRecovery(app, { db, recovery, liveRecovery }) {
   function render(res, data = {}) {
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
       .render('admin/database-recovery', {
         title: 'Database backup & restore', enabled: Boolean(recovery),
-        state: null, confirmation: null, error: null, notice: null, verified: null, ...data,
+        state: null, confirmation: null, error: null, notice: null, verified: null,
+        liveEnabled: Boolean(liveRecovery), liveStatus: null, ...data,
       });
   }
 
@@ -23,7 +25,9 @@ function mountDatabaseRecovery(app, { db, recovery }) {
         if (action) res.status(503);
         return render(res);
       }
-      const state = await recovery.status();
+      const [state, liveStatus] = await Promise.all([
+        recovery.status(), liveRecovery?.status().catch(() => ({ status: 'unavailable' })),
+      ]);
       let confirmation = null;
       if (action === 'restore' || action === 'latest') {
         const recoveryTime = action === 'restore'
@@ -31,14 +35,15 @@ function mountDatabaseRecovery(app, { db, recovery }) {
           : state.latest;
         if (!recoveryTime) throw recoveryError('snapshot_unavailable');
         if (state.target) throw recoveryError('restore_exists');
-        confirmation = { action, value: action === 'latest' ? recoveryTime : value, label: recoveryTime };
+        confirmation = { action, value: action === 'latest' ? recoveryTime : value, label: recoveryTime,
+          newer: state.latest && state.latest > recoveryTime, shownAt: new Date().toISOString() };
       }
       if (action === 'remove') {
         if (!state.target || typeof value !== 'string' || state.target.resource !== value) throw recoveryError('target_changed');
         if (!state.target.removable) throw recoveryError('target_busy');
         confirmation = { action, value, label: state.target.snapshot };
       }
-      render(res, { state, confirmation, notice: notices.get(req.query.notice) });
+      render(res, { state, confirmation, liveStatus, notice: notices.get(req.query.notice) });
     } catch (error) {
       if (!error.recoveryError) throw error;
       render(res.status(error.status), { error: error.message });
@@ -72,6 +77,17 @@ function mountDatabaseRecovery(app, { db, recovery }) {
         const value = field ? req.body?.[field] : null;
         if ((pattern && (typeof value !== 'string' || !pattern.test(value))) || req.body.confirm !== 'yes') {
           throw recoveryError('invalid');
+        }
+        if (liveRecovery && ['restore', 'latest'].includes(action)) {
+          const state = await recovery.status();
+          if (state.target) throw recoveryError('restore_exists');
+          const selectedTime = action === 'restore'
+            ? state.snapshots.find(item => item.id === value && item.ready)?.createdAt
+            : state.latest && value <= state.latest && value;
+          if (!selectedTime || selectedTime !== req.body.confirmed_time) throw recoveryError('snapshot_unavailable');
+          await audit(db, req.user.id, 'database_recovery.live_requested', 'database_recovery', value, { recovery_time: selectedTime });
+          await liveRecovery.start(action === 'restore' ? 'snapshot' : 'time', value, selectedTime);
+          return res.redirect(303, `${page}?notice=live`);
         }
         // Record intent before dispatch. A timed-out response can still have started the AWS operation.
         await audit(db, req.user.id, `database_recovery.${action}_requested`, 'database_recovery', value);

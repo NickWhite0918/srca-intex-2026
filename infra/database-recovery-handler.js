@@ -10,7 +10,7 @@ function createHandler({ send, source, target, subnet, securityGroup, now = () =
     'storage-full',
   ]);
   const denied = (code) => ({ ok: false, code });
-  const timestamp = (value) => (value ? new Date(value).toISOString().replace('.000Z', 'Z') : null);
+  const timestamp = (value) => (value ? new Date(value).toISOString().replace(/\.\d{3}Z$/, 'Z') : null);
   const tagsOf = (instance) =>
     Object.fromEntries((instance.TagList || []).map((tag) => [tag.Key, tag.Value]));
   const managed = (instance) => tagsOf(instance).SRCARecoverySource === source;
@@ -22,27 +22,27 @@ function createHandler({ send, source, target, subnet, securityGroup, now = () =
       throw error;
     }
   }
-  function eligible(item) {
+  function eligible(item, identifier = source) {
     const name = item.DBSnapshotIdentifier || '';
     return (
-      item.DBInstanceIdentifier === source &&
+      item.DBInstanceIdentifier === identifier &&
       item.Engine === 'postgres' &&
       item.Encrypted === true &&
-      ((item.SnapshotType === 'automated' && name.startsWith(`rds:${source}-`)) ||
+      ((item.SnapshotType === 'automated' && name.startsWith(`rds:${identifier}-`)) ||
         (item.SnapshotType === 'manual' && name.startsWith('srca-pre-')))
     );
   }
-  async function snapshots() {
+  async function snapshots(identifier) {
     const items = [];
     let Marker;
     do {
       const page = await send('DescribeDBSnapshots', {
-        DBInstanceIdentifier: source,
+        DBInstanceIdentifier: identifier,
         IncludeShared: false,
         IncludePublic: false,
         ...(Marker ? { Marker } : {}),
       });
-      items.push(...page.DBSnapshots.filter((item) => eligible(item) && item.SnapshotCreateTime));
+      items.push(...page.DBSnapshots.filter((item) => eligible(item, identifier) && item.SnapshotCreateTime));
       Marker = page.Marker;
     } while (Marker);
     return items
@@ -55,15 +55,35 @@ function createHandler({ send, source, target, subnet, securityGroup, now = () =
         ready: item.Status === 'available',
       }));
   }
-  async function status() {
-    const copy = await instance(target),
-      origin = await instance(source);
+  async function status(host) {
+    let identifier = source;
+    let origin = await instance(source);
+    if (host && origin?.Endpoint?.Address !== host) {
+      if (typeof host !== 'string' || !/^srca-portal-live-[a-f0-9]{24}\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/.test(host))
+        return denied('invalid');
+      identifier = host.split('.')[0];
+      origin = await instance(identifier);
+      if (!origin || tagsOf(origin).SRCARecoveryRoot !== source || origin.Endpoint?.Address !== host)
+        return denied('invalid');
+    }
+    const copy = await instance(target);
     const tags = copy ? tagsOf(copy) : {};
+    let events = [];
+    try {
+      const result = await send('DescribeEvents', {
+        SourceIdentifier: identifier, SourceType: 'db-instance', Duration: 10080, EventCategories: ['failure', 'failover'],
+      });
+      events = (result.Events || []).filter(event => event.Date).map(event => ({
+        type: event.EventCategories?.includes('failover') ? 'Failover' : 'Failure', time: timestamp(event.Date),
+      })).sort((a, b) => b.time.localeCompare(a.time)).slice(0, 5);
+    } catch { /* The snapshot list remains usable if event history is unavailable. */ }
     return {
       ok: true,
       latest: timestamp(origin?.LatestRestorableTime),
       retention: origin?.BackupRetentionPeriod,
-      snapshots: await snapshots(),
+      sourceStatus: origin?.DBInstanceStatus,
+      events,
+      snapshots: await snapshots(identifier),
       target: copy
         ? {
             resource: managed(copy) ? copy.DbiResourceId : null,
@@ -173,7 +193,7 @@ function createHandler({ send, source, target, subnet, securityGroup, now = () =
       return denied('invalid');
     const action = event.action;
     try {
-      if (action === 'status') return await status();
+      if (action === 'status') return await status(event.host);
       if (['restore', 'latest'].includes(action)) return await restore(event, action);
       if (action === 'remove') return await remove(event);
       return denied('invalid');

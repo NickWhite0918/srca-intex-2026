@@ -1,94 +1,120 @@
 <%- include('../partials/header') %>
-<div class="compact-heading">
-  <div>
-    <p class="eyebrow"><%- ui("ui-admin-database-recovery.s-4b42c6690ebe","Administration") %></p>
-    <h1><%- ui("ui-admin-database-recovery.s-ebb8372d29b3","Database backup & restore") %></h1>
-    <p><%- ui("ui-admin-database-recovery.s-0de05c2a2b2b","View automatic backups and recover a private database copy for an incident or a restore check.") %></p>
-  </div>
-  <a href="/admin/guide"><%- ui("ui-admin-database-recovery.s-25e2cf52e377","Back to Guide & settings") %></a>
-</div>
+<%
+  const formatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  const utcTime = value => Number.isFinite(Date.parse(value)) ? formatter.format(new Date(value)) + ' UTC' : 'Unavailable';
+%>
+<div class="recovery-page">
+  <header class="recovery-heading">
+    <div><p class="eyebrow"><%- ui('ui-admin-database-recovery.s-4b42c6690ebe', 'Administration') %></p><h1><%- ui('ui-admin-database-recovery.s-ebb8372d29b3', 'Database backup & restore') %></h1></div>
+    <a href="/admin/guide"><%- ui('ui-admin-database-recovery.s-25e2cf52e377', 'Back to Guide & settings') %></a>
+  </header>
 
-<p class="muted"><%- ui("ui-admin-database-recovery.s-760de90638ff","The approved rehearsal allows one private 20 GB micro instance, up to $1 extra and six hours. The operator must remove it within that window; the page does not stop RDS billing automatically.") %></p>
-<% if (error) { %><p class="error" role="alert"><%= error %> <a href="/admin/database-recovery"><%- ui("ui-admin-database-recovery.s-62e149a720f7","Refresh recovery status") %></a></p><% } %>
-<% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
-<% if (!enabled) { %>
-  <section class="compact-panel">
-    <h2><%- ui("ui-admin-database-recovery.s-438d0864ae80","Recovery setup pending") %></h2>
-    <p><%- ui("ui-admin-database-recovery.s-0d700fb3e2df","An infrastructure administrator needs to connect the recovery service for this environment.") %></p>
-  </section>
-<% } else if (confirmation) { %>
-  <% const removing = confirmation.action === 'remove'; %>
-  <section class="compact-panel" aria-labelledby="confirmation-heading">
-    <h2 id="confirmation-heading"><%= removing ? 'Remove recovered copy?' : 'Restore a private copy?' %></h2>
-    <p><%- ui("ui-admin-database-recovery.s-ae35a0d3c1ff","Recovery point ") %><strong><%= confirmation.label %></strong></p>
-    <p><%= removing
-      ? 'This permanently removes the temporary instance. The source database and its own backups remain available.'
-      : 'This starts a separate encrypted RDS instance with additional AWS charges. The live site will keep using its current database.' %></p>
-    <form method="post" action="/admin/database-recovery/<%= confirmation.action %>">
-      <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <input type="hidden" name="<%= { remove: 'target', restore: 'snapshot', latest: 'time' }[confirmation.action] %>" value="<%= confirmation.value %>">
-      <label class="check"><input type="checkbox" name="confirm" value="yes" required> <%= removing ? 'I confirm removal of this temporary copy.' : 'I confirm the recovery point and the cost of a temporary instance.' %></label>
-      <button class="button"><%= removing ? 'Remove recovered copy' : 'Start restore' %></button>
-      <a href="/admin/database-recovery"><%- ui("ui-admin-database-recovery.s-19766ed6ccb2","Cancel") %></a>
-    </form>
-  </section>
-<% } else if (state) { %>
-  <section class="compact-panel" aria-labelledby="recovery-copy">
-    <div class="compact-heading">
-      <h2 id="recovery-copy"><%- ui("ui-admin-database-recovery.s-2752f5179f63","Recovered database") %></h2>
-      <a href="/admin/database-recovery"><%- ui("ui-admin-database-recovery.s-442c4b893915","Refresh status") %></a>
-    </div>
+  <% if (error) { %><div class="recovery-alert" role="alert"><p><%= error %></p><a href="/admin/database-recovery">Check recovery status</a></div><% } %>
+  <% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
+  <% if (!enabled) { %>
+    <section class="recovery-panel"><h2>Recovery is awaiting setup</h2><p>An infrastructure administrator needs to connect this environment to the recovery service.</p></section>
+  <% } else if (confirmation) { %>
+    <% const removing = confirmation.action === 'remove'; const live = liveEnabled && !removing; %>
+    <section class="recovery-panel recovery-confirm" aria-labelledby="confirmation-heading">
+      <h2 id="confirmation-heading"><%= removing ? 'Remove the recovery copy' : live ? 'Restore the live database' : 'Restore a private copy' %></h2>
+      <div class="recovery-datum"><span>Selected recovery point</span><strong><%= utcTime(confirmation.label) %></strong></div>
+      <% if (live) {
+        const minutes = Math.max(0, Math.ceil((Date.parse(confirmation.shownAt) - Date.parse(confirmation.label)) / 60000));
+        const days = Math.floor(minutes / 1440);
+        const hours = Math.floor(minutes % 1440 / 60);
+        const duration = [days && (days + (days === 1 ? ' day' : ' days')), hours && (hours + (hours === 1 ? ' hour' : ' hours')), (minutes % 60) && (minutes % 60 + ' min')].filter(Boolean).join(' ') || 'Less than 1 min';
+      %>
+        <div class="recovery-alert">
+          <strong>Newer changes may be lost</strong>
+          <p><b><%= duration %></b> of changes are potentially affected as of this review. Changes made while recovery runs may also be affected. The exact number of records is unknown.</p>
+          <% if (confirmation.newer) { %><a href="/admin/database-recovery/latest">Review a more recent recovery point</a><% } %>
+        </div>
+        <p>AWS creates a replacement database, verifies it and switches the live site if the checks pass. The site briefly enters maintenance. The previous database is retained for reconciliation, and the replacement incurs instance charges.</p>
+      <% } else if (removing) { %>
+        <p>The temporary instance is permanently removed. The source database and its backups are preserved.</p>
+      <% } else { %>
+        <p>AWS creates a private recovery copy with additional instance charges. The live site will continue to use its current database.</p>
+      <% } %>
+      <form method="post" action="/admin/database-recovery/<%= confirmation.action %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="<%= { remove: 'target', restore: 'snapshot', latest: 'time' }[confirmation.action] %>" value="<%= confirmation.value %>">
+        <input type="hidden" name="confirmed_time" value="<%= confirmation.label %>">
+        <label class="recovery-ack">
+          <input type="checkbox" name="confirm" value="yes" required>
+          <span><strong><%= live ? 'I acknowledge the potential data loss' : removing ? 'I confirm removal of the temporary copy' : 'I confirm the recovery point and instance charges' %></strong>
+          <% if (live) { %><small>I’ve reviewed the recovery point and understand that newer changes may be missing from the live site.</small><% } %></span>
+        </label>
+        <div class="recovery-actions">
+          <button class="button <%= live || removing ? 'recovery-danger-button' : '' %>" type="submit"><%= live ? 'Restore live database' : removing ? 'Remove recovery copy' : 'Start private restore' %></button>
+          <a href="/admin/database-recovery">Cancel</a>
+        </div>
+      </form>
+    </section>
+  <% } else if (state) { %>
+    <% const running = liveStatus && !['completed', 'unavailable'].includes(liveStatus.status); %>
+    <section class="recovery-overview" aria-label="Database overview">
+      <div class="recovery-datum"><span>Current RDS status</span><strong><%= state.sourceStatus ? state.sourceStatus.replaceAll('-', ' ') : 'Unavailable' %></strong></div>
+      <div class="recovery-datum"><span>Latest recoverable time</span><strong><%= utcTime(state.latest) %></strong></div>
+      <div class="recovery-datum"><span>Automatic backup retention</span><strong><%= state.retention > 0 ? state.retention + (state.retention === 1 ? ' day' : ' days') : 'Unavailable' %></strong></div>
+    </section>
+    <% if (liveStatus) { %>
+      <p class="notice" role="status"><%= running ? 'A live recovery is queued or running.' : liveStatus.status === 'unavailable' ? 'Live recovery status is unavailable.' : liveStatus.conclusion === 'success' ? 'The last live recovery completed.' : 'The last live recovery did not complete. Check the status before retrying.' %> <a href="/admin/database-recovery">Check recovery status</a></p>
+    <% } %>
+    <% if (state.events?.length) { %>
+      <details class="recovery-panel recovery-events">
+        <summary><span>Recent database incidents</span><span class="recovery-event-count"><%= state.events.length %> <%= state.events.length === 1 ? 'event' : 'events' %></span></summary>
+        <p class="recovery-event-note">Recent AWS events. A switchover can briefly interrupt connections.</p>
+        <ul class="recovery-event-list" role="list">
+          <% for (const event of state.events) { const switched = event.type === 'Failover'; %>
+            <li class="recovery-event">
+              <span class="recovery-chip <%= switched ? 'recovery-event-switch' : 'recovery-event-failure' %>"><%= switched ? 'Switchover' : 'Failure' %></span>
+              <p><strong><%= switched ? 'Standby database switchover' : 'Database failure reported' %></strong><small><%= switched ? 'May occur during maintenance or after a failure.' : 'AWS reported a database issue. Outage duration is unknown.' %></small></p>
+              <time datetime="<%= event.time %>"><%= utcTime(event.time) %></time>
+            </li>
+          <% } %>
+        </ul>
+      </details>
+    <% } %>
     <% if (state.target) { %>
-      <dl>
-        <% if(state.target.expiresAt){ %><dt><%- ui("ui-admin-database-recovery.s-49a88abe8519","Cleanup deadline") %></dt><dd><%= state.target.expiresAt %> · operator removal required</dd><% } %><dt><%- ui("ui-admin-database-recovery.s-920e413c7d41","Status") %></dt><dd><%= state.target.status === 'available' ? 'Available' : state.target.status.replaceAll('-', ' ') %></dd>
-        <% if (state.target.snapshot) { %><dt><%- ui("ui-admin-database-recovery.s-f62ce57b485b","Recovery point") %></dt><dd><%= state.target.snapshot %></dd><% } %>
-      </dl>
-      <% if (state.target.status === 'available' && state.target.endpoint) { %>
-        <form method="post" action="/admin/database-recovery/verify">
-          <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <input type="hidden" name="target" value="<%= state.target.resource %>">
-          <button class="button small"><%- ui("ui-admin-database-recovery.s-6768a107e8eb","Verify recovered data") %></button>
-        </form>
-      <% } %>
-      <% if (verified) { %>
-        <p role="status"><%- ui("ui-admin-database-recovery.s-da645ec48469","Recovered database checked. ") %><%= verified.contacts %> CRM contacts, <%= verified.inquiries %> inquiries, and <%= verified.reports %> field reports.</p>
-      <% } %>
-      <% if (state.target.removable) { %>
-        <a href="/admin/database-recovery/remove?target=<%= encodeURIComponent(state.target.resource) %>"><%- ui("ui-admin-database-recovery.s-eea4e9603b26","Review removal") %></a>
-      <% } %>
-      <p><%- ui("ui-admin-database-recovery.s-ce9edeb639ae","One recovery copy can exist at a time. Remove the copy when the team is done with it to stop its instance charges.") %></p>
-    <% } else { %>
-      <p><%- ui("ui-admin-database-recovery.s-9813a0011212","No recovery copy is running.") %></p>
+      <section class="recovery-panel" aria-labelledby="recovery-copy">
+        <div class="recovery-section-heading"><h2 id="recovery-copy">Private recovery copy</h2><a href="/admin/database-recovery">Check recovery status</a></div>
+        <p><%= state.target.status.replaceAll('-', ' ') %><% if (state.target.snapshot) { %> · <%= utcTime(state.target.snapshot) %><% } %></p>
+        <% if (state.target.expiresAt) { %><p>Cleanup deadline <strong><%= utcTime(state.target.expiresAt) %></strong>. Remove the copy when finished to stop charges.</p><% } %>
+        <% if (state.target.status === 'available' && state.target.endpoint) { %>
+          <form method="post" action="/admin/database-recovery/verify">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="target" value="<%= state.target.resource %>">
+            <button class="button small" type="submit">Verify recovered data</button>
+          </form>
+        <% } %>
+        <% if (verified) { %><p role="status"><%= verified.contacts %> CRM contacts, <%= verified.inquiries %> inquiries, and <%= verified.reports %> field reports.</p><% } %>
+        <% if (state.target.removable) { %><p><a href="/admin/database-recovery/remove?target=<%= encodeURIComponent(state.target.resource) %>">Review removal</a></p><% } %>
+      </section>
     <% } %>
-  </section>
-  <section class="compact-panel" aria-labelledby="backup-heading">
-    <h2 id="backup-heading"><%- ui("ui-admin-database-recovery.s-bb208ce8af5a","Recent snapshots") %></h2>
-    <% if (state.retention > 0) { %>
-      <p><%- ui("ui-admin-database-recovery.s-5ea31a8a9895","RDS makes daily automated backups and keeps them for ") %><%= state.retention %> <%= state.retention === 1 ? 'day' : 'days' %>.</p>
-    <% } else { %><p><%- ui("ui-admin-database-recovery.s-3d88050ecf85","The source database does not currently report active automated backup retention.") %></p><% } %>
-    <% if (state.latest) { %>
-      <p><%- ui("ui-admin-database-recovery.s-eac5ae617915","Latest recoverable time ") %><strong><%= state.latest %></strong></p>
-      <% if (!state.target) { %><p><a class="button small" href="/admin/database-recovery/latest"><%- ui("ui-admin-database-recovery.s-38aac1c6c74b","Review latest recovery point") %></a></p><% } %>
-    <% } %>
-    <% if (state.snapshots.length === 0) { %><p><%- ui("ui-admin-database-recovery.s-7738a2b43d37","No eligible snapshots are available to list.") %></p><% } else { %>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col"><%- ui("ui-admin-database-recovery.s-a40311149e2d","Snapshot (UTC)") %></th><th scope="col"><%- ui("ui-admin-database-recovery.s-baaddf70fb5d","Type") %></th><th scope="col"><%- ui("ui-admin-database-recovery.s-920e413c7d41","Status") %></th><th scope="col"><%- ui("ui-admin-database-recovery.s-64cff1319d2f","Action") %></th></tr></thead>
-          <tbody>
-            <% for (const item of state.snapshots) { %>
+    <section class="recovery-panel" aria-labelledby="backup-heading">
+      <div class="recovery-section-heading">
+        <h2 id="backup-heading">Recovery points</h2>
+        <% if (state.latest && !state.target && !running) { %><a class="button small secondary" href="/admin/database-recovery/latest">Review latest available time</a><% } %>
+      </div>
+      <% if (!liveEnabled) { %><p>Live recovery is awaiting setup. Restore actions create a private copy.</p><% } %>
+      <% if (!state.snapshots.length) { %><p>No eligible snapshots are available.</p><% } else { %>
+        <div class="table-wrap recovery-table">
+          <table>
+            <thead><tr><th scope="col">Snapshot (UTC)</th><th scope="col">Type</th><th scope="col">Backup status</th><th scope="col">Action</th></tr></thead>
+            <tbody><% for (const item of state.snapshots) { %>
               <tr>
-                <td><time datetime="<%= item.createdAt %>"><%= item.createdAt %></time><br><small><%= item.id %></small></td>
+                <td><time datetime="<%= item.createdAt %>"><%= utcTime(item.createdAt) %></time><small><%= item.id %></small></td>
                 <td><%= item.type === 'automated' ? 'Automatic' : 'Pre-release' %></td>
-                <td><%= item.ready ? 'Available' : 'Pending' %></td>
-                <td><% if (item.ready && !state.target) { %>
-                  <a href="/admin/database-recovery/restore?snapshot=<%= encodeURIComponent(item.id) %>" aria-label="Review restore from <%= item.createdAt %>"><%- ui("ui-admin-database-recovery.s-a76e13b98392","Restore") %></a>
+                <td><span class="recovery-chip <%= item.ready ? 'is-ready' : '' %>"><%= item.ready ? 'Available' : 'Pending' %></span></td>
+                <td><% if (item.ready && !state.target && !running) { %>
+                  <a class="button small secondary" href="/admin/database-recovery/restore?snapshot=<%= encodeURIComponent(item.id) %>" aria-label="Review restore from <%= item.createdAt %>">Restore</a>
                 <% } else { %>—<% } %></td>
               </tr>
-            <% } %>
-          </tbody>
-        </table>
-      </div>
-    <% } %>
-  </section>
-<% } %>
+            <% } %></tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+  <% } %>
+</div>
 <%- include('../partials/footer') %>
