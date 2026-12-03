@@ -5,14 +5,16 @@
  * Without JavaScript, or with reduced motion, the effects don't run and pages show their finished,
  * static layout (CSS defaults --p to 1 and only applies start states under html.motion).
  *
- *   [data-pin]      Tall wrapper whose first child is a sticky stage. --p runs 0→1 while pinned.
- *   [data-scrub]    Ordinary block. --p runs 0→1 as it moves from data-start (default 0.85) to
- *                   data-end (default 0.5) of the viewport height.
+ * Nothing is tied to scrolling: every animation plays on its own (over data-duration ms) once it comes into view,
+ * so people who already know a page can scroll straight past without waiting on it.
+ *   [data-pin]      A story scene (its first child is the stage). Plays --p from 0 to 1 (default 2200 ms).
+ *   [data-scrub]    Plays --p from 0 to 1 (default 1800 ms); used for text that lights up word by word.
  *   [data-words]    Splits its text into words that light up one by one (use with data-scrub).
- *   [data-play]     Plays --p from 0 to 1 on its own (data-duration ms) the first time it comes into view.
+ *   [data-play]     Plays --p from 0 to 1 on its own (data-duration ms, default 1400).
+ *   [data-after-scroll] On a pin or player: waits for the visitor's first scroll on the page before playing.
  *   [data-tally]    A number inside a pin, scrub or play block that counts up with that block's progress.
  *   [data-chapters] Nav of #links; each link gets --p for its section and aria-current when active.
- *   [data-appear]   Gets .is-in once, when it first comes into view.
+ *   [data-appear]   Gets .is-in once, when it first comes into view (so do the Home page's .reveal sections).
  *   [data-compare]  Before/after photo pair; its [data-compare-range] slider moves the divider.
  */
 (() => {
@@ -62,24 +64,13 @@
     item.counts.forEach(c => { c.element.textContent = c.prefix + Math.round(c.to * p).toLocaleString('en-US') + c.suffix; });
   }
 
-  const pins = all('[data-pin]').map(element => ({ element, stage: element.firstElementChild, counts: tallies(element), p: -1 }));
-  const scrubs = all('[data-scrub]').map(element => ({ element, start: Number(element.dataset.start || 0.85), end: Number(element.dataset.end || 0.5), counts: tallies(element), p: -1 }));
   const nav = document.querySelector('[data-chapters]');
   const chapters = nav ? all('a[href^="#"]', nav).map(link => ({ link, section: document.getElementById(link.hash.slice(1)) })).filter(c => c.section) : [];
 
+  // The chapter nav still follows the reader's place on the page; that is navigation, not an animation.
   function update() {
     ticking = false;
     const height = window.innerHeight;
-    pins.forEach(pin => {
-      const box = pin.element.getBoundingClientRect();
-      if (box.bottom < -height || box.top > height * 2) return;
-      const travel = pin.element.offsetHeight - pin.stage.offsetHeight;
-      setProgress(pin, travel > 0 ? clamp(-box.top / travel) : 1);
-    });
-    scrubs.forEach(scrub => {
-      const top = scrub.element.getBoundingClientRect().top;
-      setProgress(scrub, clamp((scrub.start * height - top) / ((scrub.start - scrub.end) * height)));
-    });
     let active = null;
     chapters.forEach(chapter => {
       const box = chapter.section.getBoundingClientRect();
@@ -101,7 +92,7 @@
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   function play(item) {
     const { element } = item;
-    const duration = Number(element.dataset.duration || 1400);
+    const duration = Number(element.dataset.duration || ('pin' in element.dataset ? 2200 : 'scrub' in element.dataset ? 1800 : 1400));
     const started = performance.now();
     item.running = true;
     const frame = now => {
@@ -115,26 +106,35 @@
   }
 
   // Read each player's target numbers once, before resetting them to zero.
-  const players = all('[data-play]').map(element => ({ element, counts: tallies(element), p: -1 }));
-  const appear = all('[data-appear]');
+  const players = all('[data-play],[data-pin],[data-scrub]').map(element => ({ element, counts: tallies(element), p: -1 }));
+  const appear = all('[data-appear],.reveal,.pillar-panel-copy,.pillar-panel-media');
   if ('IntersectionObserver' in window) {
-    // Reset players to their start state now, then play each one once it is a third of the way into view.
-    // Players start empty and fill once they are well inside the viewport, so the reader sees it happen.
-    // They reset when scrolled fully out of view, so coming back to them plays the fill again.
+    // Reset players to their start state now, then play each one once it is well inside the viewport, so the reader
+    // sees it happen. Each plays once per visit and then stays finished, so scrolling back never makes anyone wait.
     players.forEach(item => setProgress(item, 0));
+    // Scenes marked data-after-scroll wait (in their start state) until the visitor first scrolls, then play if in view.
+    let scrolled = window.scrollY > 0;
+    const firstScroll = () => {
+      if (scrolled) return;
+      scrolled = true;
+      players.filter(item => item.waiting && !item.playing).forEach(item => { item.waiting = false; item.playing = true; playObserver.unobserve(item.element); play(item); });
+    };
+    ['scroll', 'wheel', 'touchmove'].forEach(type => window.addEventListener(type, firstScroll, { passive: true, once: true }));
+    window.addEventListener('keydown', event => { if (['ArrowDown', 'PageDown', ' ', 'End'].includes(event.key)) firstScroll(); });
     const playObserver = new IntersectionObserver(entries => entries.forEach(entry => {
       const player = players.find(item => item.element === entry.target);
       // Tall blocks on phones may never be 60% visible, so half a screen of them showing also counts.
       const wellInView = entry.intersectionRatio >= 0.6 || (entry.rootBounds && entry.intersectionRect.height >= entry.rootBounds.height * 0.5);
-      if (wellInView && !player.playing) { player.playing = true; play(player); }
-      else if (!entry.isIntersecting && player.playing && !player.running) { player.playing = false; setProgress(player, 0); }
+      if (!wellInView || player.playing) return;
+      if ('afterScroll' in player.element.dataset && !scrolled) { player.waiting = true; return; }
+      player.playing = true; playObserver.unobserve(player.element); play(player);
     }), { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1], rootMargin: '0px 0px -8% 0px' });
     players.forEach(item => playObserver.observe(item.element));
     const appearObserver = new IntersectionObserver(entries => entries.forEach(entry => {
       if (!entry.isIntersecting) return;
       appearObserver.unobserve(entry.target);
       entry.target.classList.add('is-in');
-    }), { threshold: 0.3 });
+    }), { threshold: 0, rootMargin: '0px 0px -12% 0px' });
     appear.forEach(element => appearObserver.observe(element));
-  } else appear.forEach(element => element.classList.add('is-in'));
+  } else { appear.forEach(element => element.classList.add('is-in')); players.forEach(item => setProgress(item, 1)); }
 })();
