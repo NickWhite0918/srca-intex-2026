@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <%
   const c = conflict.candidate;
-  const kind = t => (t || '').replaceAll('_', ' ');
+  const kind = t => slugLabel(t);
   const num = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('en-US');
   const where = (lat, reason) => lat !== null && lat !== undefined ? 'GPS location recorded' : `No GPS: ${reason || 'no reason given'}`;
   const day = value => value ? formatDate(typeof value === 'string' && value.length === 10 ? `${value}T12:00:00Z` : value) : '—';

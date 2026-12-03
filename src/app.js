@@ -70,6 +70,8 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
     inlineCopy.install(res.locals);
     res.locals.inlineAsset = file => inlineAsset(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
+    // Sentence-case labels for stored slugs (field entry types, support types) so pages never show raw values like "people_served".
+    res.locals.slugLabel = value => { const text = String(value || '').replace(/[_-]+/g, ' ').trim(); return text ? text[0].toUpperCase() + text.slice(1) : ''; };
     next();
   });
   app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'frame-src': ["'self'", 'https://www.openstreetmap.org'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));

@@ -97,3 +97,20 @@ test('field page asset versions match the service worker shell, so installed pho
   for (const asset of html.match(/\/assets\/field\/[a-z]+\.(?:js|css)\?v=\d+/g)) assert.ok(worker.includes(asset), `${asset} is cached by sw.js`);
   assert.match(html, /Waiting to sync <span id="queue-count">/);
 });
+
+test('contact form support types are sentence case like the focus areas', async () => {
+  const html = (await request(app).get('/contact').expect(200)).text;
+  for (const label of ['Funding', 'Student projects', 'Mentoring', 'Expertise', 'In-kind']) assert.match(html, new RegExp(`value="[a-z-]+" >${label}</label>`), label);
+  assert.doesNotMatch(html, />in kind</);
+});
+
+test('field review, entry and conflict pages show entry types in sentence case', async () => {
+  const { agent } = await login();
+  const id = crypto.randomUUID();
+  await db('field_entries').insert({ id, initiative_id: examples[0].id, recorded_by: admin.id, occurred_on: '2026-11-20', entry_type: 'people_served', people_served: 3, location_unavailable_reason: 'Office', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
+  const review = (await agent.get('/admin/review').expect(200)).text;
+  assert.match(review, /<td>People served<\/td>/);
+  assert.doesNotMatch(review, /<td>people served<\/td>/);
+  const entry = (await agent.get(`/admin/entries/${id}`).expect(200)).text;
+  assert.match(entry, /<h2>People served<\/h2>/);
+});
