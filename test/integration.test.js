@@ -32,8 +32,8 @@ const inquiryInput = (extra = {}) => ({ email: 'repeat-crm@example.test', name: 
   country: 'Solomon Islands', message: 'A synthetic inquiry.', consent: 'yes', pillars: ['education'],
   support_types: ['expertise'], source_page: '/contact', ...extra });
 const entry = (extra = {}) => ({ id: crypto.randomUUID(), initiativeId: examples[0].id, type: 'people_served', date: '2026-11-29', peopleServed: 7, latitude: -9.43, longitude: 159.95, note: 'Private testing note', photos: [], consents: [], ...extra });
-async function login(role = 'admin') {
-  const user = users[role], agent = request.agent(app);
+async function login(role = 'admin', runtime = app) {
+  const user = users[role], agent = request.agent(runtime);
   const page = await agent.get('/login').expect(200);
   await agent.post('/login').type('form').send({ _csrf: csrf(page.text), email: user.email, password }).expect(302);
   const mfa = await agent.get('/login/mfa').expect(200);
@@ -767,8 +767,63 @@ test('database recovery is visible only to signed-in administrators', async () =
   const adminGuide = await admin.agent.get('/admin/guide').expect(200);
   assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
   const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
-  assert.match(recovery.text, /Open RDS snapshots in AWS/);
-  assert.match(recovery.text, /metric_observation/);
+  assert.match(recovery.text, /Recovery setup pending/);
+  assert.doesNotMatch(recovery.text, /Open RDS snapshots in AWS/);
+});
+
+test('in-app recovery lists snapshots, confirms actions and guards the disposable copy', async () => {
+  const snapshot = 'rds:srca-example-2026-12-03-04-22';
+  const time = '2026-12-03T04:22:00Z';
+  const target = 'db-EXAMPLE';
+  const calls = [];
+  let copy = null;
+  const recovery = {
+    status: async () => ({
+      retention: 1, latest: time, target: copy,
+      snapshots: [{ id: snapshot, createdAt: time, ready: true, type: 'automated' }],
+    }),
+    restore: async id => {
+      calls.push(['restore', id]);
+      copy = { resource: target, status: 'available', removable: true, snapshot: time, endpoint: 'private.rds.amazonaws.com' };
+    },
+    latest: async value => calls.push(['latest', value]),
+    remove: async id => { calls.push(['remove', id]); copy = null; },
+    verify: async id => { calls.push(['verify', id]); return { contacts: 1, inquiries: 2, reports: 3 }; },
+  };
+  const runtime = createApp({ config, db, recovery, external: offline() });
+  const path = '/admin/database-recovery';
+  try {
+    await request(runtime.app).get(path).expect(302);
+    const editor = await login('editor', runtime.app);
+    await editor.agent.post(`${path}/restore`).type('form').send({ _csrf: editor.token, snapshot, confirm: 'yes' }).expect(403);
+    const admin = await login('admin', runtime.app);
+    const page = await admin.agent.get(path).expect(200).expect('Cache-Control', 'no-store');
+    assert.match(page.text, /Recent snapshots/);
+    assert.match(page.text, new RegExp(snapshot));
+    assert.match(page.text, /Review latest recovery point/);
+    const review = await admin.agent.get(`${path}/restore`).query({ snapshot }).expect(200);
+    assert.match(review.text, /Restore a private copy/);
+    assert.equal(calls.length, 0);
+    await admin.agent.post(`${path}/restore`).type('form').send({ snapshot, confirm: 'yes' }).expect(403);
+    await admin.agent.post(`${path}/restore`).type('form').send({ _csrf: admin.token, snapshot }).expect(400);
+    assert.equal(calls.length, 0);
+    await admin.agent.post(`${path}/restore`).type('form').send({ _csrf: admin.token, snapshot, confirm: 'yes' }).expect(303);
+    assert.deepEqual(calls.shift(), ['restore', snapshot]);
+    const pending = await admin.agent.get(path).expect(200);
+    assert.match(pending.text, /Available/);
+    assert.doesNotMatch(pending.text, /private\.rds\.amazonaws\.com|Review latest recovery point/);
+    const verified = await admin.agent.post(`${path}/verify`).type('form').send({ _csrf: admin.token, target }).expect(200);
+    assert.match(verified.text, /1 CRM contacts, 2 inquiries, and 3 field reports/);
+    await admin.agent.get(`${path}/remove`).query({ target: 'db-OUTDATED' }).expect(409);
+    await admin.agent.get(`${path}/remove`).query({ target }).expect(200);
+    await admin.agent.post(`${path}/remove`).type('form').send({ _csrf: admin.token, target, confirm: 'yes' }).expect(303);
+    await admin.agent.post(`${path}/latest`).type('form').send({ _csrf: admin.token, time, confirm: 'yes' }).expect(303);
+    assert.deepEqual(calls, [['verify', target], ['remove', target], ['latest', time]]);
+    const actions = await db('audit_events').where({ entity_type: 'database_recovery' }).orderBy('id').pluck('action');
+    assert.deepEqual(actions, ['database_recovery.restore_requested', 'database_recovery.remove_requested', 'database_recovery.latest_requested']);
+  } finally {
+    await runtime.sessionStore.close();
+  }
 });
 test('errors use plain wording, link back, and keep a reviewer’s note on the entry', async () => {
   const { agent: admin, token } = await login('admin');

@@ -1,0 +1,249 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SRCA in-app recovery of one private RDS copy from the project database
+Parameters:
+  SourceDbIdentifier:
+    Type: String
+    AllowedPattern: 'srca-[a-z0-9-]+'
+  RecoveryDbIdentifier:
+    Type: String
+    Default: srca-portal-recovery
+    AllowedPattern: 'srca-portal-recovery(-[a-z0-9]+)?'
+  DbSubnetGroup:
+    Type: String
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  WebRoleName:
+    Type: String
+    Description: Existing SRCA Beanstalk EC2 instance role name, not its instance profile
+Rules:
+  SeparateRecoveryDatabase:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SourceDbIdentifier, !Ref RecoveryDbIdentifier]]
+        AssertDescription: The recovery identifier must be different from the production database.
+Resources:
+  RecoveryLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-rds
+      RetentionInDays: 14
+  RecoveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RecoverProjectDatabase
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt RecoveryLogs.Arn
+              - Effect: Allow
+                Action: [rds:DescribeDBInstances, rds:DescribeDBSnapshots, rds:DescribeDBInstanceAutomatedBackups]
+                Resource: '*'
+              - Effect: Allow
+                Action: [rds:RestoreDBInstanceFromDBSnapshot, rds:RestoreDBInstanceToPointInTime]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${SourceDbIdentifier}
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${RecoveryDbIdentifier}
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:rds:${SourceDbIdentifier}-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:srca-pre-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:subgrp:${DbSubnetGroup}
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:pg:default.postgres*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:og:default:postgres-*
+                Condition:
+                  BoolIfExists:
+                    'rds:PubliclyAccessible': 'false'
+                    'rds:MultiAz': 'false'
+                  StringEqualsIfExists:
+                    'rds:DatabaseClass': db.t4g.micro
+              - Effect: Allow
+                Action: rds:AddTagsToResource
+                Resource: !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${RecoveryDbIdentifier}
+                Condition:
+                  StringEquals:
+                    'aws:RequestTag/SRCARecoverySource': !Ref SourceDbIdentifier
+              - Effect: Allow
+                Action: rds:DeleteDBInstance
+                Resource: !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${RecoveryDbIdentifier}
+                Condition:
+                  StringEquals:
+                    'aws:ResourceTag/SRCARecoverySource': !Ref SourceDbIdentifier
+  RecoveryFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-rds
+      Handler: index.handler
+      Runtime: python3.13
+      Role: !GetAtt RecoveryRole.Arn
+      Timeout: 29
+      Environment:
+        Variables:
+          SOURCE: !Ref SourceDbIdentifier
+          TARGET: !Ref RecoveryDbIdentifier
+          SUBNET: !Ref DbSubnetGroup
+          SECURITY_GROUP: !Ref DbSecurityGroup
+      Code:
+        ZipFile: |
+          import datetime
+          import os
+          import re
+          import boto3
+          from botocore.config import Config
+          from botocore.exceptions import ClientError
+
+          rds = boto3.client('rds', config=Config(connect_timeout=4, read_timeout=6, retries={'total_max_attempts': 1}))
+          SOURCE, TARGET = os.environ['SOURCE'], os.environ['TARGET']
+          REMOVABLE = {'available', 'failed', 'incompatible-restore', 'incompatible-network',
+                       'incompatible-parameters', 'storage-full'}
+
+          def denied(code):
+              return {'ok': False, 'code': code}
+
+          def timestamp(value):
+              return value.isoformat(timespec='seconds').replace('+00:00', 'Z') if value else None
+
+          def instance(identifier):
+              try:
+                  return rds.describe_db_instances(DBInstanceIdentifier=identifier)['DBInstances'][0]
+              except ClientError as error:
+                  if error.response['Error']['Code'] in {'DBInstanceNotFound', 'DBInstanceNotFoundFault'}:
+                      return None
+                  raise
+
+          def managed_target(target):
+              tags = {tag['Key']: tag['Value'] for tag in target.get('TagList', [])}
+              return tags.get('SRCARecoverySource') == SOURCE and tags
+
+          def eligible(item):
+              name = item['DBSnapshotIdentifier']
+              allowed = (item['SnapshotType'] == 'automated' and name.startswith(f'rds:{SOURCE}-')) or (
+                  item['SnapshotType'] == 'manual' and name.startswith('srca-pre-'))
+              return allowed and item['DBInstanceIdentifier'] == SOURCE and item['Engine'] == 'postgres' and item['Encrypted']
+
+          def snapshots():
+              recent = []
+              pager = rds.get_paginator('describe_db_snapshots')
+              for page in pager.paginate(DBInstanceIdentifier=SOURCE, IncludeShared=False, IncludePublic=False):
+                  recent.extend(item for item in page['DBSnapshots'] if eligible(item) and item.get('SnapshotCreateTime'))
+              recent.sort(key=lambda item: item['SnapshotCreateTime'], reverse=True)
+              return [{'id': item['DBSnapshotIdentifier'], 'createdAt': timestamp(item['SnapshotCreateTime']),
+                       'type': item['SnapshotType'], 'ready': item['Status'] == 'available'} for item in recent[:14]]
+
+          def status():
+              target = instance(TARGET)
+              copy = None
+              if target:
+                  tags = managed_target(target)
+                  copy = {'resource': target['DbiResourceId'] if tags else None,
+                          'status': target['DBInstanceStatus'] if tags else 'unmanaged',
+                          'snapshot': tags.get('SRCARecoveryPoint') if tags else None,
+                          'removable': bool(tags) and target['DBInstanceStatus'] in REMOVABLE,
+                          'endpoint': target.get('Endpoint', {}).get('Address') if tags and
+                          target['DBInstanceStatus'] == 'available' and not target['PubliclyAccessible'] and
+                          target['StorageEncrypted'] else None}
+              source = instance(SOURCE) or {}
+              return {'ok': True, 'target': copy, 'snapshots': snapshots(),
+                      'latest': timestamp(source.get('LatestRestorableTime')),
+                      'retention': source.get('BackupRetentionPeriod')}
+
+          def restore(event, action):
+              if instance(TARGET):
+                  return denied('restore_exists')
+              options = dict(DBInstanceClass='db.t4g.micro', DBSubnetGroupName=os.environ['SUBNET'],
+                             VpcSecurityGroupIds=[os.environ['SECURITY_GROUP']], PubliclyAccessible=False,
+                             MultiAZ=False, DeletionProtection=False, CopyTagsToSnapshot=False,
+                             EnableCloudwatchLogsExports=[])
+              if action == 'restore':
+                  name = event.get('snapshot')
+                  if not isinstance(name, str) or not re.fullmatch(r'(?:rds:)?[a-z0-9][a-z0-9-]{0,254}', name):
+                      return denied('invalid')
+                  kind = 'automated' if name.startswith('rds:') else 'manual'
+                  if not name.startswith(f'rds:{SOURCE}-' if kind == 'automated' else 'srca-pre-'):
+                      return denied('snapshot_unavailable')
+                  items = rds.describe_db_snapshots(DBSnapshotIdentifier=name, SnapshotType=kind)['DBSnapshots']
+                  if len(items) != 1 or not eligible(items[0]) or items[0]['Status'] != 'available':
+                      return denied('snapshot_unavailable')
+                  restore_call = rds.restore_db_instance_from_db_snapshot
+                  identifiers = dict(DBInstanceIdentifier=TARGET, DBSnapshotIdentifier=name)
+                  point = timestamp(items[0]['SnapshotCreateTime'])
+              else:
+                  value = event.get('time')
+                  try:
+                      point_in_time = datetime.datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+                  except (TypeError, ValueError):
+                      return denied('invalid')
+                  source = instance(SOURCE)
+                  if not source or not source['StorageEncrypted'] or source['Engine'] != 'postgres':
+                      return denied('snapshot_unavailable')
+                  backups = rds.describe_db_instance_automated_backups(DBInstanceIdentifier=SOURCE)['DBInstanceAutomatedBackups']
+                  window = next((backup['RestoreWindow'] for backup in backups
+                                 if backup.get('DbiResourceId') == source['DbiResourceId'] and backup.get('RestoreWindow')), {})
+                  if not window.get('EarliestTime') or not window.get('LatestTime'):
+                      return denied('snapshot_unavailable')
+                  if not window['EarliestTime'] <= point_in_time <= window['LatestTime']:
+                      return denied('snapshot_unavailable')
+                  restore_call = rds.restore_db_instance_to_point_in_time
+                  identifiers = dict(SourceDBInstanceIdentifier=SOURCE, TargetDBInstanceIdentifier=TARGET,
+                                     RestoreTime=point_in_time)
+                  point = timestamp(point_in_time)
+              restore_call(**identifiers, **options, Tags=[
+                  {'Key': 'Project', 'Value': 'srca-intex'},
+                  {'Key': 'SRCARecoverySource', 'Value': SOURCE},
+                  {'Key': 'SRCARecoveryPoint', 'Value': point},
+              ])
+              return {'ok': True}
+
+          def remove(event):
+              target = instance(TARGET)
+              if not target or not managed_target(target) or target['DbiResourceId'] != event.get('target'):
+                  return denied('target_changed')
+              if target['DBInstanceStatus'] not in REMOVABLE:
+                  return denied('target_busy')
+              rds.delete_db_instance(DBInstanceIdentifier=TARGET, SkipFinalSnapshot=True, DeleteAutomatedBackups=True)
+              return {'ok': True}
+
+          def handler(event, context):
+              if SOURCE == TARGET or not isinstance(event, dict):
+                  return denied('invalid')
+              action = event.get('action')
+              try:
+                  if action == 'status':
+                      return status()
+                  if action in ('restore', 'latest'):
+                      return restore(event, action)
+                  if action == 'remove':
+                      return remove(event)
+                  return denied('invalid')
+              except ClientError as error:
+                  code = error.response['Error']['Code']
+                  if code in {'DBInstanceAlreadyExists', 'DBInstanceAlreadyExistsFault'}:
+                      return denied('restore_exists')
+                  if code in {'DBSnapshotNotFound', 'DBSnapshotNotFoundFault', 'InvalidDBSnapshotState',
+                              'InvalidDBSnapshotStateFault', 'InvalidRestoreFault', 'PointInTimeRestoreNotEnabled'}:
+                      return denied('snapshot_unavailable')
+                  if code in {'InstanceQuotaExceeded', 'InsufficientDBInstanceCapacity',
+                              'StorageQuotaExceeded', 'FreeTierRestrictionException'}:
+                      return denied('capacity')
+                  # CloudWatch receives only the action/error code, never the event or database details.
+                  print(f'Recovery operation failed: {action} {code}')
+                  return denied('unavailable')
+  WebRecoveryAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: SrcaInvokeDatabaseRecovery
+      Roles: [!Ref WebRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt RecoveryFunction.Arn
+Outputs:
+  DatabaseRecoveryFunction:
+    Value: !GetAtt RecoveryFunction.Arn

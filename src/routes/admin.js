@@ -22,10 +22,6 @@ function mountAdmin(app, { db, external, storage }) {
     res.render('admin/dashboard', { title: 'Staff workspace', stats });
   });
   app.get('/admin/review',pages.anyPermission('field.view','field.conflicts'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
-  app.get('/admin/database-recovery', requireRole('admin'), (req, res) => {
-    res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
-      .render('admin/database-recovery', { title: 'Database backup & restore' });
-  });
   app.get('/admin/guide',pages.anyPermission('roadmap.view'),async(req,res)=>res.set('Referrer-Policy','no-referrer').render('admin/guide',await pages.guidePage(db,req.user)));
   app.get('/admin/entries',access.requirePermission('field.view'),async(req,res)=>res.render('admin/review',await pages.reviewPage(db,req.user,req.query)));
   async function entryPage(req, res, extra = {}, status = 200) {

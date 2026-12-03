@@ -24,6 +24,8 @@ For rollback, redeploy the previous known-good EB version after checking migrati
 
 ## Backup and restore
 
+[Database backup and restore](DATABASE-RECOVERY.md) covers operating the in-app recovery page, its one-time AWS setup and production incident decisions.
+
 RDS configuration has one-day automated backup retention (the account's free-plan limit), encrypted storage, deletion protection and snapshot-on-stack-removal. S3 has versioning. These are not a tested restore. Restore RDS to a **separate** instance/subnet group, validate table counts and a sample core flow privately, verify required S3 versions/consent state, then remove only the temporary restore resources after approval. Keep secret/key recovery separate from database backups. Document recovery time and data loss interval based on the actual exercise. Longer backup retention requires an explicitly approved account-plan change.
 
 ### RDS recovery rehearsal

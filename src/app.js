@@ -19,6 +19,8 @@ const { mountStaff } = require('./routes/staff');
 const { mountCommunications } = require('./routes/communications');
 const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
+const { mountDatabaseRecovery } = require('./routes/database-recovery');
+const { createRecovery } = require('./database-recovery');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
 const { createHash } = require('node:crypto');
@@ -58,7 +60,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, editorAi = createEditorAi(), siteGithub, external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recovery = createRecovery(config), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -179,6 +181,7 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
   mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
   mountAdmin(app, { db, config, external, storage });
+  mountDatabaseRecovery(app, { db, recovery });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   // Messages people see: our own errors (fail(), validation) carry a written message. Database constraint and

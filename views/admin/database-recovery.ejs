@@ -1,39 +1,93 @@
 <%- include('../partials/header') %>
 <div class="compact-heading">
   <div>
-    <p class="eyebrow"><%- ui('ui-admin-database-recovery.s-4b42c6690ebe', "Administration") %></p>
-    <h1><%- ui('ui-admin-database-recovery.s-ebb8372d29b3', "Database backup & restore") %></h1>
-    <p><%- ui('ui-admin-database-recovery.s-239d0e287d19', "Use an RDS snapshot to verify that SRCA can recover to an earlier database version.") %></p>
+    <p class="eyebrow">Administration</p>
+    <h1>Database backup &amp; restore</h1>
+    <p>View automatic backups and recover a private database copy for an incident or a restore check.</p>
   </div>
-  <a href="/admin/guide"><%- ui('ui-admin-database-recovery.s-25e2cf52e377', "Back to Guide & settings") %></a>
+  <a href="/admin/guide">Back to Guide &amp; settings</a>
 </div>
 
-<section class="compact-panel" aria-labelledby="snapshot-demo">
-  <h2 id="snapshot-demo"><%- ui('ui-admin-database-recovery.s-500b4ec77a2d', "Run a restore demonstration") %></h2>
-  <ol>
-    <li><strong><%- ui('ui-admin-database-recovery.s-e41a2e496506', "Take a snapshot.") %></strong> <%- ui('ui-admin-database-recovery.s-bb08fe29a2a7', "In AWS RDS (Ohio), select the SRCA database and choose") %> <strong><%- ui('ui-admin-database-recovery.s-8b2eeaf153b6', "Actions → Take snapshot") %></strong><%- ui('ui-admin-database-recovery.s-c4de2ac5871f', ". Wait for") %> <strong><%- ui('ui-admin-database-recovery.s-e674447337e8', "Available") %></strong><%- ui('ui-admin-database-recovery.s-6ac5d49d31ca', ". To show a schema change being reversed, use an available snapshot from before the migration.") %></li>
-    <li><strong><%- ui('ui-admin-database-recovery.s-703b708db1ff', "Restore into a second instance.") %></strong> <%- ui('ui-admin-database-recovery.s-8bc1d53cc57c', "In") %> <strong><%- ui('ui-admin-database-recovery.s-f187f78e07ef', "Snapshots") %></strong><%- ui('ui-admin-database-recovery.s-111e9b7f21a5', ", select the snapshot and choose") %> <strong><%- ui('ui-admin-database-recovery.s-54801d05d9f1', "Actions → Restore snapshot") %></strong><%- ui('ui-admin-database-recovery.s-0dafbe44656f', ". Use a distinct name such as") %> <code>srca-restore-demo</code><%- ui('ui-admin-database-recovery.s-e4a5a82c9578', ". Match the source VPC, private database subnet group and approved database security group. Set public access to") %> <strong><%- ui('ui-admin-database-recovery.s-1ea442a134b2', "No") %></strong>.</li>
-    <li><strong><%- ui('ui-admin-database-recovery.s-09e4718ca0aa', "Verify the recovery.") %></strong> <%- ui('ui-admin-database-recovery.s-40756c4fc50c', "Wait for the restored instance to be") %> <strong><%- ui('ui-admin-database-recovery.s-e674447337e8', "Available") %></strong><%- ui('ui-admin-database-recovery.s-5a9481c8a117', ". Connect to its endpoint using the team's authorized Session Manager tunnel with TLS verification. Compare the migration list with the live database using the read-only query below.") %></li>
-    <li><strong><%- ui('ui-admin-database-recovery.s-5ce365794be0', "Close the exercise.") %></strong> <%- ui('ui-admin-database-recovery.s-1aac56517687', "Record the snapshot ID, restore status, and comparison. Close the tunnel. Have the AWS operator remove the demo instance when the team is done with it to stop instance charges.") %></li>
-  </ol>
-  <p><a class="button" href="https://us-east-2.console.aws.amazon.com/rds/home?region=us-east-2#snapshots-list:" rel="noreferrer"><%- ui('ui-admin-database-recovery.s-a070242ee9af', "Open RDS snapshots in AWS") %></a></p>
-  <p><%- ui('ui-admin-database-recovery.s-3537739326ce', "The console uses your own AWS authorization. Restoring creates a billable instance with a separate endpoint.") %></p>
-</section>
-
-<section class="compact-panel" aria-labelledby="compare-databases">
-  <h2 id="compare-databases"><%- ui('ui-admin-database-recovery.s-71ce00dc8d51', "Compare the live and restored versions") %></h2>
-  <pre><code>SELECT name, migration_time
-FROM public.knex_migrations
-ORDER BY id DESC
-LIMIT 5;
-
-SELECT to_regclass('public.metric_observation') AS worksheet_table;</code></pre>
-  <p><%- ui('ui-admin-database-recovery.s-fc1bc05d1238', "For a pre-worksheet snapshot, the restored copy should show the earlier migration history and a null worksheet table. The live database should still show the newer migration and the table. Keep database endpoints, credentials, and client records out of demonstration screenshots.") %></p>
-</section>
-
-<section class="compact-panel" aria-labelledby="live-recovery">
-  <h2 id="live-recovery"><%- ui('ui-admin-database-recovery.s-63b098ba7671', "Recover the live app during an incident") %></h2>
-  <p><%- ui('ui-admin-database-recovery.s-046413a123ac', "Validate a private restored instance first. The AWS operator and app owner then coordinate a maintenance window, stop writes, account for records created after the snapshot, and switch the app to the verified endpoint and matching app release. Check app readiness and the affected workflows before reopening writes.") %></p>
-  <p><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html" rel="noreferrer"><%- ui('ui-admin-database-recovery.s-d02c389e2ee6', "AWS guide to restoring a DB snapshot") %></a></p>
-</section>
+<% if (error) { %><p class="error" role="alert"><%= error %> <a href="/admin/database-recovery">Refresh recovery status</a></p><% } %>
+<% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
+<% if (!enabled) { %>
+  <section class="compact-panel">
+    <h2>Recovery setup pending</h2>
+    <p>An infrastructure administrator needs to connect the recovery service for this environment.</p>
+  </section>
+<% } else if (confirmation) { %>
+  <% const removing = confirmation.action === 'remove'; %>
+  <section class="compact-panel" aria-labelledby="confirmation-heading">
+    <h2 id="confirmation-heading"><%= removing ? 'Remove recovered copy?' : 'Restore a private copy?' %></h2>
+    <p>Recovery point <strong><%= confirmation.label %></strong></p>
+    <p><%= removing
+      ? 'This permanently removes the temporary instance. The source database and its own backups remain available.'
+      : 'This starts a separate encrypted RDS instance with additional AWS charges. The live site will keep using its current database.' %></p>
+    <form method="post" action="/admin/database-recovery/<%= confirmation.action %>">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="<%= { remove: 'target', restore: 'snapshot', latest: 'time' }[confirmation.action] %>" value="<%= confirmation.value %>">
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required> <%= removing ? 'I confirm removal of this temporary copy.' : 'I confirm the recovery point and the cost of a temporary instance.' %></label>
+      <button class="button"><%= removing ? 'Remove recovered copy' : 'Start restore' %></button>
+      <a href="/admin/database-recovery">Cancel</a>
+    </form>
+  </section>
+<% } else if (state) { %>
+  <section class="compact-panel" aria-labelledby="recovery-copy">
+    <div class="compact-heading">
+      <h2 id="recovery-copy">Recovered database</h2>
+      <a href="/admin/database-recovery">Refresh status</a>
+    </div>
+    <% if (state.target) { %>
+      <dl>
+        <dt>Status</dt><dd><%= state.target.status === 'available' ? 'Available' : state.target.status.replaceAll('-', ' ') %></dd>
+        <% if (state.target.snapshot) { %><dt>Recovery point</dt><dd><%= state.target.snapshot %></dd><% } %>
+      </dl>
+      <% if (state.target.status === 'available' && state.target.endpoint) { %>
+        <form method="post" action="/admin/database-recovery/verify">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="target" value="<%= state.target.resource %>">
+          <button class="button small">Verify recovered data</button>
+        </form>
+      <% } %>
+      <% if (verified) { %>
+        <p role="status">Recovered database checked. <%= verified.contacts %> CRM contacts, <%= verified.inquiries %> inquiries, and <%= verified.reports %> field reports.</p>
+      <% } %>
+      <% if (state.target.removable) { %>
+        <a href="/admin/database-recovery/remove?target=<%= encodeURIComponent(state.target.resource) %>">Review removal</a>
+      <% } %>
+      <p>One recovery copy can exist at a time. Remove the copy when the team is done with it to stop its instance charges.</p>
+    <% } else { %>
+      <p>No recovery copy is running.</p>
+    <% } %>
+  </section>
+  <section class="compact-panel" aria-labelledby="backup-heading">
+    <h2 id="backup-heading">Recent snapshots</h2>
+    <% if (state.retention > 0) { %>
+      <p>RDS makes daily automated backups and keeps them for <%= state.retention %> <%= state.retention === 1 ? 'day' : 'days' %>.</p>
+    <% } else { %><p>The source database does not currently report active automated backup retention.</p><% } %>
+    <% if (state.latest) { %>
+      <p>Latest recoverable time <strong><%= state.latest %></strong></p>
+      <% if (!state.target) { %><p><a class="button small" href="/admin/database-recovery/latest">Review latest recovery point</a></p><% } %>
+    <% } %>
+    <% if (state.snapshots.length === 0) { %><p>No eligible snapshots are available to list.</p><% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Snapshot (UTC)</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <% for (const item of state.snapshots) { %>
+              <tr>
+                <td><time datetime="<%= item.createdAt %>"><%= item.createdAt %></time><br><small><%= item.id %></small></td>
+                <td><%= item.type === 'automated' ? 'Automatic' : 'Pre-release' %></td>
+                <td><%= item.ready ? 'Available' : 'Pending' %></td>
+                <td><% if (item.ready && !state.target) { %>
+                  <a href="/admin/database-recovery/restore?snapshot=<%= encodeURIComponent(item.id) %>" aria-label="Review restore from <%= item.createdAt %>">Restore</a>
+                <% } else { %>—<% } %></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+<% } %>
 <%- include('../partials/footer') %>
