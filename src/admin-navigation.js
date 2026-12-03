@@ -10,7 +10,7 @@ function navigation(user, path, query = {}) {
     ['Review', '/admin/review', any('field.view', 'field.conflicts'), ['/admin/review', '/admin/entries', '/admin/conflicts']],
     ['Field app ↗', '/field/', can(user, 'field.view'), ['/field']],
     ['Business pitches', '/admin/pitches', can(user, 'pitches.view'), ['/admin/pitches']],
-    ['Site content', '/admin/content', can(user, 'content.view'), ['/admin/content']],
+    ['Site content', '/admin/content', can(user, 'content.view'), ['/admin/content', '/admin/projects']],
     ['Team', '/admin/team', admin || can(user, 'crm.contact'), ['/admin/team', '/admin/staff', '/admin/roles', '/admin/team-chat']],
     ['Guide & settings', '/admin/guide', admin || can(user, 'roadmap.view'), ['/admin/guide', '/admin/roadmap', '/admin/audit', '/admin/communications']],
   ].filter(([, , visible]) => visible).map(([label, href, , prefixes]) => ({ label, href, tabs: [], active: prefixes.some(prefix => within(path, prefix)) }));

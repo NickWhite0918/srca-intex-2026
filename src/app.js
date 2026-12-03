@@ -12,6 +12,7 @@ const { navigation } = require('./admin-navigation');
 const { mountRelationships }=require('./routes/relationships');
 const { mountRoles } = require('./routes/roles');
 const { mountDonorUpdates } = require('./routes/donor-updates');
+const { mountProjects } = require('./routes/projects');
 const { mountUniversity } = require('./routes/university');
 const { mountReplyDrafts } = require('./routes/reply-drafts');
 const { mountAuth } = require('./routes/auth');
@@ -172,6 +173,7 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
   mountAuth(app, { db, config });
   mountRoles(app, { db });
   mountDonorUpdates(app, { db });
+  mountProjects(app, { db });
   mountUniversity(app, { db });
   mountReplyDrafts(app, { db, config, editorAi });
   mountRelationships(app, { db });
