@@ -58,7 +58,10 @@ function mountCRM(app, { db }) {
   // action shows on the page they were using instead of a separate error page.
   async function contactPage(req, res, extra = {}, status = 200) {
     const detail = await crm.contactDetail(db, req.params.id, req.user);
-    res.status(status).render('admin/contact', { ...extra, ...detail, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
+    // Staff who can be assigned leads, for the quick-assign control (only for people allowed to assign).
+    const assignStaff = access.can(req.user, 'crm.assign') ? await relationships.eligibleStaff(db) : [];
+    const ownerName = detail.contact.owner_id ? (await db('staff_users').where({ id: detail.contact.owner_id }).first('display_name'))?.display_name : null;
+    res.status(status).render('admin/contact', { ...extra, ...detail, assignStaff, ownerName, drafts: access.can(req.user,'crm.contact') && await access.editable(db,req.user,detail.contact.id,'crm.contact') && !detail.contact.archived_at ? await communications.drafts(db, detail.contact, req.query.template) : null, canEditContact:await access.editable(db,req.user,detail.contact.id), shareStaff:access.can(req.user,'crm.assign')?await relationships.eligibleStaff(db,'crm.view'):[], givingHistory:access.can(req.user,'donors.view')?await db('donations').where({contact_id:detail.contact.id}).orderBy('received_at','desc'):null, collaborators:await db('contact_access as ca').join('staff_users as u','u.id','ca.staff_id').where('ca.contact_id',detail.contact.id).select('ca.staff_id','ca.access','u.display_name'), title: detail.contact.display_name, stages: crm.STAGES, staff: await staffList(db) });
   }
   // Expected problems (invalid input, someone else changed the record) are shown inline on the contact page.
   const inline = action => async (req, res) => {
@@ -69,6 +72,10 @@ function mountCRM(app, { db }) {
     }
   };
   app.get('/admin/contacts/:id', allStaff, async (req, res) => contactPage(req, res));
+  app.post('/admin/contacts/:id/owner', access.requirePermission('crm.assign'), inline(async (req, res) => {
+    await crm.assignOwner(db, req.user, req.params.id, req.body.owner_id, req.body.version);
+    res.redirect(303, req.body.return_to === 'board' ? '/admin/contacts#crm-board' : `/admin/contacts/${v.uuid(req.params.id)}`);
+  }));
   app.get('/admin/contacts/:id/edit', editors, async (req, res) => {
     const { contact } = await crm.contactDetail(db, req.params.id, req.user);
     await access.contactAccess(db,req.user,contact.id,true);

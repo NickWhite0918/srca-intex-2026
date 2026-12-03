@@ -31,7 +31,9 @@ async function donorPage(db, user, query = {}) {
     giving(db, user, query, filters),
     user.role === 'admin' ? db('message_templates').orderBy('type') : [],
   ]);
-  return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, giving: gifts, templates,
+  // Quick assign on board cards and the list (people allowed to assign leads).
+  const assignStaff = canCRM && access.can(user, 'crm.assign') ? await relationships.eligibleStaff(db) : [];
+  return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
     stages: crm.STAGES, types: require('./validation').types, pageSize: crm.PAGE_SIZE, error: '', notice: '',
     queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }

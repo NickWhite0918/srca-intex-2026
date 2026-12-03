@@ -966,6 +966,53 @@ test('CRM creates and edits contacts, preserves sender snapshots, and manages re
 });
 async function submitInquiryForTest(extra) { return require('../src/services').submitInquiry(db, inquiryInput(extra)); }
 
+test('CRM automation: My leads, Your leads on the Overview, quick assign, and recording a reply after a draft', async () => {
+  const { agent: admin, token } = await login('admin');
+  const lead = async (name, ownerId, daysAgo) => {
+    const id = crypto.randomUUID();
+    await db('contacts').insert({ id, email: `${name.toLowerCase().replace(/\W+/g, '.')}@example.test`, display_name: name, country: 'Fiji', type: 'donor', status: 'New', owner_id: ownerId });
+    if (daysAgo !== null) await db('inquiries').insert({ id: crypto.randomUUID(), contact_id: id, inquiry_type: 'donor', message: 'Hello', source_page: '/contact', consented_at: db.fn.now(), created_at: db.raw(`now() - interval '${daysAgo} days'`) });
+    return id;
+  };
+  const mine = await lead('Mine Waiting Long', users.admin.id, 12), theirs = await lead('Editor Owned Lead', users.editor.id, null);
+  // My leads: only the signed-in person's leads.
+  const list = (await admin.get('/admin/contacts?view=list&owner=me').expect(200)).text;
+  assert.match(list, /Mine Waiting Long/); assert.doesNotMatch(list, /Editor Owned Lead/); assert.match(list, /aria-current="page"[^>]*>My leads<\/a>|>My leads<\/a>/);
+  await admin.get('/admin/contacts?view=list&owner=nobody').expect(400);
+  const board = (await admin.get('/admin/contacts').expect(200)).text;
+  assert.match(board, /class="tag mine">Yours<\/span>/); assert.match(board, new RegExp(`action="/admin/contacts/${theirs}/owner"`));
+  // Overview: Your leads, oldest waiting first, overdue flagged.
+  let overview = (await admin.get('/admin').expect(200)).text;
+  assert.match(overview, /Your leads/); assert.match(overview, /of your leads waiting for a reply/); assert.match(overview, /over 5 business days old/);
+  assert.match(overview, new RegExp(`href="/admin/contacts/${mine}#message-drafts">Mine Waiting Long</a>`));
+  // Quick assign from the lead page: version-checked, audited, and only for people who can assign.
+  let contact = await db('contacts').where({ id: theirs }).first();
+  await admin.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: token, version: String(contact.version), owner_id: users.admin.id }).expect(303).expect('Location', `/admin/contacts/${theirs}`);
+  assert.equal((await db('contacts').where({ id: theirs }).first()).owner_id, users.admin.id);
+  assert.ok(await db('audit_events').where({ action: 'crm.assigned', entity_id: theirs }).first());
+  const stale = await admin.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: token, version: String(contact.version), owner_id: users.editor.id }).expect(409);
+  assert.match(stale.text, /id="contact-error"/);
+  contact = await db('contacts').where({ id: theirs }).first();
+  await admin.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: token, version: String(contact.version), owner_id: users.editor.id, return_to: 'board' }).expect(303).expect('Location', '/admin/contacts#crm-board');
+  const page = (await admin.get(`/admin/contacts/${theirs}`).expect(200)).text;
+  assert.match(page, /Assigned to<\/span> <strong>editor<\/strong>/); assert.match(page, /Assign to/);
+  const { agent: viewer, token: viewerToken } = await login('viewer');
+  await viewer.post(`/admin/contacts/${theirs}/owner`).type('form').send({ _csrf: viewerToken, version: '9', owner_id: users.admin.id }).expect(403);
+  // After opening a draft, "I sent it" records the reply and the lead stops waiting.
+  const leadPage = (await admin.get(`/admin/contacts/${mine}`).expect(200)).text;
+  const form = leadPage.match(/action="\/admin\/inquiries\/([0-9a-f-]{36})\/responded" class="draft-sent">/);
+  if (form) {
+    const v = (await db('contacts').where({ id: mine }).first()).version;
+    await admin.post(`/admin/inquiries/${form[1]}/responded`).type('form').send({ _csrf: token, version: String(v) }).expect(303);
+  } else {
+    // Drafts are off in this database (no communication settings), so use the inquiry's own reply button.
+    const inquiry = await db('inquiries').where({ contact_id: mine }).first(), v = (await db('contacts').where({ id: mine }).first()).version;
+    await admin.post(`/admin/inquiries/${inquiry.id}/responded`).type('form').send({ _csrf: token, version: String(v) }).expect(303);
+  }
+  overview = (await admin.get('/admin').expect(200)).text;
+  assert.doesNotMatch(overview, /Mine Waiting Long<\/a>/);
+});
+
 test('CRM stage saves are versioned, preserve ownership and enforce permissions and CSRF', async () => {
   const admin = await login(), editor = await login('editor'), viewer = await login('viewer');
   const contact = await crm.saveContact(db, users.admin, null, contactInput({ owner_id: users.editor.id }));

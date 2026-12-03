@@ -35,8 +35,21 @@ async function overview(db, user, now = new Date()) {
     .select(db.raw('count(*)::int as count'), db.raw("coalesce(sum(CASE WHEN e.entry_type = 'people_served' THEN e.people_served ELSE 0 END),0)::int as people")).first() : null);
   tasks.push(can('crm.view') ? crm.filtered(db, { archive: 'active' }, user).where('c.created_at', '>=', since).count('* as count').first().then(r => Number(r.count)) : null);
 
-  const [unanswered, review, conflicts, pitches, content, gifts, approved, newContacts] = await Promise.all(tasks);
-  return { needs: { unanswered, review, conflicts, pitches, content }, recent: { gifts, approved, newContacts } };
+  // The signed-in person's own leads ("their clients"): how many, which are waiting for a reply, oldest first.
+  tasks.push(can('crm.contact') ? myLeads(db, user, now) : null);
+
+  const [unanswered, review, conflicts, pitches, content, gifts, approved, newContacts, mine] = await Promise.all(tasks);
+  return { needs: { unanswered, review, conflicts, pitches, content }, recent: { gifts, approved, newContacts }, mine };
+}
+async function myLeads(db, user, now) {
+  const own = () => db('contacts as c').where({ 'c.owner_id': user.id }).whereNull('c.archived_at');
+  const [total, waiting] = await Promise.all([
+    own().count('* as n').first().then(r => Number(r.n)),
+    own().join('inquiries as i', 'i.contact_id', 'c.id').whereNull('i.staff_responded_at').groupBy('c.id', 'c.display_name', 'c.organization', 'c.type')
+      .select('c.id', 'c.display_name', 'c.organization', 'c.type', db.raw('min(i.created_at) as oldest')).orderBy('oldest').limit(200),
+  ]);
+  const rows = waiting.map(r => ({ ...r, days: businessDaysSince(r.oldest, now) }));
+  return { total, waiting: rows.length, overdue: rows.filter(r => r.days >= OVERDUE_BUSINESS_DAYS).length, oldest: rows.slice(0, 5) };
 }
 
 module.exports = { overview, businessDaysSince };
