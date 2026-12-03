@@ -51,6 +51,7 @@
 .amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.amounts span{display:block;text-align:center;border:1.5px solid #cdd6e3;border-radius:9px;padding:12px 6px;font-weight:650;font-size:16px}.amounts input:checked+span{border-color:#0b2a5b;background:#0b2a5b;color:#fff}
 .segmented input:focus-visible+span,.amounts input:focus-visible+span{outline:3px solid #a36700;outline-offset:2px}
 .other-input{display:none;font-size:13px;font-weight:600;margin-bottom:14px}.other-input input{display:block;width:100%;margin-top:6px;padding:11px;border:1.5px solid #cdd6e3;border-radius:9px}.give-card.show-other .other-input,.give-card:has(.other-amount input:checked) .other-input{display:block}
+.give-focus{display:block;font-size:13px;font-weight:600;margin-bottom:14px}.give-focus select{display:block;width:100%;margin-top:6px;padding:10px 11px;border:1.5px solid #cdd6e3;border-radius:9px;background:#fff;color:#0b2a5b;font:inherit;font-size:15px;font-weight:500}.give-focus select:focus{outline:3px solid #1650b0;outline-offset:1px;border-color:#1650b0}
 .give-button{width:100%;justify-content:space-between;background:#f6bd16;border-color:#f6bd16;color:#0b2a5b;font-size:17px}.give-button:hover{background:#e0aa0a;color:#0b2a5b}
 .give-note{font-size:12px;margin:12px 0 0;color:#4e5a6e}
 .gift-summary{background:#fbf1d9;border:1px solid #e8cf95;border-radius:10px;padding:18px 22px;margin:0 0 24px;max-width:950px}.gift-summary strong{display:block;font-size:18px;margin-bottom:4px}.gift-summary p{margin:0;font-size:14px}

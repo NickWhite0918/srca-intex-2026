@@ -39,7 +39,9 @@ async function recordInvoice(db, invoice) {
       [gift] = await tx('recurring_gifts').insert({ stripe_subscription_id: subscriptionId, contact_id: contact?.id || null, amount_cents: invoice.amount_paid,
         currency: (invoice.currency || 'usd').toLowerCase(), livemode: Boolean(invoice.livemode) }).returning('*');
     }
-    const [inserted] = await tx('donations').insert({ id: crypto.randomUUID(), stripe_session_id: invoice.id, stripe_reference: subscriptionId, frequency: 'monthly',
+    // Later months keep the purpose chosen at checkout (focus area), from the subscription's first gift.
+    const first = await tx('donations').where({ stripe_reference: subscriptionId }).whereNotNull('designation').orderBy('received_at').first('designation');
+    const [inserted] = await tx('donations').insert({ id: crypto.randomUUID(), stripe_session_id: invoice.id, stripe_reference: subscriptionId, frequency: 'monthly', designation: first?.designation || null,
       amount_cents: invoice.amount_paid, currency: (invoice.currency || gift.currency).toLowerCase(), donor_name: typeof invoice.customer_name === 'string' ? invoice.customer_name.slice(0, 120) : null,
       donor_email: email, contact_id: gift.contact_id, livemode: Boolean(invoice.livemode) }).onConflict('stripe_session_id').ignore().returning('*');
     if (!inserted) return tx('donations').where({ stripe_session_id: invoice.id }).first();
