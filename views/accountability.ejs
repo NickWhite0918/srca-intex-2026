@@ -132,7 +132,7 @@
       <div><dt><%- ui('accountability.project-visits', 'Project visits') %></dt><dd><%- odometer(metrics.visits) %></dd></div>
       <div><dt><%- ui('accountability.approved-field-entries', 'Approved field entries') %></dt><dd><%- odometer(metrics.entries) %></dd></div>
     </dl>
-    <p class="ac-results-note"><%- ui('ui-accountability.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %><%- ui('ui-accountability.s-1c640dd3acfc', ". People-served totals count reported service visits, not unique individuals.") %> <a href="/impact-map"><%- ui('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
+    <p class="ac-results-note"><% if (metrics.as_of) { %><%- ui('ui-accountability.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %><%- ui('ui-accountability.s-1c640dd3acfc', ". People-served totals count reported service visits, not unique individuals.") %><% } else { %><%- ui('ui-accountability.s-9dcacedc79aa', "No field results have been approved yet.") %><% } %> <a href="/impact-map"><%- ui('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
   </section>
 
   <%- include('partials/glance', { content }) %>
