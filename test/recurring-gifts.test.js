@@ -118,3 +118,16 @@ test('board columns explain each stage, and Closed reads as not moving forward',
   assert.match(html, /<details class="crm-card-actions"><summary>Move or assign/);
   assert.doesNotMatch(html, /No phone recorded/);
 });
+
+test('the older starter wording on the example business is replaced, and edited text is left alone', async () => {
+  const id = '10000000-0000-4000-8000-000000000003';
+  const before = await db('initiatives').where({ id }).first('summary');
+  await db('initiatives').where({ id }).update({ summary: 'Sample business for testing employment and revenue reporting.' });
+  await require('../db/migrations/202612030009_example_business_description').up(db);
+  assert.equal((await db('initiatives').where({ id }).first('summary')).summary, 'Example business showing how approved employment and revenue reports appear on the site.');
+  await db('initiatives').where({ id }).update({ summary: 'Our real business, edited by SRCA staff.' });
+  await require('../db/migrations/202612030009_example_business_description').up(db);
+  assert.equal((await db('initiatives').where({ id }).first('summary')).summary, 'Our real business, edited by SRCA staff.');
+  await db('initiatives').where({ id }).update({ summary: before.summary });
+  assert.doesNotMatch((await request(app).get('/businesses').expect(200)).text, /Sample business for testing/);
+});

@@ -52,10 +52,10 @@ beforeEach(async () => {
   viewer = await addStaff('field-worker', 'Finn Field');
 });
 // Remove the records these tests add, so other test files that pick "the first project" never see them.
-afterEach(async () => { const ids = await db('initiatives').where('locality', 'Auki, Malaita').pluck('id'); if (ids.length) { await db('field_entries').whereIn('initiative_id', ids).delete(); await db('initiatives').whereIn('id', ids).delete(); } });
+afterEach(async () => { const ids = await db('initiatives').where('locality', 'Auki test site, Malaita').pluck('id'); if (ids.length) { await db('field_entries').whereIn('initiative_id', ids).delete(); await db('initiatives').whereIn('id', ids).delete(); } });
 after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.rm(directory, { recursive: true, force: true }); });
 
-const form = (extra = {}) => ({ name: 'Auki Water Tanks', kind: 'project', pillar_id: 'basic-needs', summary: 'Rainwater tanks for families in Auki.', locality: 'Auki, Malaita', public_latitude: '-8.77', public_longitude: '160.70', active: 'yes', ...extra });
+const form = (extra = {}) => ({ name: 'Auki Water Tanks', kind: 'project', pillar_id: 'basic-needs', summary: 'Rainwater tanks for families in Auki.', locality: 'Auki test site, Malaita', public_latitude: '-8.77', public_longitude: '160.70', active: 'yes', ...extra });
 
 test('staff add a project, edit it, and hide it from the public site and the field app', async () => {
   const agent = await login(admin);

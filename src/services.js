@@ -304,10 +304,42 @@ async function publicSites(db) {
 }
 // Map sites: public sites that also have a project-level public location.
 async function publicMapSites(db) {
-  return (await publicSites(db)).filter(
+  const sites = (await publicSites(db)).filter(
     (site) => site.public_latitude !== null && site.public_longitude !== null,
   );
+  const examples = await db('initiatives')
+    .where({ active: true, is_demo: true })
+    .whereNotNull('public_latitude')
+    .whereNotNull('public_longitude')
+    .whereNotIn(
+      'slug',
+      sites.map((site) => site.slug),
+    )
+    .orderBy('name')
+    .select(
+      'slug',
+      'name',
+      'kind',
+      'pillar_id',
+      'locality',
+      'summary',
+      'is_demo',
+      'public_latitude',
+      'public_longitude',
+    );
+  return [
+    ...sites,
+    ...examples.map((site) => ({
+      ...site,
+      people: 0,
+      visits: 0,
+      entries: 0,
+      as_of: null,
+      example_only: true,
+    })),
+  ];
 }
+
 async function publicPhotos(db, assetId) {
   const query = db('entry_assets as a')
     .join('field_entries as e', 'e.id', 'a.entry_id')

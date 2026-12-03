@@ -11,10 +11,10 @@
 <div class="work-summary">
 <% for(const row of pillars){const id=row.id,p=content.pillars[id];if(!p)continue; %>
   <article class="work-summary-card" id="<%= id %>" aria-labelledby="focus-<%= id %>">
-    <% if(pillarImages[id]){ %><img src="<%= pillarImages[id] %>" alt="<%= (content.photos['work-'+id]||content.photos[id])?.alt || '' %>" width="800" height="500" loading="lazy"><% } %>
+    <% if(pillarImages[id]){ %><img<%- edit('photo:work-'+id,p.name+' photo') %> src="<%= pillarImages[id] %>" alt="<%= (content.photos['work-'+id]||content.photos[id])?.alt || '' %>" width="800" height="500" loading="lazy"><% } %>
     <div<%- edit('page:focus-'+id,p.name+' text') %>>
       <p class="eyebrow"><%= p.number %> / <%= p.name %></p>
-      <h2 id="focus-<%= id %>"><%= p.headline || p.name %></h2>
+      <h2 id="focus-<%= id %>"><%= p.heading || p.name %></h2>
       <p><%= p.intro %></p>
       <details><summary><%- ui("work.review-a619c5f7c61d","What this support includes") %></summary><ul><% for(const item of p.items){ %><li><strong><%= item.title %>:</strong> <%= item.text %></li><% } %></ul></details>
       <p><a href="/our-work/<%= id %>"><%- ui("work.review-83a862a8bbda","Projects & approved results →") %></a></p>

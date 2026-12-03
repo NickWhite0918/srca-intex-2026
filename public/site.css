@@ -5337,3 +5337,5 @@ body.embed h1 {
     font-size: 1.6rem;
   }
 }
+
+.map-marker.is-example{border:3px dashed #fff;opacity:.8}.map-marker.is-example:hover,.map-marker.is-example.is-selected{opacity:1}.dot-example{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #6b7a93;background:transparent;flex:none}.map-example-note{display:flex;align-items:center;gap:8px;margin:-6px 0 12px;font-size:13px;color:#4e5a6e}

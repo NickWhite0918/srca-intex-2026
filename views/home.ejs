@@ -14,7 +14,7 @@
 
 <%- include('partials/glance', { content }) %>
 
-<section id="our-work" class="section"><h2>Our work</h2><div class="card-grid"><% for(const [id,p] of Object.entries(content.pillars)){ %><article class="card"><h3><%= p.name %></h3><p><%= p.intro.split('. ')[0] %>.</p><a href="/our-work#<%= id %>">Explore this focus area →</a></article><% } %></div></section>
+<section id="our-work" class="section"><h2>Our work</h2><div class="card-grid"><% for(const [id,p] of Object.entries(content.pillars)){ %><article class="card"<%- edit('page:focus-'+id,p.name+' text') %>><h3><%= p.heading || p.name %></h3><p><%= p.intro.split('. ')[0] %>.</p><a href="/our-work#<%= id %>">Explore this focus area →</a></article><% } %></div></section>
 
 <section class="impact-teaser reveal" id="where-we-work" aria-labelledby="map-heading">
   <div class="impact-teaser-copy">
@@ -22,15 +22,16 @@
     <h2 id="map-heading"><%- ui('home.see-the-work-island-by', 'See the work, island by island.') %></h2>
     <p><%- ui('home.every-point-on-our-impact', 'Every point on our impact map comes from field visits our staff have recorded and approved.') %></p>
     <dl class="impact-teaser-stats">
-      <div><dt><%- ui('home.sites-with-approved-results', 'Sites with approved results') %></dt><dd><%= mapSites.length %></dd></div>
+      <div><dt><%- ui('home.sites-with-approved-results', 'Sites with approved results') %></dt><dd><%= mapSites.filter(site => !site.example_only).length %></dd></div>
       <div><dt><%- ui('home.people-served-reports', 'People-served reports') %></dt><dd><%= Number(metrics.people || 0).toLocaleString('en-US') %></dd></div>
     </dl>
+    <p class="metric-note"><% if(metrics.as_of){ %>As of <%= formatDate(metrics.as_of) %>. <% }else{ %>No field results have been approved yet. <% } %>People-served totals count reported service encounters, not unique individuals.</p>
     <a class="button" href="/impact-map"><%- ui('home.explore-the-impact-map', 'Explore the impact map →') %></a>
   </div>
   <a class="impact-teaser-map" href="/impact-map" tabindex="-1" aria-hidden="true">
     <span class="impact-teaser-canvas"><img src="/assets/images/solomon-islands.svg" alt="" width="1000" height="734" loading="lazy">
     <span class="teaser-dot hq" style="left:<%= mapHeadquarters.position.left %>%;top:<%= mapHeadquarters.position.top %>%"></span>
-    <% mapSites.forEach(site => { %><span class="teaser-dot pillar-dot-<%= site.pillar_id %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%"></span><% }) %></span>
+    <% mapSites.filter(site => !site.example_only).forEach(site => { %><span class="teaser-dot pillar-dot-<%= site.pillar_id %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%"></span><% }) %></span>
   </a>
 </section>
 
