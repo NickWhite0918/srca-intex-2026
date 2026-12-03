@@ -9,3 +9,5 @@ Demo reports retain their marker through approval/correction and never enter pub
 Demo path: Donor & Partners → a Demo card → owner/stage, contact actions, timeline and response log; Review → Pending review → a Demo report → illustration, GPS map, activity details and review decision; Team → archived account → permanent removal confirmation. Permanent removal is an option, never applied to existing staff by this release.
 
 Focused validation: three isolated-database cases cover fixture isolation/idempotence, public-photo blocking, no notification jobs, response logging/version/CSRF/access guards, and permanent staff removal/restoration denial. The contributed live-recovery mocked cases also pass. Full test-suite reruns were not requested locally. Production live recovery remains disabled pending independent MFA enrollment and a successful isolated AWS cutover rehearsal.
+
+Release checkpoint: #91, #93, #94 and the disabled #96 foundation are merged with the nonprofit CRM/demo work from #97. The approved runner requires an ai/site- release branch. No production migration or deployment occurred during the rejected #97 dispatch.
