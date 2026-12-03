@@ -913,6 +913,13 @@ RESET lock_timeout;
   );
   CREATE INDEX triage_overrides_created_idx ON triage_overrides (created_at DESC);
 
+  UPDATE initiatives SET summary = 'Example project showing how approved school-support results appear on the site.'
+    WHERE id='10000000-0000-4000-8000-000000000001' AND slug='example-learning-project' AND summary LIKE '%Replace with client-approved content%';
+  UPDATE initiatives SET summary = 'Example project showing how approved water and shelter visits appear on the site.'
+    WHERE id='10000000-0000-4000-8000-000000000002' AND slug='example-water-project' AND summary LIKE '%Replace with client-approved content%';
+  UPDATE initiatives SET summary = 'Example business showing how approved employment and revenue reports appear on the site.'
+    WHERE id='10000000-0000-4000-8000-000000000003' AND slug='example-community-business' AND summary LIKE '%Replace with client-approved content%';
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Example project showing how approved school-support results appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Example project showing how approved water and shelter visits appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Example business showing how approved employment and revenue reports appear on the site.') ON CONFLICT(id) DO NOTHING;

@@ -77,7 +77,7 @@ function mountCRM(app, { db }) {
   app.get('/admin/contacts/:id', allStaff, async (req, res) => contactPage(req, res));
   // AI triage accuracy: live agreement from staff reviews, plus the pre-launch evaluation on labeled inquiries.
   app.get('/admin/triage', allStaff, async (req, res) => {
-    res.render('admin/triage', { title: 'AI inquiry triage', ...await triage.accuracy(db), evaluation: require('../../scripts/triage-eval').evaluate(), labels: triage.LABELS });
+    res.render('admin/triage', { title: 'AI inquiry triage', ...await triage.accuracy(db, req.user), evaluation: require('../../scripts/triage-eval').evaluate(), labels: triage.LABELS });
   });
   // AI triage: staff confirm or override the suggestion (src/triage.js). Overrides are logged to measure accuracy.
   app.post('/admin/contacts/:id/triage/:inquiryId', editors, inline(async (req, res) => {

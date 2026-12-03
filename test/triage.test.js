@@ -175,3 +175,24 @@ test('a triage problem never loses the inquiry', async () => {
   const html = (await agent.get(`/admin/contacts/${contact.id}`).expect(200)).text;
   assert.doesNotMatch(html, /AI triage suggestion/);
 });
+
+
+test('triage report keeps assigned/shared lead scope for totals and override links', async () => {
+  const worker = await addStaff('relationship-staff', 'Riley Relationship');
+  const own = await sendInquiry({ email:'own@example.test', type:'other', pillars:['education'], message:'I can help students with school supplies.' });
+  const hidden = await sendInquiry({ email:'hidden@example.test', type:'other', pillars:['education'], message:'I can help students with school supplies too.' });
+  await db('contacts').where({id:own.contact_id}).update({owner_id:worker.id});
+  await db('contacts').where({id:hidden.contact_id}).update({owner_id:manager.id});
+  for (const inquiry of [own,hidden]) await db('triage_overrides').insert({id:crypto.randomUUID(),inquiry_id:inquiry.id,field:'type',predicted:'other',chosen:'volunteer',staff_id:admin.id});
+  const actor=await require('../src/access').load(db,await db('staff_users').where({id:worker.id}).first());
+  const report=await require('../src/triage').accuracy(db,actor);
+  assert.equal(report.totals.triaged,1);
+  assert.deepEqual(report.overrides.map(o=>o.contact_id),[own.contact_id]);
+  const agent=await login(worker);
+  const html=(await agent.get('/admin/triage').expect(200)).text;
+  assert.match(html,/1 inquiry triaged/);
+  assert.ok(!html.includes(hidden.contact_id));
+  await db('contact_access').insert({contact_id:hidden.contact_id,staff_id:worker.id,access:'view',granted_by:admin.id});
+  assert.equal((await require('../src/triage').accuracy(db,actor)).totals.triaged,2);
+  assert.equal((await require('../src/triage').accuracy(db,{role:'viewer'})).totals.triaged,0);
+});

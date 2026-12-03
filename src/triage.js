@@ -173,16 +173,18 @@ async function review(db, actor, contactId, inquiryId, body) {
 }
 
 // Live accuracy: how often staff kept each suggestion, from every reviewed inquiry.
-async function accuracy(db) {
-  const [totals] = (await db.raw(`SELECT count(*)::int AS triaged, count(reviewed_at)::int AS reviewed,
+async function accuracy(db, actor) {
+  const permitted = () => access.scopeContacts(db('contacts as c').select('c.id'), db, actor);
+  const totals = await db('inquiry_triage').whereIn('contact_id', permitted()).select(db.raw(` count(*)::int AS triaged, count(reviewed_at)::int AS reviewed,
       count(*) FILTER (WHERE predicted_spam)::int AS flagged,
       count(*) FILTER (WHERE reviewed_at IS NOT NULL AND final_type = predicted_type)::int AS type,
       count(*) FILTER (WHERE reviewed_at IS NOT NULL AND final_pillar = predicted_pillar)::int AS pillar,
       count(*) FILTER (WHERE reviewed_at IS NOT NULL AND final_value = predicted_value)::int AS value,
       count(*) FILTER (WHERE reviewed_at IS NOT NULL AND final_spam = predicted_spam)::int AS spam,
       count(*) FILTER (WHERE reviewed_at IS NOT NULL AND final_owner_id IS NOT DISTINCT FROM suggested_owner_id)::int AS owner
-    FROM inquiry_triage`)).rows;
+    `)).first();
   const overrides = await db('triage_overrides as o').leftJoin('staff_users as u', 'u.id', 'o.staff_id').leftJoin('inquiry_triage as t', 't.inquiry_id', 'o.inquiry_id')
+    .whereIn('t.contact_id', permitted())
     .select('o.field', 'o.predicted', 'o.chosen', 'o.created_at', 'u.display_name as staff_name', 't.contact_id').orderBy('o.created_at', 'desc').limit(25);
   const names = Object.fromEntries((await db('staff_users').select('id', 'display_name')).map(s => [s.id, s.display_name]));
   return { totals, overrides: overrides.map(o => o.field === 'owner' ? { ...o, predicted: names[o.predicted] || (o.predicted ? 'Removed staff member' : 'Nobody'), chosen: names[o.chosen] || (o.chosen ? 'Removed staff member' : 'Nobody') } : o) };

@@ -81,3 +81,5 @@ All misses are listed on `/admin/triage`.
   - Costs would be roughly well under one US cent per inquiry on a small model.
   - Inquiry text would leave SRCA's server.
   - SRCA should decide on this deliberately.
+
+The live report scopes totals and override links to the same assigned/shared contacts the signed-in staff member can view. Admin and staff with `crm.all` retain the complete report.
