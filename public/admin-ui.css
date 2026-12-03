@@ -62,7 +62,7 @@ main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page h1{fo
 :where(main.page) h2{font-size:clamp(1.35rem,2vw,1.6rem)}
 
 /* Database recovery */
-.recovery-page { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+.recovery-page { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .recovery-heading, .recovery-section-heading {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
 }
@@ -77,7 +77,7 @@ main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page h1{fo
 .recovery-datum span { color: #43596d; font-size: .88rem; }
 .recovery-datum strong { color: #122e50; overflow-wrap: anywhere; }
 .recovery-overview .recovery-datum:first-child strong { text-transform: capitalize; }
-.recovery-table { margin-top: 18px; }
+.recovery-table { margin-top: 18px; max-width: 100%; overflow-x: auto; }
 .recovery-table table { width: 100%; }
 .recovery-table td:last-child, .recovery-table th:last-child { text-align: right; }
 .recovery-table :is(td, th) { padding-block: 13px; }
