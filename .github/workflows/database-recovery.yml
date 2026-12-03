@@ -1,0 +1,47 @@
+name: Live database recovery
+run-name: 'Recover database ${{ inputs.request_id }}'
+on:
+  workflow_dispatch:
+    inputs:
+      request_id: {description: 'Approved recovery request UUID', required: true, type: string}
+      mode: {description: 'snapshot or time', required: true, type: string}
+      point: {description: 'Snapshot identifier or UTC point in time', required: true, type: string}
+      recovery_time: {description: 'UTC timestamp shown on the confirmation page', required: true, type: string}
+      source_host: {description: 'Expected current project RDS endpoint', required: true, type: string}
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: srca-live-deployment
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Install AWS Session Manager plugin
+        run: |
+          curl --fail --silent --show-error https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb -o /tmp/session-manager-plugin.deb
+          sudo dpkg -i /tmp/session-manager-plugin.deb
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.DATABASE_RECOVERY_ROLE_ARN }}
+          aws-region: us-east-2
+          role-duration-seconds: 3600
+      - name: Restore, validate and switch
+        env:
+          RECOVERY_REQUEST_ID: ${{ inputs.request_id }}
+          RECOVERY_MODE: ${{ inputs.mode }}
+          RECOVERY_POINT: ${{ inputs.point }}
+          RECOVERY_TIME: ${{ inputs.recovery_time }}
+          RECOVERY_SOURCE_HOST: ${{ inputs.source_host }}
+        run: node scripts/live-database-recovery.js

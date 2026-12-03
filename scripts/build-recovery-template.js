@@ -1,8 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const file = path.join(__dirname, '../infra/database-recovery.yaml');
-const source = fs.readFileSync(path.join(__dirname, '../infra/database-recovery-handler.js'), 'utf8');
-const template = fs.readFileSync(file, 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../infra/database-recovery-handler.js'), 'utf8').replace(/\r\n/g, '\n');
+const template = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const start = template.indexOf('        ZipFile: |\n');
 const end = template.indexOf('  WebRecoveryAccess:', start);
 if (start < 0 || end < 0) throw Error('Recovery template source markers are missing.');

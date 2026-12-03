@@ -21,7 +21,7 @@ const { mountCommunications } = require('./routes/communications');
 const { mountPublic } = require('./routes/public');
 const { mountAdmin } = require('./routes/admin');
 const { mountDatabaseRecovery } = require('./routes/database-recovery');
-const { createRecovery } = require('./database-recovery');
+const { createRecovery, createLiveRecovery } = require('./database-recovery');
 const { mountField } = require('./routes/field');
 const { createStorage } = require('./storage');
 const { createHash } = require('node:crypto');
@@ -61,7 +61,7 @@ function assetUrl(file, production) {
 const { createExternal } = require('./external');
 const { createStripe, recordDonation } = require('./donations');
 
-function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recovery = createRecovery(config), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
+function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recovery = createRecovery(config), liveRecovery = createLiveRecovery(config, siteGithub), external = createExternal({ log: entry => console.error(JSON.stringify(entry)) }), stripe = createStripe({ secretKey: config.stripeSecretKey, webhookSecret: config.stripeWebhookSecret }) }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -83,10 +83,18 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recove
   app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'frame-src': ["'self'", 'https://www.openstreetmap.org'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
   app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
   app.get('/readyz', async (req, res) => {
+    if (config.databaseRecoveryMaintenance) return res.json({ status: 'maintenance' });
     try { await db.raw('SELECT 1'); res.json({ status: 'ready' }); }
     catch { res.status(503).json({ status: 'unavailable' }); }
   });
   if (config.production) app.use((req, res, next) => req.secure ? next() : res.redirect(308, `${config.origin}${req.originalUrl}`));
+  if (config.databaseRecoveryMaintenance) app.use((req, res, next) => {
+    // Freeze public writes, webhooks and staff requests before sessions or route handlers touch PostgreSQL.
+    if (req.method === 'GET' && (req.path.startsWith('/assets/') || req.path === '/favicon.ico')) return next();
+    res.set('Retry-After', '120').set('Cache-Control', 'no-store').status(503);
+    if (req.path.startsWith('/api/')) return res.json({ error: 'Database recovery is in progress. Retry after the site returns.' });
+    res.type('text').send('Database recovery is in progress. Please try again shortly.');
+  });
   // Text assets are sent compressed (src/compression.js); images and everything else come from express.static.
   app.use('/assets', compressAssets(path.join(__dirname, '../public'), { maxAgeSeconds: config.production ? 3600 : 0 }));
   app.use('/assets', express.static(path.join(__dirname, '../public'), { maxAge: config.production ? '1h' : 0, index: false }));
@@ -183,7 +191,7 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, recove
   mountCommunications(app, { db, config });
   mountPublic(app, { db, config, storage, external, stripe });
   mountAdmin(app, { db, config, external, storage });
-  mountDatabaseRecovery(app, { db, recovery });
+  mountDatabaseRecovery(app, { db, recovery, liveRecovery });
   mountField(app, { db, config, storage });
   app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ error: 'Not found.' }) : res.status(404).render('message', { title: 'Page not found', message: 'Choose a page from the navigation to continue.' }));
   // Messages people see: our own errors (fail(), validation) carry a written message. Database constraint and

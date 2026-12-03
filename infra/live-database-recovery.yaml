@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AWS permissions for the approved SRCA live database recovery workflow
+Parameters:
+  GitHubOidcProviderArn: {Type: String}
+  SourceDbIdentifier: {Type: String, AllowedPattern: 'srca-[a-z0-9-]+'}
+  DbSubnetGroup: {Type: String}
+  OwnerPasswordArn: {Type: String, NoEcho: true}
+  RuntimePasswordArn: {Type: String, NoEcho: true}
+  BeanstalkEnvironmentId: {Type: String, AllowedPattern: 'e-[a-z0-9]+'}
+  BeanstalkStackArn: {Type: String}
+  BeanstalkAutoScalingGroupArn: {Type: String}
+Resources:
+  LiveRecoveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !Ref GitHubOidcProviderArn}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:NickWhite0918@194300630/srca-intex-2026@1478362194:ref:refs/heads/main
+      Policies:
+        - PolicyName: SrcaLiveDatabaseRecovery
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - rds:DescribeDBInstances
+                  - rds:DescribeDBSnapshots
+                  - rds:DescribeDBInstanceAutomatedBackups
+                  - elasticbeanstalk:DescribeEnvironments
+                  - elasticbeanstalk:DescribeEnvironmentResources
+                  - elasticbeanstalk:DescribeConfigurationSettings
+                  - autoscaling:DescribeAutoScalingGroups
+                  - ec2:DescribeLaunchTemplates
+                  - ec2:DescribeLaunchTemplateVersions
+                  - cloudformation:ValidateTemplate
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - Effect: Allow
+                Action: [rds:RestoreDBInstanceFromDBSnapshot, rds:RestoreDBInstanceToPointInTime]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${SourceDbIdentifier}
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:srca-portal-live-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:rds:${SourceDbIdentifier}-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:rds:srca-portal-live-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:srca-pre-*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:subgrp:${DbSubnetGroup}
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:pg:default.postgres*
+                  - !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:og:default:postgres-*
+                Condition:
+                  BoolIfExists: {'rds:PubliclyAccessible': 'false', 'rds:MultiAz': 'false'}
+                  StringEqualsIfExists: {'rds:DatabaseClass': db.t4g.micro}
+              - Effect: Allow
+                Action: rds:AddTagsToResource
+                Resource: !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:srca-portal-live-*
+                Condition: {StringEquals: {'aws:RequestTag/SRCARecoveryRoot': !Ref SourceDbIdentifier}}
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/srca-intex-core/*
+              - Effect: Allow
+                Action: [cloudformation:GetTemplate, cloudformation:DescribeStacks, cloudformation:DescribeStackResources, cloudformation:DescribeStackResource, cloudformation:DescribeStackEvents, cloudformation:ListStackResources, cloudformation:UpdateStack]
+                Resource: !Ref BeanstalkStackArn
+              - Effect: Allow
+                Action: elasticbeanstalk:UpdateEnvironment
+                Resource:
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/srca-intex
+                  - !Sub arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/srca-intex/srca-intex-web
+              - Effect: Allow
+                Action: [autoscaling:SuspendProcesses, autoscaling:ResumeProcesses, autoscaling:UpdateAutoScalingGroup]
+                Resource: !Ref BeanstalkAutoScalingGroupArn
+              - Effect: Allow
+                Action: [s3:GetBucket*, s3:GetEncryptionConfiguration, s3:ListBucket]
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectAcl]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/${BeanstalkEnvironmentId}/*
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectAcl, s3:PutObject, s3:PutObjectAcl, s3:DeleteObject]
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/${BeanstalkEnvironmentId}/_runtime/*
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref OwnerPasswordArn, !Ref RuntimePasswordArn]
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition: {StringEquals: {'ssm:resourceTag/elasticbeanstalk:environment-id': !Ref BeanstalkEnvironmentId}}
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-StartPortForwardingSessionToRemoteHost
+              - Effect: Allow
+                Action: [ssm:TerminateSession, ssmmessages:OpenDataChannel]
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:session/*
+Outputs:
+  RecoveryRoleArn: {Value: !GetAtt LiveRecoveryRole.Arn}

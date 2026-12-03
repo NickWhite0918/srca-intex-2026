@@ -92,8 +92,23 @@ async function migrate(bundle, version, ops, env) {
     await command('npm', ['ci', '--omit=dev', '--ignore-scripts'], { cwd: root, env: installEnv });
     const stack = await ops.aws('cloudformation', 'describe-stacks', '--stack-name', 'srca-intex-core');
     const outputs = Object.fromEntries(stack.Stacks[0].Outputs.map(row => [row.OutputKey, row.OutputValue]));
-    const host = outputs.DatabaseHost;
+    const options = await ops.aws('elasticbeanstalk', 'describe-configuration-settings', '--application-name', application, '--environment-name', environmentName);
+    const effective = options.ConfigurationSettings.find(item => item.DeploymentStatus === 'deployed') || (
+      options.ConfigurationSettings.length === 1 && !options.ConfigurationSettings[0].DeploymentStatus ? options.ConfigurationSettings[0] : null);
+    assert(effective, 'Live database settings could not be verified.');
+    const setting = key => effective.OptionSettings.find(option =>
+      option.Namespace === 'aws:elasticbeanstalk:application:environment' && option.OptionName === key)?.Value;
+    assert(setting('DATABASE_RECOVERY_MAINTENANCE') !== 'true', 'Database recovery has paused updates.');
+    const host = setting('DB_HOST');
     assert(typeof host === 'string' && host.endsWith('.us-east-2.rds.amazonaws.com'), 'Unexpected database host.');
+    if (host !== outputs.DatabaseHost) {
+      const id = host.split('.')[0];
+      assert(/^srca-portal-live-[a-f0-9]{24}$/.test(id), 'Unexpected recovered database host.');
+      const { DBInstances: [active] } = await ops.aws('rds', 'describe-db-instances', '--db-instance-identifier', id);
+      assert(active?.Endpoint?.Address === host && !active.PubliclyAccessible && active.StorageEncrypted &&
+        active.TagList?.some(tag => tag.Key === 'SRCARecoveryRoot' && tag.Value === outputs.DatabaseHost.split('.')[0]),
+      'Active database is outside the approved project recovery set.');
+    }
     const resources = await ops.aws('elasticbeanstalk', 'describe-environment-resources', '--environment-name', environmentName);
     const instances = resources.EnvironmentResources.Instances;
     assert(instances.length === 1, 'Expected existing single-instance deployment.');
@@ -147,7 +162,7 @@ async function deployApproved(env = process.env, overrides = {}) {
     read: filename => fs.readFile(filename), migrate, now: Date.now,
     readiness: async () => {
       const response = await fetch('https://srca.3-06.is404.net/readyz', { signal: AbortSignal.timeout(20000) });
-      assert(response.status === 200, 'Live readiness check failed.');
+      assert(response.ok && (await response.json()).status === 'ready', 'Live readiness check failed.');
     }, ...overrides };
   const source = env.SOURCE_SHA, proposal = env.PROPOSAL;
   assert(/^[a-f0-9]{40}$/.test(source || '') && /^[1-9][0-9]*$/.test(proposal || ''), 'Invalid release inputs.');
@@ -204,4 +219,4 @@ async function deployApproved(env = process.env, overrides = {}) {
 }
 
 if (require.main === module) deployApproved().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { deployApproved, validateArchive, stopTunnel };
+module.exports = { deployApproved, validateArchive, stopTunnel, aws, freePort, waitForTunnel };

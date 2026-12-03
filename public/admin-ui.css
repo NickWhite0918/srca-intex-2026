@@ -60,6 +60,56 @@ main.page>.page-intro.compact{padding:28px 0 18px;max-width:none}main.page h1{fo
 .guide-grid+h2{margin:36px 0 14px}
 /* Polish: unclassed section headings on staff pages (e.g. Photos beside an entry card) match card headings instead of the public 2.5rem size. :where keeps classed headings such as the Overview labels unchanged. */
 :where(main.page) h2{font-size:clamp(1.35rem,2vw,1.6rem)}
+
+/* Database recovery */
+.recovery-page { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+.recovery-heading, .recovery-section-heading {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
+}
+.recovery-heading h1, .recovery-section-heading h2 { margin: 0; }
+.recovery-heading .eyebrow { margin: 0 0 6px; }
+.recovery-panel, .recovery-overview {
+  background: #fff; border: 1px solid #d4dfea; border-radius: 12px;
+  padding: clamp(16px, 3vw, 28px);
+}
+.recovery-overview { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
+.recovery-datum { display: grid; gap: 5px; }
+.recovery-datum span { color: #43596d; font-size: .88rem; }
+.recovery-datum strong { color: #122e50; overflow-wrap: anywhere; }
+.recovery-overview .recovery-datum:first-child strong { text-transform: capitalize; }
+.recovery-table { margin-top: 18px; }
+.recovery-table table { width: 100%; }
+.recovery-table td:last-child, .recovery-table th:last-child { text-align: right; }
+.recovery-table :is(td, th) { padding-block: 13px; }
+.recovery-table time { white-space: nowrap; font-weight: 650; }
+.recovery-table small { display: block; overflow-wrap: anywhere; color: #43596d; }
+.recovery-chip {
+  display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: .83rem;
+  font-weight: 650; background: #edf2f7; color: #34506c;
+}
+.recovery-chip.is-ready { background: #e8f4ec; color: #1d5736; }
+.recovery-confirm { width: min(100%, 760px); }
+.recovery-confirm > h2 { margin-top: 0; }
+.recovery-alert {
+  background: #fff4eb; color: #63341b; border: 1px solid #e6bc9e; border-left: 4px solid #9a4923;
+  border-radius: 8px; padding: 14px 18px; margin-block: 18px;
+}
+.recovery-alert p { margin: 6px 0; }
+.recovery-alert a { color: #713418; }
+.recovery-ack {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px;
+  border: 1px solid #cbd9e6; border-radius: 8px; margin-block: 20px 16px; cursor: pointer;
+}
+.recovery-ack input { width: 18px; height: 18px; flex: 0 0 18px; margin: 2px 0 0; }
+.recovery-ack small { display: block; font-weight: 400; color: #43596d; margin-top: 4px; }
+.recovery-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.button.recovery-danger-button { background: #912c27; border-color: #912c27; color: #fff; }
+.button.recovery-danger-button:hover { background: #77221f; border-color: #77221f; }
+.recovery-events summary { cursor: pointer; font-weight: 650; }
+@media (max-width: 600px) {
+  .recovery-heading { align-items: flex-start; }
+  .recovery-table table { min-width: 520px; }
+}
 /* Polish: the five CRM columns fit a 1280px laptop without cutting off Closed (they still scroll below ~1150px), and status tags in tables stay on one line. */
 @media(min-width:701px){.crm-board{grid-template-columns:repeat(5,minmax(210px,1fr))}}td .tag{white-space:nowrap}
 
