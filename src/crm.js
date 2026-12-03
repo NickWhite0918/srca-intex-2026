@@ -30,9 +30,21 @@ async function decorate(db,rows,actor){
   const gifts=showGiving&&rows.length?await db('donations').whereIn('contact_id',rows.map(r=>r.id)).where({livemode:true}).groupBy('contact_id').select('contact_id').count('* as count').sum('amount_cents as cents').max('received_at as latest'):[];
   // Latest AI triage per lead, for the "Possible spam" and "High value" tags (staff decisions win over suggestions).
   const triaged=rows.length?(await db.raw(`SELECT DISTINCT ON (contact_id) contact_id, coalesce(final_spam,predicted_spam) AS spam, coalesce(final_value,predicted_value) AS value FROM inquiry_triage WHERE contact_id = ANY(?) ORDER BY contact_id, created_at DESC`,[rows.map(r=>r.id)])).rows:[];
-  return rows.map(r=>{const gift=gifts.find(g=>g.contact_id===r.id);const t=triaged.find(x=>x.contact_id===r.id);return {...r,triage:t?{spam:t.spam,value:t.value}:null,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),giving:showGiving?{count:Number(gift?.count||0),cents:access.can(actor,'donations.view')?Number(gift?.cents||0):null,latest:gift?.latest||null}:null};});
+  // Monthly (recurring) gifts per lead for the Monthly donor tag, shown to the same people who can see giving.
+  const recurring=showGiving?await require('./recurring-gifts').forContacts(db,rows.map(r=>r.id)):{};
+  return rows.map(r=>{const gift=gifts.find(g=>g.contact_id===r.id);const t=triaged.find(x=>x.contact_id===r.id);return {...r,recurring:(recurring[r.id]||[])[0]||null,triage:t?{spam:t.spam,value:t.value}:null,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),giving:showGiving?{count:Number(gift?.count||0),cents:access.can(actor,'donations.view')?Number(gift?.cents||0):null,latest:gift?.latest||null}:null};});
 }
 const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
+// What each stage means, shown under the board columns and in stage menus so staff file leads the same way.
+// Partner/Donor is the success stage; Closed means the conversation ended without a partnership.
+const STAGE_HELP = Object.freeze({
+  New: 'Just arrived. Nobody has replied yet.',
+  Contacted: 'We replied and are waiting to hear back.',
+  'In conversation': 'Talking about how they could help.',
+  'Partner/Donor': 'Gave or agreed to partner. Keep them updated.',
+  Closed: 'Not moving forward: declined, stopped replying after follow-ups, or not a fit. History is kept.',
+});
+const STAGE_OPTION = Object.freeze({ 'Partner/Donor': 'Partner/Donor (gave or agreed to partner)', Closed: 'Closed (not moving forward)' });
 const PAGE_SIZE = 50;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 function email(value, required = true) {
@@ -273,5 +285,5 @@ async function deleteContact(db, actor, id, body) {
     await audit(tx, actor.id, 'crm.deleted', 'contact', id, counts);
   });
 }
-module.exports = { assignOwner, STAGES, PAGE_SIZE, OVERDUE_BUSINESS_DAYS, businessDaysSince, withReplyAge, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
+module.exports = { assignOwner, STAGES, STAGE_HELP, STAGE_OPTION, PAGE_SIZE, OVERDUE_BUSINESS_DAYS, businessDaysSince, withReplyAge, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
   decorate, saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };
