@@ -1,6 +1,6 @@
 <div class="crm-board" aria-label="<%= t('ui-admin-partials-crm-board.s-e133f346fede', "CRM pipeline columns") %>">
 <% columns.forEach((stage,index)=>{ %><section class="crm-column" data-stage="<%= stage.status %>" aria-labelledby="crm-stage-<%= index %>">
-<header class="crm-column-heading"><h2 id="crm-stage-<%= index %>"><%= stage.status %></h2><span class="crm-count" aria-label="<%= stage.total %> records"><%= stage.total %></span></header><% if(stageHelp[stage.status]){ %><p class="crm-column-help"><%= stageHelp[stage.status] %></p><% } %>
+<header class="crm-column-heading"><h2 id="crm-stage-<%= index %>"><span class="stage-dot" aria-hidden="true"></span><%= stage.status %></h2><span class="crm-count" aria-label="<%= stage.total %> records"><%= stage.total %></span></header><% if(stageHelp[stage.status]){ %><p class="crm-column-help"><%= stageHelp[stage.status] %></p><% } %>
 <div class="crm-cards"><% stage.contacts.forEach(contact=>{ %><%- include('crm-card',{contact}) %><% }) %></div>
 <% if(!stage.contacts.length){ %><p class="crm-column-empty"><%- ui('ui-admin-partials-crm-board.s-4f36612ecc08', "No matching records") %></p><% } %>
 <% if(stage.hasMore){ %><a class="button small secondary crm-load-more" href="<%= queryLink({view:'list',status:stage.status,page:2}) %>" data-stage="<%= stage.status %>" data-next-page="2"><%- ui('ui-admin-partials-crm-board.s-ac8991ef0101', "Load more") %> <%= stage.status %> <%- ui('ui-admin-partials-crm-board.s-a94e7bcfcbed', "records") %></a><% } %>
