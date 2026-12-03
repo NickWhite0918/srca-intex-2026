@@ -1,0 +1,33 @@
+<%- include('../partials/header') %>
+<% const pct = (right, total) => total ? Math.round((right / total) * 1000) / 10 + '%' : '—';
+   const fieldNames = { type: 'Type', pillar: 'Focus area', value: 'Likely value', spam: 'Spam check', owner: 'Owner' };
+   const shown = (field, value) => value === null || value === undefined ? 'Nobody' : field === 'spam' ? (value === 'true' ? 'Spam' : 'Not spam') : (labels[field] && labels[field][value]) || value; %>
+<section class="page-intro compact"><p class="eyebrow"><%- ui('ui-admin-triage.eyebrow', "DONOR & PARTNERS") %></p><h1><%- ui('ui-admin-triage.heading', "AI inquiry triage") %></h1><p class="lead"><%- ui('ui-admin-triage.lead', "Every new inquiry gets a suggested type, focus area, likely value, spam check and owner. Staff confirm or change each suggestion on the lead page, and every change is logged here to measure accuracy.") %></p></section>
+
+<section class="card triage-summary" aria-labelledby="live-heading">
+<h2 id="live-heading"><%- ui('ui-admin-triage.live-heading', "Accuracy from staff reviews") %></h2>
+<p class="muted"><%= totals.triaged %> <%= totals.triaged === 1 ? 'inquiry' : 'inquiries' %> <%- ui('ui-admin-triage.triaged', "triaged") %> · <%= totals.reviewed %> <%- ui('ui-admin-triage.reviewed', "reviewed by staff") %> · <%= totals.flagged %> <%- ui('ui-admin-triage.flagged', "flagged as possible spam") %></p>
+<% if (totals.reviewed) { %>
+<div class="triage-scores"><% for (const field of ['type', 'pillar', 'value', 'spam', 'owner']) { %><div class="triage-score"><span class="triage-score-value"><%= pct(totals[field], totals.reviewed) %></span><span class="triage-score-label"><%= fieldNames[field] %></span><span class="muted"><%= totals[field] %> <%- ui('ui-admin-triage.of', "of") %> <%= totals.reviewed %> <%- ui('ui-admin-triage.kept', "kept") %></span></div><% } %></div>
+<% } else { %><p class="empty"><%- ui('ui-admin-triage.no-reviews', "No inquiries have been reviewed yet. Open a lead in Donor & Partners and save its triage decision to start measuring accuracy.") %></p><% } %>
+</section>
+
+<section class="card triage-summary" aria-labelledby="eval-heading">
+<h2 id="eval-heading"><%- ui('ui-admin-triage.eval-heading', "Pre-launch test") %></h2>
+<p class="muted"><%= evaluation.cases %> <%- ui('ui-admin-triage.eval-intro', "realistic inquiries the model never saw during training, each labeled by the team. Type and focus area are scored on the genuine ones only. Model:") %> <code><%= evaluation.model %></code></p>
+<div class="triage-scores"><% for (const field of ['type', 'pillar', 'value', 'spam']) { const a = evaluation.accuracy[field]; %><div class="triage-score"><span class="triage-score-value"><%= a.percent %>%</span><span class="triage-score-label"><%= fieldNames[field] %></span><span class="muted"><%= a.right %> <%- ui('ui-admin-triage.of-2', "of") %> <%= a.total %> <%- ui('ui-admin-triage.correct', "correct") %></span></div><% } %></div>
+<p class="muted"><%- ui('ui-admin-triage.spam-line', "Spam:") %> <%= evaluation.spam.caught %> <%- ui('ui-admin-triage.caught', "caught,") %> <%= evaluation.spam.missed %> <%- ui('ui-admin-triage.missed', "missed,") %> <%= evaluation.spam.falseAlarms %> <%- ui('ui-admin-triage.false-alarms', "genuine inquiries wrongly flagged.") %></p>
+<% if (evaluation.misses.length) { %><details><summary><%- ui('ui-admin-triage.misses', "What it got wrong") %> (<%= evaluation.misses.length %>)</summary><div class="table-wrap"><table><caption><%- ui('ui-admin-triage.misses-caption', "Test inquiries where the suggestion differed from the team's label") %></caption><thead><tr><th scope="col">#</th><th scope="col"><%- ui('ui-admin-triage.col-field', "Field") %></th><th scope="col"><%- ui('ui-admin-triage.col-expected', "Expected") %></th><th scope="col"><%- ui('ui-admin-triage.col-suggested', "Suggested") %></th><th scope="col"><%- ui('ui-admin-triage.col-inquiry', "Inquiry") %></th></tr></thead><tbody>
+<% for (const m of evaluation.misses) { %><tr><td><%= m.id %></td><td><%= fieldNames[m.field] %></td><td><%= shown(m.field, String(m.expected)) %></td><td><%= shown(m.field, String(m.got)) %></td><td><%= m.message %>…</td></tr><% } %>
+</tbody></table></div></details><% } %>
+</section>
+
+<section aria-labelledby="overrides-heading">
+<h2 id="overrides-heading" class="triage-section-heading"><%- ui('ui-admin-triage.overrides-heading', "Recent overrides") %></h2>
+<div class="table-wrap"><table><caption><%- ui('ui-admin-triage.overrides-caption', "The latest 25 changes staff made to a suggestion") %></caption><thead><tr><th scope="col"><%- ui('ui-admin-triage.col-when', "When") %></th><th scope="col"><%- ui('ui-admin-triage.col-field-2', "Field") %></th><th scope="col"><%- ui('ui-admin-triage.col-suggested-2', "Suggested") %></th><th scope="col"><%- ui('ui-admin-triage.col-chosen', "Staff chose") %></th><th scope="col"><%- ui('ui-admin-triage.col-by', "By") %></th></tr></thead><tbody>
+<% for (const o of overrides) { %><tr><td><%= formatDate(o.created_at) %><% if (o.contact_id) { %><br><a href="/admin/contacts/<%= o.contact_id %>#triage"><%- ui("ui-admin-triage.lead-link", "Lead") %></a><% } %></td><td><%= fieldNames[o.field] %></td><td><%= shown(o.field, o.predicted) %></td><td><%= shown(o.field, o.chosen) %></td><td><%= o.staff_name || 'Former staff member' %></td></tr><% } %>
+<% if (!overrides.length) { %><tr><td colspan="5"><%- ui('ui-admin-triage.no-overrides', "No overrides yet.") %></td></tr><% } %>
+</tbody></table></div>
+<p class="muted triage-footnote"><%- ui('ui-admin-triage.footnote', "The model runs inside SRCA's own server: no inquiry text is sent to an outside AI service, and it costs nothing to run. Suggestions are only advisory and never reach anyone outside SRCA. Details are in docs/AI-TRIAGE.md.") %></p>
+</section>
+<%- include('../partials/footer') %>

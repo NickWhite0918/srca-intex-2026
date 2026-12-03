@@ -37,5 +37,6 @@
 <% if(can('crm.contact')){ %><a href="/admin/team#slack"><%- ui('ui-admin-contacts.s-22c6d09738d8', "Join / open the lead team Slack channel") %></a><% } %>
 <% if(canCRM){ %><a href="/admin/university"><%- ui('ui-admin-contacts.s-75cf2df59028', "University projects") %></a><% } %>
 <% if(can('crm.contact')){ %><a href="/admin/updates"><%- ui('ui-admin-contacts.s-591921c1edd6', "Donor updates from field results") %></a><% } %>
+<a href="/admin/triage"><%- ui('ui-admin-contacts.ai-triage-accuracy', "AI triage accuracy") %></a>
 </footer>
 <script src="<%= asset('admin-workspace.js') %>" defer></script><%- include('../partials/footer') %>

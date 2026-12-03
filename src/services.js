@@ -70,6 +70,9 @@ async function submitInquiry(db, body) {
       sender_name: name, sender_email: email, sender_phone:smsPhone||null,sms_opted_in_at:body.sms_opt_in==='yes'?new Date():null,sender_snapshot_source: 'submitted' });
     await tx('inquiry_pillars').insert(pillars.map(pillar_id => ({ inquiry_id: id, pillar_id })));
     await tx('inquiry_support_types').insert(support.map(support_type => ({ inquiry_id: id, support_type })));
+    // AI triage suggestion for staff (src/triage.js); a problem here never loses the inquiry.
+    await require('./triage').record(tx, { inquiryId: id, contact, type, message, pillars, support, organization, giving,
+      organizationRole: v.text(body.organization_role || '', 'organization role', 150, false), program });
     await audit(tx, null, 'inquiry.created', 'inquiry', id);
     if (!previousContact) await enqueue(tx, 'lead', contact.id, contact.id);
     await enqueue(tx, 'inquiry', id, contact.id);

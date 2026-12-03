@@ -28,7 +28,9 @@ async function decorate(db,rows,actor){
   const grants=await db('contact_access').where({staff_id:actor.id,access:'edit'}).whereIn('contact_id',rows.map(r=>r.id)).pluck('contact_id');
   const showGiving=access.can(actor,'donors.view')||access.can(actor,'donations.view');
   const gifts=showGiving&&rows.length?await db('donations').whereIn('contact_id',rows.map(r=>r.id)).where({livemode:true}).groupBy('contact_id').select('contact_id').count('* as count').sum('amount_cents as cents').max('received_at as latest'):[];
-  return rows.map(r=>{const gift=gifts.find(g=>g.contact_id===r.id);return {...r,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),giving:showGiving?{count:Number(gift?.count||0),cents:access.can(actor,'donations.view')?Number(gift?.cents||0):null,latest:gift?.latest||null}:null};});
+  // Latest AI triage per lead, for the "Possible spam" and "High value" tags (staff decisions win over suggestions).
+  const triaged=rows.length?(await db.raw(`SELECT DISTINCT ON (contact_id) contact_id, coalesce(final_spam,predicted_spam) AS spam, coalesce(final_value,predicted_value) AS value FROM inquiry_triage WHERE contact_id = ANY(?) ORDER BY contact_id, created_at DESC`,[rows.map(r=>r.id)])).rows:[];
+  return rows.map(r=>{const gift=gifts.find(g=>g.contact_id===r.id);const t=triaged.find(x=>x.contact_id===r.id);return {...r,triage:t?{spam:t.spam,value:t.value}:null,can_edit:access.can(actor,'crm.edit')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),can_contact:access.can(actor,'crm.contact')&&(access.can(actor,'crm.all')||r.owner_id===actor.id||grants.includes(r.id)),giving:showGiving?{count:Number(gift?.count||0),cents:access.can(actor,'donations.view')?Number(gift?.cents||0):null,latest:gift?.latest||null}:null};});
 }
 const STAGES = Object.freeze(['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed']);
 const PAGE_SIZE = 50;
