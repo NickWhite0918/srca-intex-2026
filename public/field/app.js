@@ -35,6 +35,12 @@
     $('#consent-people').append(row);
     renderReadiness();
   }
+  function openSection(section, open=true) {
+    if (!section) return;
+    if (section.tagName==='DETAILS') section.open=open;
+    else { section.hidden=!open; document.querySelector('[aria-controls="'+section.id+'"]').setAttribute('aria-expanded',String(open)); }
+  }
+  for(const id of ['gps','photos'])$('#'+id+'-toggle').addEventListener('click',()=>{const section=$('#'+id+'-section');openSection(section,section.hidden);});
   function clearErrors() {
     $('#entry-errors').hidden = true; $('#entry-error-list').replaceChildren();
     for (const element of document.querySelectorAll('[data-field-error]')) {
@@ -52,14 +58,14 @@
     for (const { control, message } of errors) {
       const li = document.createElement('li');
       if (control) {
-        const section=control.closest('details.field-attachment');if(section)section.open=true;
+        const section=control.closest('[data-field-section]');openSection(section);
         control.setAttribute('aria-invalid', 'true');
         const inline = document.createElement('span'); inline.className = 'field-error';
         inline.id = `${control.id}-error`; inline.dataset.fieldError = control.id; inline.textContent = message;
         control.insertAdjacentElement('afterend', inline);
         control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), inline.id].filter(Boolean).join(' '));
         const link = document.createElement('a'); link.href = `#${control.id}`; link.textContent = message;
-        link.addEventListener('click', event => { event.preventDefault(); if(section)section.open=true; control.focus(); }); li.append(link);
+        link.addEventListener('click', event => { event.preventDefault(); openSection(section); control.focus(); }); li.append(link);
       } else li.textContent = message;
       $('#entry-error-list').append(li);
     }
@@ -70,7 +76,7 @@
   function entryErrors() {
     const errors = [], add = (selector, message) => errors.push({ control: $(selector), message });
     for (const control of $('#entry-form').querySelectorAll('input,select,textarea')) {
-      if (control.disabled || control.closest('[hidden]')) continue;
+      if (control.disabled || control.closest('[hidden]:not([data-field-section])')) continue;
       if (!control.validity.valid) errors.push({ control, message: `${control.closest('label')?.childNodes[0]?.textContent.trim() || 'Field'}: ${control.validationMessage}` });
     }
     const initiative = bootstrap?.initiatives.find(i => i.id === $('#initiative').value);
@@ -100,6 +106,7 @@
   }
   function renderReadiness() {
     $('#location-summary').textContent=location?'GPS captured':$('#location-reason').value.trim()?'Location noted':'Add location';
+    $('#note-summary').textContent=$('#entry-note').value.trim()?'Note added':'Optional';
     const photoCount=$('#photos').files.length;$('#photos-summary').textContent=photoCount?`${photoCount} ${photoCount===1?'photo':'photos'}`:'Optional';
     const panel = $('#entry-readiness');
     if (!panel || !bootstrap || bootstrap.canSubmit === false) return;
@@ -223,7 +230,7 @@
       if (body.type === 'business_metrics' && initiative.kind !== 'business') throw new Error('Choose a business for a business metrics report.');
       await q.put({ id, userId: bootstrap.user.id, projectName: initiative.name, body, files, savedAt: Date.now(), uploadedPhotos: [] });
       locallySaved = true;
-      event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; $('#gps-section').open=false;$('#photos-section').open=false;typeFields();
+      event.target.reset(); $('#entry-date').value = today(); location = null; $('#gps-status').textContent = 'No GPS location recorded.'; $('#consent-people').replaceChildren(); $('#consent-section').hidden = true; for(const id of ['gps','photos','note'])openSection($('#'+id+'-section'),false);typeFields();
       $('#save-feedback').dataset.state = 'success'; $('#save-feedback').dataset.entryId = id;
       $('#save-feedback').textContent = 'Success: entry and photos saved safely on this device. They will sync when connected. You can record another entry now.';
       $('#save-feedback').focus(); notice('Saved safely on this device.'); await renderQueue();

@@ -11,7 +11,7 @@ The field app records an activity and its support counts together. Choose an act
 | Check-in | Observations and optional next steps; never increases people-supported totals |
 | Business report | Operating business, report date, reporting month, employees at month end, paid hours and revenue in SBD |
 
-GPS and Photos start as compact expandable buttons. Their details open when tapped or when validation identifies missing information. Captured GPS/location notes and selected-photo counts appear on the collapsed controls; saving closes both sections for the next report.
+GPS and Photos start as compact expandable buttons beside each other; their expanded controls use the full form width. The optional private staff note is collapsed underneath, with a “Note added” indicator after entering text. Their details open when tapped or when validation identifies missing information. Captured GPS/location notes and selected-photo counts appear on the collapsed controls; saving closes all three sections for the next report.
 
 All entries retain date, private GPS or a location explanation, optional private notes and photos/consent. Counts are service encounters, not unique beneficiaries. Household counts, units and job starts stay distinct; they are not silently added to public people totals. New activity entries count as one visit and their recorded encounters only after approval. Unknown optional counts stay null rather than being fabricated as zero. New schema and private event descriptions do not become public text or AI prompt content.
 
