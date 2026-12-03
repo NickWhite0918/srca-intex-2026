@@ -70,12 +70,14 @@ async function main() {
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         const card = () => page.locator('.crm-card[data-contact-id="' + contact.id + '"]');
+        // Move and Assign sit in each card's "Move or assign" menu; open it first (cards can be redrawn after a move).
+        const openMenu = async target => { if (await target.locator('details.crm-card-actions').getAttribute('open') === null) await target.locator('details.crm-card-actions > summary').click(); };
         if (profile.name === 'desktop') {
           await card().dragTo(page.locator('.crm-column[data-stage="Contacted"]'));
           await page.locator('#crm-feedback').filter({ hasText: 'Contact moved to Contacted.' }).waitFor();
         }
         // Keyboard-only stage movement is also the touch-friendly form fallback.
-        await card().getByLabel('Move to').focus();
+        await openMenu(card()); await card().getByLabel('Move to').focus();
         await page.keyboard.press('ArrowDown');
         await card().getByRole('button', { name: 'Move' }).focus(); await page.keyboard.press('Enter');
         const movedStatus = profile.name === 'desktop' ? 'In conversation' : 'Contacted';
@@ -83,7 +85,7 @@ async function main() {
         assert.equal((await db('contacts').where({ id: contact.id }).first()).status, movedStatus);
         const routePattern = '**/api/crm/contacts/*/stage';
         await context.route(routePattern, route => route.abort('failed'));
-        await card().getByLabel('Move to').selectOption('Closed');
+        await openMenu(card()); await card().getByLabel('Move to').selectOption('Closed');
         await card().getByRole('button', { name: 'Move' }).click();
         await page.locator('#crm-error:not([hidden])').waitFor();
         assert.equal(await card().getAttribute('data-status'), movedStatus);
@@ -91,9 +93,9 @@ async function main() {
         const second = await context.newPage(); await second.goto('/admin/contacts');
         await second.locator('#crm-board-region[data-ready="true"]').waitFor();
         const secondCard = second.locator('.crm-card[data-contact-id="' + contact.id + '"]');
-        await secondCard.getByLabel('Move to').selectOption('Closed'); await secondCard.getByRole('button', { name: 'Move' }).click();
+        await openMenu(secondCard); await secondCard.getByLabel('Move to').selectOption('Closed'); await secondCard.getByRole('button', { name: 'Move' }).click();
         await second.locator('#crm-feedback').filter({ hasText: 'Contact moved to Closed.' }).waitFor();
-        await card().getByLabel('Move to').selectOption('New'); await card().getByRole('button', { name: 'Move' }).click();
+        await openMenu(card()); await card().getByLabel('Move to').selectOption('New'); await card().getByRole('button', { name: 'Move' }).click();
         await page.locator('#crm-error').filter({ hasText: 'another session' }).waitFor();
         assert.equal(await card().getAttribute('data-status'), 'Closed');
         await second.close();
