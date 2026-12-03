@@ -1,0 +1,389 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Independent MFA recovery entry for enrolled SRCA website administrators
+Parameters:
+  WebRoleName: {Type: String, Default: srca-eb-app}
+  RecoveryFunctionArn: {Type: String}
+  SigningKeyArn: {Type: String, NoEcho: true}
+  GitHubAppId: {Type: String, Default: '6031484'}
+  GitHubInstallationId: {Type: String, Default: '188394429'}
+  LiveEnabled: {Type: String, Default: 'false', AllowedValues: ['false', 'true']}
+Resources:
+  Directory:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      Tags: [{Key: Project, Value: srca-intex}]
+  IdentityPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: srca-emergency-administrators
+      UserPoolTier: LITE
+      UsernameConfiguration: {CaseSensitive: false}
+      AliasAttributes: [email]
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      MfaConfiguration: 'ON'
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      AccountRecoverySetting: {RecoveryMechanisms: [{Name: admin_only, Priority: 1}]}
+      Policies:
+        PasswordPolicy: {MinimumLength: 14, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true, TemporaryPasswordValidityDays: 1}
+      UserPoolTags: {Project: srca-intex}
+  IdentityClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: srca-emergency-browser
+      UserPoolId: !Ref IdentityPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH]
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 10
+      IdTokenValidity: 10
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes}
+      AuthSessionValidity: 3
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-portal
+      RetentionInDays: 14
+  PortalRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SrcaEmergencyPortal
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Directory.Arn
+              - Effect: Allow
+                Action: [cognito-idp:AdminGetUser, cognito-idp:AdminCreateUser, cognito-idp:AdminEnableUser, cognito-idp:AdminDisableUser, cognito-idp:AdminUserGlobalSignOut, cognito-idp:AdminSetUserPassword, cognito-idp:AdminDeleteUser]
+                Resource: !GetAtt IdentityPool.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Ref RecoveryFunctionArn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SigningKeyArn
+              - Effect: Allow
+                Action: [elasticbeanstalk:DescribeConfigurationSettings, ec2:DescribeSubnets]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+  Portal:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-portal
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt PortalRole.Arn
+      Timeout: 60
+      ReservedConcurrentExecutions: 3
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Directory
+          POOL: !Ref IdentityPool
+          CLIENT: !Ref IdentityClient
+          RECOVERY_FUNCTION: !Ref RecoveryFunctionArn
+          SIGNING_KEY: !Ref SigningKeyArn
+          APP_ID: !Ref GitHubAppId
+          INSTALLATION_ID: !Ref GitHubInstallationId
+          LIVE_ENABLED: !Ref LiveEnabled
+      Code:
+        ZipFile: |
+          'use strict';
+          // Independent of Beanstalk and PostgreSQL. No request bodies, identity tokens or secrets are logged.
+          const crypto = require('node:crypto');
+          const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+          const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+          const fail = (status, message) => Object.assign(new Error(message), { status });
+          function createHandler({ cognito, store, invoke, configuration, github, env, page, now = () => Date.now() }) {
+            const seconds = () => Math.floor(now() / 1000);
+            async function directory(id) { return await store.get('ADMIN#' + id); }
+            async function rate(ip) {
+              const n = await store.increment('RATE#' + hash(ip || 'unknown') + '#' + Math.floor(seconds() / 300), seconds() + 600);
+              if (n > 40) throw fail(429, 'Too many attempts. Wait five minutes.');
+            }
+            async function authenticated(event) {
+              const authorization = event.headers?.authorization || '';
+              if (!/^Bearer [A-Za-z0-9._-]{20,8192}$/.test(authorization)) throw fail(401, 'Sign in with your emergency account and MFA.');
+              const token = authorization.slice(7);
+              let claims;
+              try { claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()); } catch { throw fail(401, 'Sign in again.'); }
+              if (claims.iss !== `https://cognito-idp.${env.region}.amazonaws.com/${env.pool}` || claims.client_id !== env.client ||
+                  claims.token_use !== 'access' || !Number.isInteger(claims.auth_time) || seconds() - claims.auth_time > 600 || claims.auth_time > seconds() + 30) {
+                throw fail(401, 'Sign in again with MFA. Emergency sessions last ten minutes.');
+              }
+              // GetUser validates signature/expiry and revocation with Cognito, rather than trusting decoded claims.
+              const user = await cognito('GetUser', { AccessToken: token });
+              const entry = uuid.test(user.Username) && await directory(user.Username);
+              if (!entry?.active || entry.sub !== claims.sub || !user.UserMFASettingList?.includes('SOFTWARE_TOKEN_MFA')) {
+                throw fail(403, 'Emergency access is not active for this administrator.');
+              }
+              const current = await cognito('AdminGetUser', { UserPoolId: env.pool, Username: user.Username });
+              if (!current.Enabled || !current.UserMFASettingList?.includes('SOFTWARE_TOKEN_MFA') ||
+                  current.UserAttributes?.find(a => a.Name === 'sub')?.Value !== entry.sub) throw fail(403, 'Emergency access was revoked.');
+              return { id: user.Username, sub: entry.sub };
+            }
+            async function internal(event) {
+              if (!uuid.test(event.staffId || '')) throw fail(400, 'Invalid administrator identity.');
+              const key = 'ADMIN#' + event.staffId;
+              if (['revoke','purge'].includes(event.action)) {
+                const entry = await directory(event.staffId);
+                if (!entry) {
+                  if(event.action==='purge'){try{await cognito('AdminDeleteUser',{UserPoolId:env.pool,Username:event.staffId});}catch(error){if(error.name!=='UserNotFoundException')throw error;}}
+                  return {ok:true};
+                }
+                // Deny first. If Cognito is unavailable, the directory still blocks existing tokens.
+                await store.put(key, { ...entry, active: false, epoch: crypto.randomUUID() });
+                try {
+                  await cognito('AdminDisableUser', { UserPoolId: env.pool, Username: event.staffId });
+                  await cognito('AdminUserGlobalSignOut', { UserPoolId: env.pool, Username: event.staffId });
+                } catch(error){if(error.name!=='UserNotFoundException')throw error;}
+                if(event.action==='purge'){
+                  try{await cognito('AdminDeleteUser',{UserPoolId:env.pool,Username:event.staffId});}catch(error){if(error.name!=='UserNotFoundException')throw error;}
+                  await store.remove(key);
+                }
+                return { ok: true };
+              }
+              if (event.action !== 'enroll' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(event.email || '') || !Number.isInteger(event.authVersion)) {
+                throw fail(400, 'Invalid enrollment.');
+              }
+              let user;
+              try { user = await cognito('AdminGetUser', { UserPoolId: env.pool, Username: event.staffId }); }
+              catch (error) { if (error.name !== 'UserNotFoundException') throw error; }
+              if (!user) {
+                const result = await cognito('AdminCreateUser', { UserPoolId: env.pool, Username: event.staffId, MessageAction: 'SUPPRESS',
+                  UserAttributes: [{ Name: 'email', Value: event.email }, { Name: 'email_verified', Value: 'true' }] });
+                user = { ...result.User, UserAttributes: result.User.Attributes };
+              }
+              const sub = user.UserAttributes.find(a => a.Name === 'sub')?.Value;
+              if (!sub) throw fail(503, 'Emergency enrollment is unavailable.');
+              const old = await directory(event.staffId);
+              // Re-enrollment never grants access from an old enrollment token or existing access token.
+              if (old?.active && old.authVersion === event.authVersion && user.UserMFASettingList?.includes('SOFTWARE_TOKEN_MFA')) return { ok: true, enrolled: true };
+              await cognito('AdminEnableUser', { UserPoolId: env.pool, Username: event.staffId });
+              const token = crypto.randomBytes(32).toString('base64url');
+              const epoch = crypto.randomUUID();
+              await store.put(key, { sub, active: false, authVersion: event.authVersion, epoch });
+              await store.put('ENROLL#' + hash(token), { staffId: event.staffId, sub, epoch, expires: seconds() + 900 });
+              return { ok: true, token };
+            }
+            async function snapshotState() {
+              const config = await configuration();
+              if (!/^srca-[a-z0-9-]+\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/.test(config.DB_HOST || '')) throw fail(503, 'The active database cannot be verified.');
+              const state = await invoke({ action: 'status', host: config.DB_HOST });
+              if (!state.ok) throw fail(503, 'Recovery points are temporarily unavailable.');
+              return { config, state };
+            }
+            async function progress() {
+              const lock = await store.get('RECOVERY#ACTIVE');
+              if (!lock) return null;
+              const result = await github('GET', '/actions/workflows/database-recovery.yml/runs?event=workflow_dispatch&branch=main&per_page=30');
+              const run = result.workflow_runs.find(item => item.display_title === 'Recover database ' + lock.request);
+              if (!run) return { request: lock.request, status: 'Dispatch pending or uncertain; do not start another restore.', conclusion: null };
+              if (run.status === 'completed' && run.conclusion === 'success') await store.remove('RECOVERY#ACTIVE', { request: lock.request });
+              return { request: lock.request, status: run.status, conclusion: run.conclusion, url: run.html_url };
+            }
+            async function http(event) {
+              const method = event.requestContext.http.method, route = event.rawPath;
+              if (method === 'GET' && route === '/') return { html: page };
+              if (method !== 'POST' || !(event.headers['content-type'] || '').startsWith('application/json')) throw fail(405, 'Use the recovery page.');
+              // No cookies/CORS: a foreign page cannot submit credentials or bearer-authenticated commands.
+              const origin = event.headers.origin;
+              if (origin !== 'https://' + event.requestContext.domainName) throw fail(403, 'Open the recovery page directly.');
+              if ((event.body || '').length > 16000 || event.isBase64Encoded) throw fail(400, 'Invalid request.');
+              let body; try { body = JSON.parse(event.body || '{}'); } catch { throw fail(400, 'Invalid request.'); }
+              if (route.startsWith('/auth/')) {
+                await rate(event.requestContext.http.sourceIp);
+                if (route === '/auth/enroll') {
+                  if (!/^[A-Za-z0-9_-]{43}$/.test(body.token || '') || typeof body.password !== 'string' || body.password.length < 14 || body.password.length > 128) throw fail(400, 'Use your private enrollment link and a password of 14–128 characters.');
+                  const key = 'ENROLL#' + hash(body.token), link = await store.get(key);
+                  const entry = link && await directory(link.staffId);
+                  if (!link || link.expires < seconds() || !entry || entry.epoch !== link.epoch) throw fail(400, 'Enrollment link expired. Create a new one from the website.');
+                  await store.remove(key, { epoch: link.epoch });
+                  await cognito('AdminSetUserPassword', { UserPoolId: env.pool, Username: link.staffId, Password: body.password, Permanent: true });
+                  await store.put('ADMIN#' + link.staffId, { ...entry, active: true }, { epoch: link.epoch });
+                  return { ok: true };
+                }
+                if (route === '/auth/sign-in') {
+                  if (typeof body.email !== 'string' || body.email.length > 254 || typeof body.password !== 'string' || body.password.length > 128) throw fail(400, 'Check your emergency account details.');
+                  const result = await cognito('InitiateAuth', { ClientId: env.client, AuthFlow: 'USER_PASSWORD_AUTH', AuthParameters: { USERNAME: body.email, PASSWORD: body.password } });
+                  if (!['MFA_SETUP', 'SOFTWARE_TOKEN_MFA'].includes(result.ChallengeName)) throw fail(403, 'MFA is required for emergency access.');
+                  const username = result.ChallengeParameters?.USER_ID_FOR_SRP || result.ChallengeParameters?.USERNAME || body.email;
+                  if (result.ChallengeName === 'MFA_SETUP') {
+                    const setup = await cognito('AssociateSoftwareToken', { Session: result.Session });
+                    return { challenge: 'MFA_SETUP', username, session: setup.Session, secret: setup.SecretCode };
+                  }
+                  return { challenge: result.ChallengeName, username, session: result.Session };
+                }
+                if (route === '/auth/mfa') {
+                  if (!['MFA_SETUP', 'SOFTWARE_TOKEN_MFA'].includes(body.challenge) || !/^\d{6}$/.test(body.code || '') || typeof body.session !== 'string' || body.session.length > 4096 || typeof body.username !== 'string' || body.username.length > 254) throw fail(400, 'Enter a fresh six-digit authenticator code.');
+                  let session = body.session;
+                  if (body.challenge === 'MFA_SETUP') {
+                    const verified = await cognito('VerifySoftwareToken', { Session: session, UserCode: body.code });
+                    if (verified.Status !== 'SUCCESS') throw fail(400, 'Authenticator verification failed.');
+                    session = verified.Session;
+                  }
+                  const result = await cognito('RespondToAuthChallenge', { ClientId: env.client, ChallengeName: body.challenge, Session: session,
+                    ChallengeResponses: { USERNAME: body.username, ...(body.challenge === 'SOFTWARE_TOKEN_MFA' ? { SOFTWARE_TOKEN_MFA_CODE: body.code } : {}) } });
+                  if (!result.AuthenticationResult?.AccessToken) throw fail(403, 'MFA sign-in did not complete.');
+                  return { token: result.AuthenticationResult.AccessToken };
+                }
+                throw fail(404, 'Page not found.');
+              }
+              const actor = await authenticated(event);
+              if (route === '/api/status') {
+                const { config, state } = await snapshotState();
+                return { snapshots: state.snapshots, latest: state.latest, liveEnabled: env.enabled && config.DATABASE_RECOVERY_LIVE_ENABLED === 'true', progress: await progress() };
+              }
+              if (route === '/api/prepare') {
+                const { config, state } = await snapshotState();
+                if (!env.enabled || config.DATABASE_RECOVERY_LIVE_ENABLED !== 'true') throw fail(409, 'Live recovery remains disabled until the isolated rehearsal is accepted.');
+                if (await store.get('RECOVERY#ACTIVE')) throw fail(409, 'A recovery is active or needs operator review.');
+                const point = state.snapshots.find(s => s.id === body.snapshot && s.ready);
+                if (!point) throw fail(409, 'Choose an available recovery point.');
+                const request = crypto.randomUUID();
+                await store.put('CONFIRM#' + request, { actor: actor.id, point: point.id, time: point.createdAt, host: config.DB_HOST, expires: seconds() + 300 });
+                return { request, time: point.createdAt, shownAt: new Date(now()).toISOString(), warning: 'All normal work since this time may be lost. Permissions and consent must match the current database, or recovery stops before cutover.' };
+              }
+              if (route === '/api/start') {
+                if (!uuid.test(body.request || '') || body.acknowledge !== true) throw fail(400, 'Review and acknowledge the data-loss warning.');
+                const selected = await store.get('CONFIRM#' + body.request);
+                if (!selected || selected.actor !== actor.id || selected.expires < seconds() || selected.time !== body.confirmedTime) throw fail(409, 'Confirmation expired. Review the recovery point again.');
+                const { config, state } = await snapshotState();
+                if (!env.enabled || config.DATABASE_RECOVERY_LIVE_ENABLED !== 'true' || config.DB_HOST !== selected.host || !state.snapshots.some(s => s.id === selected.point && s.ready && s.createdAt === selected.time)) throw fail(409, 'Recovery configuration changed. Review again.');
+                await store.put('RECOVERY#ACTIVE', { request: body.request, started: seconds() }, true);
+                // Persist the lock before dispatch. A timeout must never cause an automatic duplicate restore.
+                await github('POST', '/actions/workflows/database-recovery.yml/dispatches', { ref: 'main', inputs: { request_id: body.request, mode: 'snapshot', point: selected.point, recovery_time: selected.time, source_host: selected.host } });
+                return { ok: true, request: body.request };
+              }
+              if (route === '/api/progress') return { progress: await progress() };
+              throw fail(404, 'Page not found.');
+            }
+            return async event => {
+              if (!event.requestContext) {
+                try { return await internal(event); } catch { return { ok: false, message: 'Emergency access synchronization failed. No website access change was committed.' }; }
+              }
+              const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+                'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
+              try {
+                const result = await http(event);
+                if (result.html) return { statusCode: 200, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' }, body: result.html };
+                return { statusCode: 200, headers, body: JSON.stringify(result) };
+              } catch (error) {
+                return { statusCode: error.status || 503, headers, body: JSON.stringify({ error: error.status ? error.message : 'Emergency service could not complete the request. Check details or retry later. A requested restore may still be running.' }) };
+              }
+            };
+          }
+          module.exports = { createHandler };
+          
+          const RECOVERY_PAGE = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>SRCA emergency recovery</title>\n<style>body{font:16px/1.5 system-ui;background:#f0f4f5;color:#16353e;margin:0}main{max-width:760px;margin:40px auto;padding:24px}section{background:white;border:1px solid #cad7d9;border-radius:12px;padding:24px;margin:20px 0}h1,h2{line-height:1.2}label{display:block;margin:14px 0}input,select,button{font:inherit;padding:10px;border:1px solid #809a9e;border-radius:5px;max-width:100%;box-sizing:border-box}input:not([type=checkbox]),select{width:100%}button{cursor:pointer;background:#125466;color:white}button:disabled{opacity:.6}#message{white-space:pre-wrap}code{overflow-wrap:anywhere}small{color:#53656b}a{color:#125466}details{margin:14px 0}[hidden]{display:none!important}</style>\n<main><p>SOLOMON RISE &amp; CARE ASSOCIATION</p><h1>Emergency database recovery</h1><p>This separate service works when the main website cannot sign in. Bookmark this page after enrolling. Each website Admin must set up their own emergency password and authenticator.</p><p id=\"message\" role=\"status\" aria-live=\"polite\"></p>\n<section id=\"enrollment\" hidden><h2>Set up emergency access</h2><p>Choose a separate password. Your website password does not change. The private enrollment link expires in 15 minutes and works once.</p><form id=\"enroll\"><label>New emergency password<input type=\"password\" name=\"password\" autocomplete=\"new-password\" minlength=\"14\" maxlength=\"128\" required></label><label>Confirm password<input type=\"password\" name=\"confirmation\" autocomplete=\"new-password\" minlength=\"14\" maxlength=\"128\" required></label><button>Save emergency password</button></form></section>\n<section id=\"sign-in\"><h2>Admin emergency sign-in</h2><form id=\"login\"><label>Staff email<input type=\"email\" name=\"email\" autocomplete=\"username\" required></label><label>Emergency password<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label><button>Continue to MFA</button></form></section>\n<section id=\"mfa\" hidden><h2>Authenticator verification</h2><div id=\"setup\" hidden><p>Add a new time-based entry called <strong>SRCA emergency recovery</strong> in your authenticator using this setup key. This is separate from your website authenticator.</p><code id=\"secret\"></code></div><form id=\"verify\"><label>Six-digit code<input name=\"code\" inputmode=\"numeric\" pattern=\"[0-9]{6}\" maxlength=\"6\" autocomplete=\"one-time-code\" required></label><button>Verify and sign in</button></form></section>\n<section id=\"recovery\" hidden><h2>Recovery points</h2><p id=\"enabled\"></p><form id=\"prepare\"><label>Available backup<select name=\"snapshot\" required></select></label><button>Restore · review selected point</button></form><details><summary>What recovery does</summary><p>Restore a private replacement, verify the schema and protected permissions/consent, pause website writes, switch the website and verify health. The original database is retained. If the source cannot be verified, the restored copy is retained and cutover stops.</p><p>Once reopening begins, an uncertain result requires operator review. Recovery cannot automatically reconnect an older database that could lose new writes.</p></details><button id=\"refresh\" type=\"button\">Refresh progress</button><p id=\"progress\" role=\"status\"></p><button id=\"logout\" type=\"button\">Sign out</button></section>\n<section id=\"confirmation\" hidden><h2>Confirm live database restore</h2><p id=\"selected\"></p><p id=\"loss\"></p><p id=\"warning\"></p><form id=\"start\"><label><input type=\"checkbox\" name=\"acknowledge\" required> I understand newer work can be lost, and I have reviewed the selected backup time.</label><button>Restore live database</button><button type=\"button\" id=\"cancel\">Cancel</button></form></section>\n<small>Emergency sessions last ten minutes. Credentials and identity tokens stay in this page’s memory; refreshing signs you out. No production restore is started by signing in or reviewing a backup.</small></main>\n<script>\n'use strict';\nconst $=id=>document.getElementById(id);let accessToken='',challenge=null,confirmation=null,enrollment=location.hash.slice(1);history.replaceState(null,'',location.pathname);\nconst message=text=>{$('message').textContent=text;};\nasync function api(route,body={}){const r=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json',...(accessToken?{Authorization:'Bearer '+accessToken}:{})},body:JSON.stringify(body),cache:'no-store',credentials:'omit'});let data;try{data=await r.json();}catch{throw Error('The service returned an unreadable response. Check progress before trying a restore again.');}if(!r.ok)throw Error(data.error||'Request failed.');return data;}\nfunction busy(form,action){form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;try{await action(new FormData(form));}catch(e){message(e.message);}finally{button.disabled=false;}});}\nif(/^[A-Za-z0-9_-]{43}$/.test(enrollment)){$('enrollment').hidden=false;$('sign-in').hidden=true;}\nbusy($('enroll'),async data=>{if(data.get('password')!==data.get('confirmation'))throw Error('Passwords must match.');await api('/auth/enroll',{token:enrollment,password:data.get('password')});enrollment='';$('enroll').reset();$('enrollment').hidden=true;$('sign-in').hidden=false;message('Emergency password saved. Sign in below and enroll your emergency authenticator.');});\nbusy($('login'),async data=>{challenge=await api('/auth/sign-in',{email:data.get('email'),password:data.get('password')});$('login').reset();$('sign-in').hidden=true;$('mfa').hidden=false;$('setup').hidden=!challenge.secret;$('secret').textContent=challenge.secret||'';message(challenge.secret?'Enroll the separate emergency authenticator, then enter its code.':'Enter a fresh code from your emergency authenticator.');});\nbusy($('verify'),async data=>{const result=await api('/auth/mfa',{...challenge,code:data.get('code')});accessToken=result.token;challenge=null;$('secret').textContent='';$('verify').reset();$('mfa').hidden=true;$('recovery').hidden=false;await status();message('Signed in with emergency MFA.');});\nfunction showProgress(progress){$('progress').replaceChildren();if(!progress){$('progress').textContent='No active recovery.';return;}$('progress').textContent=progress.status+(progress.conclusion?' · '+progress.conclusion:'');if(progress.url&&/^https:\\/\\/github.com\\/NickWhite0918\\/srca-intex-2026\\/actions\\/runs\\/\\d+$/.test(progress.url)){const a=document.createElement('a');a.href=progress.url;a.textContent=' View workflow details';a.target='_blank';a.rel='noopener noreferrer';$('progress').append(a);}}\nasync function status(){const state=await api('/api/status');const select=$('prepare').elements.snapshot;select.replaceChildren();for(const point of state.snapshots.filter(s=>s.ready)){const option=document.createElement('option');option.value=point.id;option.textContent=new Date(point.createdAt).toLocaleString()+' · '+point.type;select.append(option);}$('prepare').querySelector('button').disabled=!state.liveEnabled||!select.options.length;$('enabled').textContent=state.liveEnabled?'Choose a backup and review before starting.':'Live recovery is disabled during setup and rehearsal.';showProgress(state.progress);}\nbusy($('prepare'),async data=>{confirmation=await api('/api/prepare',{snapshot:data.get('snapshot')});$('confirmation').hidden=false;$('selected').textContent='Selected backup: '+new Date(confirmation.time).toLocaleString()+' ('+confirmation.time+')';$('loss').textContent='Potential loss window: '+new Date(confirmation.time).toLocaleString()+' through '+new Date(confirmation.shownAt).toLocaleString()+', plus work before cutover.';$('warning').textContent=confirmation.warning;$('start').reset();$('confirmation').scrollIntoView({behavior:'smooth'});});\nbusy($('start'),async data=>{await api('/api/start',{request:confirmation.request,confirmedTime:confirmation.time,acknowledge:data.get('acknowledge')==='on'});$('confirmation').hidden=true;confirmation=null;message('Recovery requested. Refresh progress; do not submit another restore.');await status();});\n$('cancel').onclick=()=>{$('confirmation').hidden=true;confirmation=null;};$('refresh').onclick=async()=>{try{showProgress((await api('/api/progress')).progress);}catch(e){message(e.message);}};$('logout').onclick=()=>{accessToken='';location.reload();};\n</script></html>\n";
+          'use strict';
+          // Appended to the canonical handler and page by build-emergency-template.js.
+          let runtime;
+          exports.handler = async event => {
+            if (!runtime) {
+              const c = require('@aws-sdk/client-cognito-identity-provider');
+              const d = require('@aws-sdk/client-dynamodb');
+              const l = require('@aws-sdk/client-lambda');
+              const b = require('@aws-sdk/client-elastic-beanstalk');
+              const s = require('@aws-sdk/client-secrets-manager');
+              const cognito = new c.CognitoIdentityProviderClient({ maxAttempts: 1 });
+              const dynamo = new d.DynamoDBClient({ maxAttempts: 1 });
+              const lambda = new l.LambdaClient({ maxAttempts: 1 });
+              const beanstalk = new b.ElasticBeanstalkClient({ maxAttempts: 1 });
+              const secrets = new s.SecretsManagerClient({ maxAttempts: 1 });
+              const encode = row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key,
+                typeof value === 'number' ? { N: String(value) } : typeof value === 'boolean' ? { BOOL: value } : { S: String(value) }]));
+              const decode = row => row && Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value.S ?? (value.N === undefined ? value.BOOL : Number(value.N))]));
+              const key = id => ({ id: { S: id } });
+              const condition = expected => ({ ConditionExpression: '#check = :expected', ExpressionAttributeNames: { '#check': Object.keys(expected)[0] },
+                ExpressionAttributeValues: { ':expected': encode(expected)[Object.keys(expected)[0]] } });
+              const store = {
+                get: async id => decode((await dynamo.send(new d.GetItemCommand({ TableName: process.env.TABLE, Key: key(id), ConsistentRead: true }))).Item),
+                put: async (id, data, expected) => {
+                  await dynamo.send(new d.PutItemCommand({ TableName: process.env.TABLE, Item: encode({ ...data, id }),
+                    ...(expected === true ? { ConditionExpression: 'attribute_not_exists(id)' } : expected ? condition(expected) : {}) }));
+                },
+                remove: async (id, expected) => { await dynamo.send(new d.DeleteItemCommand({ TableName: process.env.TABLE, Key: key(id), ...(expected ? condition(expected) : {}) })); },
+                increment: async (id, expires) => {
+                  const result = await dynamo.send(new d.UpdateItemCommand({ TableName: process.env.TABLE, Key: key(id),
+                    UpdateExpression: 'SET expires = :expires ADD attempts :one', ExpressionAttributeValues: { ':expires': { N: String(expires) }, ':one': { N: '1' } }, ReturnValues: 'UPDATED_NEW' }));
+                  return Number(result.Attributes.attempts.N);
+                },
+              };
+              async function github(method, suffix, body) {
+                const { SecretString: signingKey } = await secrets.send(new s.GetSecretValueCommand({ SecretId: process.env.SIGNING_KEY }));
+                const now = Math.floor(Date.now() / 1000);
+                const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+                const payload = Buffer.from(JSON.stringify({ iat: now - 60, exp: now + 300, iss: process.env.APP_ID })).toString('base64url');
+                const signature = crypto.sign('RSA-SHA256', Buffer.from(header + '.' + payload), signingKey).toString('base64url');
+                async function request(url, verb, token, data) {
+                  const response = await fetch('https://api.github.com' + url, { method: verb,
+                    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2026-03-10' },
+                    body: data === undefined ? undefined : JSON.stringify(data), redirect: 'error', signal: AbortSignal.timeout(10000) });
+                  if (!response.ok) throw Error('GitHub operation unavailable');
+                  return response.status === 204 ? null : await response.json();
+                }
+                const installation = await request('/app/installations/' + process.env.INSTALLATION_ID + '/access_tokens', 'POST', header + '.' + payload + '.' + signature,
+                  { repositories: ['srca-intex-2026'], permissions: { actions: 'write' } });
+                try { return await request('/repos/NickWhite0918/srca-intex-2026' + suffix, method, installation.token, body); }
+                finally { await request('/installation/token', 'DELETE', installation.token).catch(() => {}); }
+              }
+              runtime = createHandler({
+                cognito: (operation, input) => cognito.send(new c[operation + 'Command'](input)), store, github,
+                configuration: async () => {
+                  const result = await beanstalk.send(new b.DescribeConfigurationSettingsCommand({ ApplicationName: 'srca-intex', EnvironmentName: 'srca-intex-web' }));
+                  const deployed = result.ConfigurationSettings.find(item => item.DeploymentStatus === 'deployed');
+                  if (!deployed) throw Error('No deployed configuration');
+                  return Object.fromEntries(deployed.OptionSettings.filter(row => row.Namespace === 'aws:elasticbeanstalk:application:environment').map(row => [row.OptionName, row.Value]));
+                },
+                invoke: async input => {
+                  const response = await lambda.send(new l.InvokeCommand({ FunctionName: process.env.RECOVERY_FUNCTION, Payload: Buffer.from(JSON.stringify(input)) }));
+                  if (response.FunctionError) throw Error('Recovery metadata unavailable');
+                  return JSON.parse(Buffer.from(response.Payload).toString());
+                },
+                env: { region: process.env.AWS_REGION, pool: process.env.POOL, client: process.env.CLIENT, enabled: process.env.LIVE_ENABLED === 'true' },
+                page: RECOVERY_PAGE,
+              });
+            }
+            return runtime(event);
+          };
+  PortalUrl:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Portal, AuthType: NONE, InvokeMode: BUFFERED}
+  PublicUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: 'lambda:InvokeFunctionUrl', FunctionName: !Ref Portal, Principal: '*', FunctionUrlAuthType: NONE}
+  PublicInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: 'lambda:InvokeFunction', FunctionName: !Ref Portal, Principal: '*', InvokedViaFunctionUrl: true}
+  WebsiteEnrollment:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: SrcaEmergencyEnrollment
+      Roles: [!Ref WebRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Action: 'lambda:InvokeFunction', Resource: !GetAtt Portal.Arn}]
+Outputs:
+  FunctionArn: {Value: !GetAtt Portal.Arn}
+  EmergencyUrl: {Value: !GetAtt PortalUrl.FunctionUrl}
+  UserPoolId: {Value: !Ref IdentityPool}
+  DirectoryName: {Value: !Ref Directory}

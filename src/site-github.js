@@ -7,7 +7,7 @@ function createSiteGithub(config,{fetch:fetcher=globalThis.fetch}={}){
  const configured=!!(config.githubAppId&&config.githubInstallationId&&config.githubAppPrivateKey);
  async function request(path,{method='GET',body,token}={}){
   if(!configured)throw failure('The site owner must connect the repository GitHub App first.',503);
-  let response;try{response=await fetcher('https://api.github.com'+path,{method,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw failure('GitHub did not respond. Refresh the proposal before trying again.');}
+  let response;try{response=await fetcher('https://api.github.com'+path,{method,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw failure('GitHub did not respond. Refresh the proposal before trying again.');}
   if(!response.ok)throw failure(response.status===403?'The GitHub connection lacks permission or has reached a limit. Ask the owner to check the App installation.':response.status===409||response.status===422?'GitHub rejected a changed or conflicting proposal. Refresh it before trying again.':'GitHub could not complete this action. Check the connection and refresh the proposal.',response.status===409||response.status===422?409:502);
   if(response.status===204)return null;
   const reader=response.body.getReader(),chunks=[];let size=0;

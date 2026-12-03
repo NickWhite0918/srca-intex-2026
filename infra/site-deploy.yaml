@@ -42,6 +42,7 @@ Resources:
                   - elasticbeanstalk:DescribeEnvironmentResources
                   - elasticbeanstalk:DescribeConfigurationSettings
                   - elasticbeanstalk:DescribeApplicationVersions
+                  - ec2:DescribeSubnets
                   - ec2:DescribeInstanceCreditSpecifications
                   - ec2:DescribeLaunchTemplates
                   - ec2:DescribeLaunchTemplateVersions

@@ -1,0 +1,131 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Independent MFA recovery entry for enrolled SRCA website administrators
+Parameters:
+  WebRoleName: {Type: String, Default: srca-eb-app}
+  RecoveryFunctionArn: {Type: String}
+  SigningKeyArn: {Type: String, NoEcho: true}
+  GitHubAppId: {Type: String, Default: '6031484'}
+  GitHubInstallationId: {Type: String, Default: '188394429'}
+  LiveEnabled: {Type: String, Default: 'false', AllowedValues: ['false', 'true']}
+Resources:
+  Directory:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      Tags: [{Key: Project, Value: srca-intex}]
+  IdentityPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: srca-emergency-administrators
+      UserPoolTier: LITE
+      UsernameConfiguration: {CaseSensitive: false}
+      AliasAttributes: [email]
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      MfaConfiguration: 'ON'
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      AccountRecoverySetting: {RecoveryMechanisms: [{Name: admin_only, Priority: 1}]}
+      Policies:
+        PasswordPolicy: {MinimumLength: 14, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true, TemporaryPasswordValidityDays: 1}
+      UserPoolTags: {Project: srca-intex}
+  IdentityClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: srca-emergency-browser
+      UserPoolId: !Ref IdentityPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH]
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 10
+      IdTokenValidity: 10
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes}
+      AuthSessionValidity: 3
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-portal
+      RetentionInDays: 14
+  PortalRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SrcaEmergencyPortal
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Directory.Arn
+              - Effect: Allow
+                Action: [cognito-idp:AdminGetUser, cognito-idp:AdminCreateUser, cognito-idp:AdminEnableUser, cognito-idp:AdminDisableUser, cognito-idp:AdminUserGlobalSignOut, cognito-idp:AdminSetUserPassword, cognito-idp:AdminDeleteUser]
+                Resource: !GetAtt IdentityPool.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Ref RecoveryFunctionArn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SigningKeyArn
+              - Effect: Allow
+                Action: [elasticbeanstalk:DescribeConfigurationSettings, ec2:DescribeSubnets]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+  Portal:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-portal
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt PortalRole.Arn
+      Timeout: 60
+      ReservedConcurrentExecutions: 3
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Directory
+          POOL: !Ref IdentityPool
+          CLIENT: !Ref IdentityClient
+          RECOVERY_FUNCTION: !Ref RecoveryFunctionArn
+          SIGNING_KEY: !Ref SigningKeyArn
+          APP_ID: !Ref GitHubAppId
+          INSTALLATION_ID: !Ref GitHubInstallationId
+          LIVE_ENABLED: !Ref LiveEnabled
+      Code:
+        ZipFile: |
+          // GENERATED_EMERGENCY_SOURCE
+  PortalUrl:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Portal, AuthType: NONE, InvokeMode: BUFFERED}
+  PublicUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: 'lambda:InvokeFunctionUrl', FunctionName: !Ref Portal, Principal: '*', FunctionUrlAuthType: NONE}
+  PublicInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: 'lambda:InvokeFunction', FunctionName: !Ref Portal, Principal: '*', InvokedViaFunctionUrl: true}
+  WebsiteEnrollment:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: SrcaEmergencyEnrollment
+      Roles: [!Ref WebRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Action: 'lambda:InvokeFunction', Resource: !GetAtt Portal.Arn}]
+Outputs:
+  FunctionArn: {Value: !GetAtt Portal.Arn}
+  EmergencyUrl: {Value: !GetAtt PortalUrl.FunctionUrl}
+  UserPoolId: {Value: !Ref IdentityPool}
+  DirectoryName: {Value: !Ref Directory}
