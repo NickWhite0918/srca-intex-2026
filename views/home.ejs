@@ -14,7 +14,7 @@
 
 <%- include('partials/glance', { content }) %>
 
-<section id="our-work" class="section"><h2>Our work</h2><div class="card-grid"><% for(const [id,p] of Object.entries(content.pillars)){ %><article class="card"<%- edit('page:focus-'+id,p.name+' text') %>><h3><%= p.heading || p.name %></h3><p><%= p.intro.split('. ')[0] %>.</p><a href="/our-work#<%= id %>">Explore this focus area →</a></article><% } %></div></section>
+<section id="our-work" class="section"><h2>Our work</h2><div class="card-grid"><% for(const [id,p] of Object.entries(content.pillars)){ %><article class="card"<%- edit('page:focus-'+id,p.name+' text') %>><h3><%= p.heading || p.name %></h3><p><%= p.summary || p.intro %></p><a href="/our-work#<%= id %>">Explore this focus area →</a></article><% } %></div></section>
 
 <section class="impact-teaser reveal" id="where-we-work" aria-labelledby="map-heading">
   <div class="impact-teaser-copy">
