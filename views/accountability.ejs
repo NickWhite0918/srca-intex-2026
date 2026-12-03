@@ -132,7 +132,7 @@
       <div><dt><%- ui('accountability.project-visits', 'Project visits') %></dt><dd><%- odometer(metrics.visits) %></dd></div>
       <div><dt><%- ui('accountability.approved-field-entries', 'Approved field entries') %></dt><dd><%- odometer(metrics.entries) %></dd></div>
     </dl>
-    <p class="ac-results-note"><% if (metrics.as_of) { %><%- ui('ui-accountability.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %><%- ui('ui-accountability.s-1c640dd3acfc', ". People-served totals count reported service visits, not unique individuals.") %><% } else { %><%- ui('ui-accountability.s-9dcacedc79aa', "No field results have been approved yet.") %><% } %> <a href="/impact-map"><%- ui('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
+    <p class="ac-results-note"><% if (metrics.as_of) { %><%- ui('ui-accountability.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %><%- ui('ui-accountability.s-33b1632ca186', ". People-served totals count reported service encounters, not unique individuals.") %><% } else { %><%- ui('ui-accountability.s-9dcacedc79aa', "No field results have been approved yet.") %><% } %> <a href="/impact-map"><%- ui('accountability.see-approved-project-locations', 'See approved project locations →') %></a></p>
   </section>
 
   <%- include('partials/glance', { content }) %>
@@ -141,7 +141,7 @@
     <div class="section-heading"><div><p class="eyebrow"><%- ui('accountability.where-our-numbers-come-from', 'WHERE OUR NUMBERS COME FROM') %></p><h2 id="figures-heading"><%- ui('accountability.two-kinds-of-figures', 'Two kinds of figures.') %></h2></div></div>
     <div class="ac-labels">
       <article class="ac-label" data-appear style="--k:0"><span class="ac-label-tag"><%- ui('accountability.program-figure', 'Program figure') %></span><h3><%- ui('accountability.from-srca-s-records', 'From SRCA’s records') %></h3><p><%- ui('ui-accountability.s-55cb508068f7', "Totals such as children in school and W.A.S.H. stations built come from SRCA’s own program records (") %><%- inlineValue("content.glance.source", content.glance.source) %><%- ui('ui-accountability.s-33d40a2e264c', "). Each one is labeled with its source and date.") %></p></article>
-      <article class="ac-label" data-appear style="--k:1"><span class="ac-label-tag live"><%- ui('accountability.approved-field-result', 'Approved field result') %></span><h3><%- ui('accountability.from-the-field-after-review', 'From the field, after review') %></h3><p><%- ui('accountability.live-counters-come-from-entries', 'Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service visits, not unique individuals.') %></p></article>
+      <article class="ac-label" data-appear style="--k:1"><span class="ac-label-tag live"><%- ui('accountability.approved-field-result', 'Approved field result') %></span><h3><%- ui('accountability.from-the-field-after-review', 'From the field, after review') %></h3><p><%- ui('accountability.live-counters-come-from-entries', 'Live counters come from entries our staff record in the field and approve. They show an “as of” date, and people-served totals count service encounters, not unique individuals.') %></p></article>
     </div>
   </section>
 

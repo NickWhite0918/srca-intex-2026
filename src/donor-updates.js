@@ -55,7 +55,7 @@ function draftText(groups, start, end, pillar) {
     }
     lines.push(`• ${g.name}${g.locality ? ` (${g.locality})` : ''}${g.demo ? ' [example project, not real results]' : ''}: ${parts.join('; ') || 'a field report was approved'}.`);
   }
-  lines.push('', 'These figures come only from field reports that SRCA staff reviewed and approved. People-served totals count service visits, not unique individuals.');
+  lines.push('', 'These figures come only from field reports that SRCA staff reviewed and approved. People-served totals count service encounters, not unique individuals.');
   return lines.join('\n');
 }
 
