@@ -56,6 +56,10 @@ async function main(){
   sourceHost=sourceDb.Endpoint.Address;
   const resources=await wait(async()=>{try{return (await aws('elasticbeanstalk','describe-environment-resources','--environment-name',environment)).EnvironmentResources;}catch{return null;}},x=>x?.Instances?.length===1);
   instance=resources.Instances[0].Id;
+  const roleName=(await aws('cloudformation','describe-stack-resource','--stack-name',stackName,'--logical-resource-id','WebRole')).StackResourceDetail.PhysicalResourceId;
+  const siteIdentity=await describe();
+  assert(siteIdentity.EnvironmentName===environment&&/^e-[a-z0-9]+$/.test(siteIdentity.EnvironmentId),'Unexpected rehearsal environment identity');
+  await aws('iam','put-role-policy','--role-name',roleName,'--policy-name','OwnRehearsalEnvironmentFiles','--policy-document',JSON.stringify({Version:'2012-10-17',Statement:[{Effect:'Allow',Action:['s3:GetObject','s3:GetObjectVersion'],Resource:'arn:aws:s3:::elasticbeanstalk-us-east-2-024505387065/resources/environments/'+siteIdentity.EnvironmentId+'/*'}]}));
   await wait(async()=> (await aws('ssm','describe-instance-information','--filters',JSON.stringify([{Key:'InstanceIds',Values:[instance]}]))).InstanceInformationList[0],x=>x?.PingStatus==='Online');
   // Outputs aren't returned until CREATE_COMPLETE. Read only the exact secret/group resources in this stack.
   const logical=async name=>(await aws('cloudformation','describe-stack-resource','--stack-name',stackName,'--logical-resource-id',name)).StackResourceDetail.PhysicalResourceId;
