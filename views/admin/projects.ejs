@@ -1,0 +1,18 @@
+<%- include('../partials/header') %>
+<div class="compact-heading"><div><p class="eyebrow"><a href="/admin/content"><%- ui('ui-admin-projects.back', "← Site content") %></a></p><h1><%- ui('ui-admin-projects.heading', "Projects and businesses") %></h1><p><%- ui('ui-admin-projects.lead', "Everything the public site, the impact map and the field app are built on. Hidden ones keep their history but don't show publicly or in the field app.") %></p></div>
+<% if(can('content.edit')){ %><a class="button small" href="/admin/projects/new"><%- ui('ui-admin-projects.add', "Add a project or business") %></a><% } %></div>
+<% if(notice){ %><p class="notice" role="status"><%= ({ saved: 'Changes saved.', added: 'Added. It now shows on the site and in the field app if "Show on the site" is ticked.', deleted: 'Deleted.' })[notice] %></p><% } %>
+<% if(error){ %><p class="error" role="alert"><%= error %></p><% } %>
+<div class="table-wrap"><table class="projects-table"><caption><%= projects.length %> <%= projects.length === 1 ? 'record' : 'records' %></caption><thead><tr><th scope="col"><%- ui('ui-admin-projects.col-name', "Name") %></th><th scope="col"><%- ui('ui-admin-projects.col-type', "Type") %></th><th scope="col"><%- ui('ui-admin-projects.col-focus', "Focus area") %></th><th scope="col"><%- ui('ui-admin-projects.col-place', "Place") %></th><th scope="col"><%- ui('ui-admin-projects.col-reports', "Field reports") %></th><th scope="col"><%- ui('ui-admin-projects.col-status', "Status") %></th><th scope="col"><span class="visually-hidden"><%- ui('ui-admin-projects.col-actions', "Actions") %></span></th></tr></thead><tbody>
+<% for(const p of projects){ %><tr>
+<td><% if(p.active){ %><a href="/initiatives/<%= p.slug %>"><%= p.name %></a><% } else { %><%= p.name %><% } %></td>
+<td><%= kinds[p.kind] %></td><td><%= pillarNames[p.pillar_id] %></td><td><%= p.locality || '—' %><% if(p.public_latitude !== null){ %><br><span class="muted"><%- ui('ui-admin-projects.on-map', "On the map") %></span><% } %></td>
+<td><%= p.reports %><% if(p.latest){ %><br><span class="muted"><%- ui('ui-admin-projects.latest', "latest") %> <%= formatDate(p.latest) %></span><% } %></td>
+<td><span class="tag <%= p.active ? 'done' : '' %>"><%= p.active ? 'Showing' : 'Hidden' %></span><% if(p.is_demo){ %> <span class="tag"><%- ui('ui-admin-projects.example', "Example") %></span><% } %></td>
+<td class="projects-actions"><% if(can('content.edit')){ %><a href="/admin/projects/<%= p.id %>/edit"><%- ui('ui-admin-projects.edit', "Edit") %><span class="visually-hidden"> <%= p.name %></span></a><% } %>
+<% if(user.role==='admin' && !Number(p.reports)){ %><details class="projects-delete"><summary><%- ui('ui-admin-projects.delete', "Delete…") %><span class="visually-hidden"> <%= p.name %></span></summary><p><%- ui('ui-admin-projects.delete-confirm', "Delete permanently? This can't be undone.") %></p><form method="post" action="/admin/projects/<%= p.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="button small secondary"><%- ui('ui-admin-projects.delete-button', "Delete permanently") %><span class="visually-hidden"> <%= p.name %></span></button></form></details><% } %></td>
+</tr><% } %>
+<% if(!projects.length){ %><tr><td colspan="7"><%- ui('ui-admin-projects.none', "No projects or businesses yet.") %></td></tr><% } %>
+</tbody></table></div>
+<p class="compact-meta"><%- ui('ui-admin-projects.help', "Only an Admin can delete, and only records with no field reports or other history. To retire one with history, edit it and untick \"Show on the site\".") %></p>
+<script src="<%= asset('admin-workspace.js') %>" defer></script><%- include('../partials/footer') %>
