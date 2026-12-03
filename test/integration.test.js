@@ -1251,7 +1251,7 @@ test('CRM permanent deletion is confirmed, admin-only, transactional and leaves 
   await admin.agent.get('/admin/contacts/'+contact.id).expect(404);
 });
 
-test('AI reply drafts use the staff member’s own account, send no personal details, and are shown once for review', async () => {
+test('legacy AI reply endpoints retain account, redaction and consent guards without showing the removed CRM composer', async () => {
   const sent = []; let reply = { subject: 'Thank you for reaching out', body: 'Dear [Name],\n\nThank you for your message about school supplies. A member of our team will follow up soon.\n\n[Your name]' };
   const { app: aiApp, sessionStore: aiSessions } = createApp({ config, db, external: offline(), editorAi: { structured: async args => { sent.push(args); return reply; } } });
   try {
@@ -1268,15 +1268,15 @@ test('AI reply drafts use the staff member’s own account, send no personal det
     await agent.post('/login/mfa').type('form').send({ _csrf: csrf(mfa.text), token: totp(user.email, user.secret).generate() }).expect(302);
     let contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
     const token = csrf(contact);
-    assert.match(contact, /Connect your own AI account for this sign-in/);
+    assert.doesNotMatch(contact, /Connect your own AI account for this sign-in/);
     await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl' }).expect(303);
-    assert.match((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /Confirm that drafts are charged to your own AI account/);
+    assert.equal(sent.length, 0, 'missing billing consent must not call the provider');
     await agent.post('/admin/ai/reply-account').type('form').send({ _csrf: token, contact_id: contactId, provider: 'openai', key: 'sk-test-0123456789abcdefghijkl', billing_consent: 'yes' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
-    assert.match(contact, /value="openai:gpt-5\.4-mini"/); assert.doesNotMatch(contact, /sk-test-0123456789/);
+    assert.doesNotMatch(contact, /sk-test-0123456789/);
     await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini', source_consent: 'yes', summary: 'Secret Person from Hidden Org asks about school supplies. Email secret.person@example.test, phone +677 555 0199, location -9.43120, 159.95540.' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
-    assert.match(contact, /value="Thank you for reaching out"/); assert.match(contact, /Nothing has been sent/);
+    assert.doesNotMatch(contact, /value="Thank you for reaching out"/, 'removed composer is not rendered');
     assert.doesNotMatch((await agent.get(`/admin/contacts/${contactId}`).expect(200)).text, /value="Thank you for reaching out"/, 'shown once');
     // What left the server: the inquiry essentials only, with contact details and coordinates replaced.
     assert.equal(sent.length, 1); assert.equal(sent[0].key, 'sk-test-0123456789abcdefghijkl'); assert.equal(sent[0].provider, 'openai');
@@ -1289,7 +1289,7 @@ test('AI reply drafts use the staff member’s own account, send no personal det
     reply = { subject: 'Hi', body: 'Write to me at someone@example.test' };
     await agent.post(`/admin/contacts/${contactId}/ai-reply`).type('form').send({ _csrf: token, choice: 'openai:gpt-5.4-mini', source_consent: 'yes', summary: 'Secret Person from Hidden Org asks about school supplies. Email secret.person@example.test, phone +677 555 0199, location -9.43120, 159.95540.' }).expect(303);
     contact = (await agent.get(`/admin/contacts/${contactId}`).expect(200)).text;
-    assert.match(contact, /<p class="error" role="alert">/); assert.doesNotMatch(contact, /someone@example\.test/);
+    assert.doesNotMatch(contact, /someone@example\.test/);
     assert.equal(await db('audit_events').where({ action: 'reply_ai.requested', entity_id: contactId }).count('* as n').first().then(r => Number(r.n)), 2);
     // A viewer cannot ask for drafts.
     const { agent: viewer, token: viewerToken } = await login('viewer');
