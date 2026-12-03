@@ -35,9 +35,28 @@ async function administrator(tx, actor) {
   const current = await tx('staff_users').where({ id: actor.id, active: true, role: 'admin' }).first();
   if (!current || current.auth_version !== actor.auth_version) throw fail('Your access changed. Sign in again.', 403);
 }
+// This marker cannot be a password hash. The row remains solely for historical attribution.
+const deletedPassword = '!account-deleted';
+async function removeAccount(db, actor, id, input) {
+  return transaction(db, async tx => {
+    await administrator(tx, actor);
+    const target = await tx('staff_users').where({ id: v.uuid(id) }).forUpdate().first();
+    if (!target || target.password_hash === deletedPassword) throw fail('Account already removed.', 409);
+    if (target.id === actor.id) throw fail('You cannot remove your own account.');
+    if (input.confirm !== 'yes' || target.version !== version(input.version)) throw fail('Review the current account before deleting.', 409);
+    await tx('staff_password_resets').where({staff_id: target.id}).whereNull('used_at').whereNull('revoked_at')
+      .update({revoked_at: tx.fn.now(), revoked_by: actor.id});
+    await tx('staff_users').where({id: target.id}).update({
+      email: target.id + '@deleted.invalid', password_hash: deletedPassword, active: false,
+      mfa_secret: null, role: 'viewer', permission_override: null,
+      version: target.version + 1, auth_version: target.auth_version + 1
+    });
+    await audit(tx, actor.id, 'staff.deleted', 'staff', target.id);
+  });
+}
 async function staffList(db) {
   const [users, invitations] = await Promise.all([
-    db('staff_users').select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at', 'permission_override').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
+    db('staff_users').whereNot('password_hash', deletedPassword).select('id', 'display_name', 'email', 'role', 'active', 'version', 'created_at', 'permission_override').select(db.raw('mfa_secret IS NOT NULL AS mfa_ready')).orderBy('display_name').orderBy('id'),
     db('staff_invitations').whereNull('accepted_at').whereNull('revoked_at').select('id', 'display_name', 'email', 'role', 'expires_at', 'version').orderBy('created_at', 'desc'),
   ]);
   return { staff: users, invitations };
@@ -78,7 +97,7 @@ async function accessTarget(db, id, input) {
   const values = accessInput(input);
   if(!await db('staff_roles').where({slug:values.role}).whereNull('deleted_at').first())throw fail('Choose an available role.');
   if(values.role==='admin')values.permission_override=null;
-  const target = await db('staff_users').where({ id: v.uuid(id) }).select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
+  const target = await db('staff_users').where({ id: v.uuid(id) }).whereNot('password_hash', deletedPassword).select('id', 'display_name', 'email', 'role', 'active', 'version', 'permission_override').first();
   if (!target) throw fail('Staff account not found.', 404);
   if (target.version !== values.version) throw fail('Another administrator changed this account. Refresh Manage staff.', 409);
   return { target, values };
@@ -211,4 +230,4 @@ async function completeSelfReset(db, verified, password, confirmation) {
     return { id: user.id, authVersion: user.auth_version + 1 };
   });
 }
-module.exports = { ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset, verifySelfReset, completeSelfReset };
+module.exports = { removeAccount, ROLES, staffList, invite, revoke, accessTarget, changeAccess, lookupInvitation, accept, createReset, lookupReset, completeReset, verifySelfReset, completeSelfReset };
