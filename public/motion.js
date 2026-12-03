@@ -11,6 +11,7 @@
  *   [data-scrub]    Plays --p from 0 to 1 (default 1800 ms); used for text that lights up word by word.
  *   [data-words]    Splits its text into words that light up one by one (use with data-scrub).
  *   [data-play]     Plays --p from 0 to 1 on its own (data-duration ms, default 1400).
+ *   [data-after-scroll] On a pin or player: waits for the visitor's first scroll on the page before playing.
  *   [data-tally]    A number inside a pin, scrub or play block that counts up with that block's progress.
  *   [data-chapters] Nav of #links; each link gets --p for its section and aria-current when active.
  *   [data-appear]   Gets .is-in once, when it first comes into view (so do the Home page's .reveal sections).
@@ -111,11 +112,22 @@
     // Reset players to their start state now, then play each one once it is well inside the viewport, so the reader
     // sees it happen. Each plays once per visit and then stays finished, so scrolling back never makes anyone wait.
     players.forEach(item => setProgress(item, 0));
+    // Scenes marked data-after-scroll wait (in their start state) until the visitor first scrolls, then play if in view.
+    let scrolled = window.scrollY > 0;
+    const firstScroll = () => {
+      if (scrolled) return;
+      scrolled = true;
+      players.filter(item => item.waiting && !item.playing).forEach(item => { item.waiting = false; item.playing = true; playObserver.unobserve(item.element); play(item); });
+    };
+    ['scroll', 'wheel', 'touchmove'].forEach(type => window.addEventListener(type, firstScroll, { passive: true, once: true }));
+    window.addEventListener('keydown', event => { if (['ArrowDown', 'PageDown', ' ', 'End'].includes(event.key)) firstScroll(); });
     const playObserver = new IntersectionObserver(entries => entries.forEach(entry => {
       const player = players.find(item => item.element === entry.target);
       // Tall blocks on phones may never be 60% visible, so half a screen of them showing also counts.
       const wellInView = entry.intersectionRatio >= 0.6 || (entry.rootBounds && entry.intersectionRect.height >= entry.rootBounds.height * 0.5);
-      if (wellInView && !player.playing) { player.playing = true; playObserver.unobserve(player.element); play(player); }
+      if (!wellInView || player.playing) return;
+      if ('afterScroll' in player.element.dataset && !scrolled) { player.waiting = true; return; }
+      player.playing = true; playObserver.unobserve(player.element); play(player);
     }), { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1], rootMargin: '0px 0px -8% 0px' });
     players.forEach(item => playObserver.observe(item.element));
     const appearObserver = new IntersectionObserver(entries => entries.forEach(entry => {
