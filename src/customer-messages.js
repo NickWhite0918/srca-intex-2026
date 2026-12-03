@@ -23,7 +23,7 @@ async function saveSettings(db,actor,input,config) {
     if(!old)throw fail('Automatic-message settings are not initialized.',503);
     if(old.version!==version(input.version))throw fail('Someone changed these settings. Refresh and review them.',409);
     const values={};
-    for(const name of ['email_enabled','sms_enabled','on_inquiry','on_donation','email_sender_verified','sms_optout_ready'])values[name]=input[name]==='yes';
+    for(const name of ['email_enabled','sms_enabled','on_inquiry','on_donation','on_staff_inquiry','on_staff_assignment','email_sender_verified','sms_optout_ready'])values[name]=input[name]==='yes';
     values.from_name=v.text(input.from_name||'SRCA','sender name',100).replace(/[<>\r\n]/g,'');
     for(const name of ['from_email','reply_to']){values[name]=v.text(input[name]||'',name,254,false);if(values[name]&&!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(values[name]))throw fail('Use a valid sender/reply email address.');}
     for(const [name,max] of [['email_daily_limit',1000],['sms_daily_limit',100]]){const n=Number(input[name]);if(!Number.isInteger(n)||n<1||n>max)throw fail(`Choose a daily ${name.startsWith('email')?'email':'SMS'} cap between 1 and ${max}.`);values[name]=n;}
@@ -40,7 +40,7 @@ async function saveSettings(db,actor,input,config) {
     if(values.sms_enabled&&!ready(combined,'sms'))throw fail('Connect Twilio and confirm Messaging Service opt-out setup before enabling texts.');
     await tx('customer_message_settings').where({id:1}).update({...values,version:old.version+1,updated_by:actor.id,updated_at:tx.fn.now()});
     for(const channel of ['email','sms'])if(!values[channel+'_enabled'])await tx('customer_message_outbox').where({channel,status:'pending'}).update({status:'skipped',last_error:'Sending turned off. Future events only when re-enabled.'});
-    for(const kind of ['inquiry','donation'])if(!values['on_'+kind])await tx('customer_message_outbox').where({kind,status:'pending'}).update({status:'skipped',last_error:'This event type was turned off.'});
+    for(const kind of ['inquiry','donation','staff_inquiry','staff_assignment'])if(!values['on_'+kind])await tx('customer_message_outbox').where({kind,status:'pending'}).update({status:'skipped',last_error:'This event type was turned off.'});
     await audit(tx,actor.id,'messages.settings_changed','customer_message_settings',null,{email_enabled:values.email_enabled,sms_enabled:values.sms_enabled,credentials_changed:Boolean(resend||auth||input.disconnect_email==='yes'||input.disconnect_sms==='yes')});
   });
 }
@@ -55,7 +55,7 @@ async function preferences(db,actor,id,input) {
       values.sms_consent_at=tx.fn.now();values.sms_consent_phone=n;
     }
     await tx('contacts').where({id}).update(values);
-    for(const channel of ['email','sms'])if(!values['auto_'+channel+'_enabled'])await tx('customer_message_outbox').where({contact_id:id,channel,status:'pending'}).update({status:'skipped',last_error:'Automatic messages paused for this lead.'});
+    for(const channel of ['email','sms'])if(!values['auto_'+channel+'_enabled'])await tx('customer_message_outbox').where({contact_id:id,channel,status:'pending'}).whereIn('kind',['inquiry','donation']).update({status:'skipped',last_error:'Automatic messages paused for this lead.'});
     await audit(tx,actor.id,'messages.lead_preferences_changed','contact',id,{email:values.auto_email_enabled,sms:values.auto_sms_enabled,sms_consent_recorded:input.sms_consent==='yes'});
   });
 }
@@ -65,7 +65,19 @@ async function enqueue(tx,kind,id,contactId) {
   // No retrospective scan: only events arriving while an enabled channel is ready are queued.
   for(const channel of ['email','sms'])if(s[channel+'_enabled']&&ready(s,channel))await tx('customer_message_outbox').insert({id:crypto.randomUUID(),kind,entity_id:id,contact_id:contactId,channel,event_key:`${kind}:${id}:${channel}`}).onConflict('event_key').ignore();
 }
+async function enqueueStaff(tx,kind,id,contactId,ownerId,actorId,version=1){
+  if(!ownerId||ownerId===actorId)return;
+  const s=await tx('customer_message_settings').where({id:1}).first();
+  if(!s?.email_enabled||!s['on_'+kind]||!ready(s,'email'))return;
+  await tx('customer_message_outbox').insert({id:crypto.randomUUID(),kind,entity_id:id,contact_id:contactId,staff_id:ownerId,channel:'email',event_key:kind+':'+id+':'+version+':'+ownerId}).onConflict('event_key').ignore();
+}
 async function source(tx,row,contact) {
+  if(row.kind.startsWith('staff_')){
+    if(!row.staff_id||contact.owner_id!==row.staff_id)return null;
+    const owner=await tx('staff_users').where({id:row.staff_id,active:true}).first();
+    if(!owner||!access.can(await access.load(tx,owner),'crm.contact'))return null;
+    return {name:owner.display_name,email:owner.email,type:contact.type,notice:row.kind};
+  }
   if(row.kind==='inquiry'){
     const i=await tx('inquiries').where({id:row.entity_id,contact_id:contact.id}).first();
     if(!i||!i.consented_at)return null;
@@ -85,7 +97,7 @@ async function claim(db,config) {
     const channels=['email','sms'].filter(c=>s[c+'_enabled']&&ready(s,c));if(!channels.length)return null;
     const row=await tx('customer_message_outbox').where({status:'pending'}).whereIn('channel',channels).where('next_attempt_at','<=',tx.fn.now()).orderBy('created_at').forUpdate().skipLocked().first();if(!row)return null;
     if(Date.now()-new Date(row.created_at)>23*3600000){await tx('customer_message_outbox').where({id:row.id}).update({status:row.payload_encrypted?'unknown':'skipped',last_error:'Reply window expired; check any prior provider attempt. No delayed catch-up message.'});return {skip:true};}
-    const c=await tx('contacts').where({id:row.contact_id}).first(),data=c&&!c.archived_at&&s['on_'+row.kind]&&c['auto_'+row.channel+'_enabled']?await source(tx,row,c):null;
+    const c=await tx('contacts').where({id:row.contact_id}).first(),data=c&&!c.archived_at&&s['on_'+row.kind]&&(row.kind.startsWith('staff_')||c['auto_'+row.channel+'_enabled'])?await source(tx,row,c):null;
     const recipient=data&&(row.channel==='email'?data.email:phone(data.phone));
     const suppressed=row.channel==='sms'&&recipient&&await tx('message_suppressions').where({phone_hash:phoneHash(recipient)}).first();
     if(!recipient||suppressed||(row.channel==='sms'&&(!c.sms_consent_at||c.sms_consent_phone!==recipient||c.sms_opted_out_at))){await tx('customer_message_outbox').where({id:row.id}).update({status:'skipped',last_error:'Paused, unavailable recipient, test donation, or missing/withdrawn SMS consent.'});return {skip:true};}
@@ -94,7 +106,10 @@ async function claim(db,config) {
     if(Number(count.n)>=s[row.channel+'_daily_limit']){const tomorrow=new Date(day);tomorrow.setUTCDate(tomorrow.getUTCDate()+1);await tx('customer_message_outbox').where({id:row.id}).update({next_attempt_at:tomorrow});return {skip:true};}
     let payload;
     if(row.payload_encrypted)payload=JSON.parse(decrypt(row.payload_encrypted,key(config)));
-    else {
+    else if(data.notice){
+      const what=data.notice==='staff_assignment'?'A lead was assigned to you.':'A new inquiry arrived for one of your leads.';
+      payload={from:s.from_name+' <'+s.from_email+'>',to:[recipient],subject:what+' (SRCA)',text:'Hello '+data.name+',\n\n'+what+' Sign in to read it and follow up:\n'+config.origin+'/admin/contacts/'+c.id+'\n\nThis notice contains no lead details.',...(s.reply_to?{reply_to:s.reply_to}:{})};
+    } else {
       const template=await tx('message_templates').where({type:data.type}).first(),shared=await tx('communication_settings').where({id:1}).first();
       const owner=c.owner_id?await tx('staff_users').where({id:c.owner_id}).first('display_name'):null;
       if(!template){await tx('customer_message_outbox').where({id:row.id}).update({status:'failed',last_error:'Message template unavailable.'});return {skip:true};}
@@ -154,4 +169,4 @@ function startWorker(db,config) {
   let active;const tick=()=>{if(active)return;active=(async()=>{for(let n=0;n<5;n++)if(!await deliverOne(db,config))break;})().catch(()=>console.error(JSON.stringify({event:'messages.worker_unavailable'}))).finally(()=>{active=null;});};
   const timer=setInterval(tick,15000);timer.unref();tick();return async()=>{clearInterval(timer);await active;};
 }
-module.exports={phone,ready,page,saveSettings,preferences,enqueue,deliverOne,twilioWebhook,startWorker};
+module.exports={phone,ready,page,saveSettings,preferences,enqueue,enqueueStaff,deliverOne,twilioWebhook,startWorker};

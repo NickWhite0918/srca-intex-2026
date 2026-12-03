@@ -81,3 +81,8 @@ Staff reset their own password from **Forgot your password?** on the sign-in pag
 - Each code works once (the same `mfa_last_counter` replay check as sign-in). Wrong codes count toward the same lock as wrong passwords (15 minutes after 10 failures), and the page is rate-limited.
 - The verified step lasts 10 minutes in the server session. Audit events: `staff.password_reset_verified`, `staff.password_reset_self`.
 - **Lost the authenticator?** Self-service can't help (it needs the code). An admin creates a reset link with **Also reset their authenticator** as before.
+
+
+### Remember a personal field phone
+
+Password/MFA sign-in offers optional 30-day field-only access. Admin and other staff pages retain the normal short session. Forget this phone or Sign out revokes this device; the existing account authorization-version mechanism revokes devices after access/password recovery changes. See FIELD-APP.md. Existing recoverable staff deletion is preserved; no live staff credentials or permissions are rewritten by these migrations.

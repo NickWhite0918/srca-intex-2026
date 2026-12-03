@@ -7,6 +7,7 @@ const { Pool } = require('pg');
 const PgStore = require('connect-pg-simple')(session);
 const { safeEqual } = require('./security');
 const access = require('./access');
+const fieldDevices = require('./field-devices');
 const { navigation } = require('./admin-navigation');
 const { mountRelationships }=require('./routes/relationships');
 const { mountRoles } = require('./routes/roles');
@@ -70,6 +71,8 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
     inlineCopy.install(res.locals);
     res.locals.inlineAsset = file => inlineAsset(file, config.production);
     res.locals.formatDate = value => value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'Pacific/Guadalcanal' }).format(new Date(value)) : 'Not yet published';
+    // Sentence-case labels for stored slugs (field entry types, support types) so pages never show raw values like "people_served".
+    res.locals.slugLabel = value => { const text = String(value || '').replace(/[_-]+/g, ' ').trim(); return text ? text[0].toUpperCase() + text.slice(1) : ''; };
     next();
   });
   app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:'], 'frame-src': ["'self'", 'https://www.openstreetmap.org'], 'form-action': ["'self'", 'https://checkout.stripe.com'], 'upgrade-insecure-requests': config.production ? [] : null } } }));
@@ -115,6 +118,7 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, extern
       req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version', 'permission_override').where({ id: req.session.userId, active: true }).first() : null;
       if (req.user && req.user.auth_version !== (req.session.authVersion || 1)) req.user = null;
       if (!req.user) delete req.session.userId;
+      if (!req.user) req.user = await fieldDevices.resolve(db,req,res,config);
       req.session.csrf ||= crypto.randomBytes(32).toString('hex');
       req.user = await access.load(db, req.user);
       req.realUser = req.user;

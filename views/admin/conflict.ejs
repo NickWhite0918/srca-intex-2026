@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <%
   const c = conflict.candidate;
-  const kind = t => (t || '').replaceAll('_', ' ');
+  const kind = t => slugLabel(t);
   const num = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('en-US');
   const where = (lat, reason) => lat !== null && lat !== undefined ? 'GPS location recorded' : `No GPS: ${reason || 'no reason given'}`;
   const day = value => value ? formatDate(typeof value === 'string' && value.length === 10 ? `${value}T12:00:00Z` : value) : '—';
@@ -10,6 +10,7 @@
     ['Project', entry.project, incomingProject],
     ['Date', day(entry.occurred_on), day(c.date)],
     ['Type', kind(entry.entry_type), kind(c.type)],
+    ['Activity',entry.activity_kind||'—',c.activityKind||'—'],['What happened',entry.activity_summary||'—',c.activitySummary||'—'],['Support provided',entry.support_kind||'—',c.supportKind||'—'],['School term',entry.school_term||'—',c.schoolTerm||'—'],['Work progress',entry.work_status||'—',c.workStatus||'—'],['Newly completed units',num(entry.units_completed),num(c.unitsCompleted)],['Households supported',num(entry.households_supported),num(c.householdsSupported)],['Confirmed job starts',num(entry.jobs_started),num(c.jobsStarted)],['Reporting month',entry.reporting_month||'—',c.reportingMonth||'—'],['Next steps (private)',entry.next_steps||'—',c.nextSteps||'—'],
     ['People served', num(entry.people_served), num(c.peopleServed)],
     ['Employees', num(entry.employees), num(c.employees)],
     ['Hours worked', num(entry.hours), num(c.hours)],

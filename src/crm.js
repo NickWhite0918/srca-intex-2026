@@ -3,6 +3,7 @@ const v = require('./validation');
 const { audit } = require('./security');
 const { enqueue } = require('./communications');
 const access=require('./access');
+const customerMessages=require('./customer-messages');
 // Inquiry reply times. An inquiry is overdue after 5 business days with no staff response recorded
 // (recordResponse sets staff_responded_at). Business days are Monday-Friday counted in UTC, starting the day
 // after the inquiry arrived. Public holidays are not excluded: SRCA has not given a holiday calendar.
@@ -49,7 +50,8 @@ function filtersFrom(query) {
   if (filters.type) v.choice(filters.type, v.types, 'contact type');
   if (filters.status) v.choice(filters.status, STAGES, 'status');
   if (filters.pillar) v.choice(filters.pillar, v.pillars, 'pillar');
-  if (filters.owner && filters.owner !== 'unassigned') v.uuid(filters.owner);
+  // owner=me shows the signed-in person's own leads ("My leads").
+  if (filters.owner && !['unassigned', 'me'].includes(filters.owner)) v.uuid(filters.owner);
   return filters;
 }
 function pageFrom(value) {
@@ -67,6 +69,7 @@ function filtered(db, filters, actor) {
   if (filters.type) query.where('c.type', filters.type);
   if (filters.status) query.where('c.status', filters.status);
   if (filters.owner === 'unassigned') query.whereNull('c.owner_id');
+  else if (filters.owner === 'me') query.where('c.owner_id', actor ? actor.id : null);
   else if (filters.owner) query.where('c.owner_id', filters.owner);
   if (filters.pillar) query.whereExists(db('inquiries as iq').join('inquiry_pillars as ip', 'ip.inquiry_id', 'iq.id')
     .whereRaw('iq.contact_id = c.id').where('ip.pillar_id', filters.pillar));
@@ -118,6 +121,21 @@ async function lockedContact(tx, id, expected, allowArchived = false) {
   if (contact.archived_at && !allowArchived) throw fail('Restore this archived record before making changes.', 409);
   return contact;
 }
+// Quick assign from the lead page or a board card (people with crm.assign). Same checks as the full edit form:
+// version check, the new owner must be active staff allowed to contact leads, and the assignment alert is queued.
+async function assignOwner(db, actor, id, ownerValue, expected) {
+  return db.transaction(async tx => {
+    await authorize(tx, actor, id, 'crm.assign');
+    const existing = await lockedContact(tx, id, expected);
+    const ownerId = await owner(tx, ownerValue || null, existing.owner_id);
+    if (ownerId === existing.owner_id) return existing;
+    const result = await touch(tx, existing.id, { owner_id: ownerId });
+    await audit(tx, actor.id, 'crm.assigned', 'contact', existing.id, { from: existing.owner_id, to: ownerId });
+    if (ownerId) await enqueue(tx, 'assignment', existing.id, existing.id, String(result.version));
+    await customerMessages.enqueueStaff(tx,'staff_assignment',existing.id,existing.id,ownerId,actor.id,result.version);
+    return result;
+  });
+}
 async function touch(tx, id, updates = {}) {
   const [row] = await tx('contacts').where({ id }).update({ ...updates, version: tx.raw('version + 1'), updated_at: tx.fn.now() }).returning('*');
   return row;
@@ -150,11 +168,12 @@ async function saveContact(db, actor, id, body) {
       await audit(tx, actor.id, 'crm.created', 'contact', contact.id);
       await enqueue(tx, 'lead', contact.id, contact.id);
       if (ownerId) await enqueue(tx, 'assignment', contact.id, contact.id, String(contact.version));
+      await customerMessages.enqueueStaff(tx,'staff_assignment',contact.id,contact.id,ownerId,actor.id,contact.version);
       return contact;
     }
     const result = await touch(tx, id, { ...fields, status, owner_id: ownerId });
     await audit(tx, actor.id, 'crm.updated', 'contact', id, { fields: Object.keys(fields).concat(['status', 'owner_id']) });
-    if (ownerId && ownerId !== existing.owner_id) await enqueue(tx, 'assignment', id, id, String(result.version));
+    if (ownerId && ownerId !== existing.owner_id) {await enqueue(tx, 'assignment', id, id, String(result.version));await customerMessages.enqueueStaff(tx,'staff_assignment',id,id,ownerId,actor.id,result.version);}
     return result;
   }));
 }
@@ -252,5 +271,5 @@ async function deleteContact(db, actor, id, body) {
     await audit(tx, actor.id, 'crm.deleted', 'contact', id, counts);
   });
 }
-module.exports = { STAGES, PAGE_SIZE, OVERDUE_BUSINESS_DAYS, businessDaysSince, withReplyAge, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
+module.exports = { assignOwner, STAGES, PAGE_SIZE, OVERDUE_BUSINESS_DAYS, businessDaysSince, withReplyAge, filtersFrom, pageFrom, filtered, contactPage, boardData, contactDetail,
   decorate, saveContact, moveContact, saveDraftPreferences, setArchived, savePerson, removePerson, addNote, recordResponse, deleteContact };

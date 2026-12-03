@@ -25,16 +25,16 @@ async function sourcesFor(db, start, end, pillar) {
   let q = db('field_entries as e').join('initiatives as i', 'i.id', 'e.initiative_id')
     .where('e.status', 'approved').where('i.active', true).whereBetween('e.occurred_on', [start, end]);
   if (pillar) q = q.where('i.pillar_id', pillar);
-  return q.select('e.id', 'e.entry_type', 'e.people_served', 'e.employees', 'e.monthly_revenue', db.raw('e.occurred_on::text as occurred_on'),
+  return q.select('e.id', 'e.entry_type', 'e.people_served', 'e.employees', 'e.monthly_revenue', 'e.reporting_month', db.raw('e.occurred_on::text as occurred_on'),
     'i.id as initiative_id', 'i.name', 'i.kind', 'i.locality', 'i.is_demo', 'i.pillar_id').orderBy('i.name').orderBy('e.occurred_on');
 }
 function summarize(rows) {
   const groups = new Map();
   for (const r of rows) {
     const g = groups.get(r.initiative_id) || { name: r.name, kind: r.kind, locality: r.locality, demo: r.is_demo, people: 0, visits: 0, latest: null, entries: [] };
-    if (r.entry_type === 'people_served') g.people += r.people_served || 0;
-    if (r.entry_type === 'visit') g.visits += 1;
-    if (r.entry_type === 'business_metrics' && (!g.latest || r.occurred_on >= g.latest.occurred_on)) g.latest = r;
+    if (['people_served','activity'].includes(r.entry_type)) g.people += r.people_served || 0;
+    if (['visit','activity'].includes(r.entry_type)) g.visits += 1;
+    if (r.entry_type === 'business_metrics' && (!g.latest || (r.reporting_month||r.occurred_on.slice(0,7)) >= (g.latest.reporting_month||g.latest.occurred_on.slice(0,7)))) g.latest = r;
     g.entries.push(r); groups.set(r.initiative_id, g);
   }
   return [...groups.values()];
@@ -55,7 +55,7 @@ function draftText(groups, start, end, pillar) {
     }
     lines.push(`• ${g.name}${g.locality ? ` (${g.locality})` : ''}${g.demo ? ' [example project, not real results]' : ''}: ${parts.join('; ') || 'a field report was approved'}.`);
   }
-  lines.push('', 'These figures come only from field reports that SRCA staff reviewed and approved. People-served totals count service visits, not unique individuals.');
+  lines.push('', 'These figures come only from field reports that SRCA staff reviewed and approved. People-served totals count service encounters, not unique individuals.');
   return lines.join('\n');
 }
 
@@ -84,7 +84,7 @@ async function detail(db, id) {
   if (!update) throw fail('Donor update not found.', 404);
   const rows = await db('donor_update_sources as s').join('field_entries as e', 'e.id', 's.field_entry_id').join('initiatives as i', 'i.id', 'e.initiative_id')
     .where('s.donor_update_id', update.id)
-    .select('e.id', 'e.entry_type', 'e.people_served', 'e.employees', 'e.monthly_revenue', 'e.status', db.raw('e.occurred_on::text as occurred_on'), 'i.id as initiative_id', 'i.name', 'i.kind', 'i.locality', 'i.is_demo')
+    .select('e.id', 'e.entry_type', 'e.people_served', 'e.employees', 'e.monthly_revenue', 'e.reporting_month', 'e.status', db.raw('e.occurred_on::text as occurred_on'), 'i.id as initiative_id', 'i.name', 'i.kind', 'i.locality', 'i.is_demo')
     .orderBy('i.name').orderBy('e.occurred_on');
   // An entry that was later un-approved no longer supports the figures: flag it so staff redraft.
   return { update, groups: summarize(rows), stale: rows.filter(r => r.status !== 'approved').length };

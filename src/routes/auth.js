@@ -1,10 +1,11 @@
 const QRCode = require('qrcode');
 const { checkPassword, hashPassword, encrypt, decrypt, totp, newMfaSecret, audit, rateLimit } = require('../security');
 const staff = require('../staff');
+const fieldDevices=require('../field-devices');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountAuth(app, { db, config }) {
   const dummyHash = hashPassword('non-account-placeholder-for-timing-only');
-  app.get('/login', (req, res) => req.user ? res.redirect('/admin') : res.render('login', { title: 'Staff sign in', error: null }));
+  app.get('/login', (req, res) => req.user && req.query.next!=='field' ? res.redirect('/admin') : res.render('login', { title: 'Staff sign in', error: null, next: req.query.next==='field'?'field':'' }));
   app.post('/login', rateLimit(db, config, 'login', 20), async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '').slice(0, 200);
@@ -18,6 +19,8 @@ function mountAuth(app, { db, config }) {
     req.session.pendingUserId = user.id;
     req.session.pendingAuthVersion = user.auth_version;
     req.session.pendingSince = Date.now();
+    req.session.rememberField = req.body.remember_field === 'yes';
+    req.session.returnToField = req.body.next === 'field';
     res.redirect('/login/mfa');
   });
   async function pending(req, res, next) {
@@ -55,12 +58,15 @@ function mountAuth(app, { db, config }) {
       if (req.session.mfaAttempts >= 5) { await regenerate(req); return res.redirect('/login'); }
       return renderMfa(req, res, 'That code was invalid or already used. Wait for a new code and try again.', 401);
     }
+    const rememberField=req.session.rememberField, returnToField=req.session.returnToField;
     const id = req.pendingUser.id;
     const authVersion = req.pendingUser.auth_version;
     await regenerate(req);
     req.session.userId = id;
     req.session.authVersion = authVersion;
-    res.redirect('/admin');
+    if(rememberField)await fieldDevices.issue(db,req,res,config,req.pendingUser);
+    else await fieldDevices.forget(db,req,res,config);
+    res.redirect(returnToField?'/field/':'/admin');
   });
   // Forgot your password? Email + authenticator code, then a new password (src/staff.js verifySelfReset).
   // The verified step lives in the session for 10 minutes only; finishing signs the person in and ends other sessions.
@@ -92,6 +98,7 @@ function mountAuth(app, { db, config }) {
     res.redirect(303, '/admin');
   });
   app.post('/logout', async (req, res) => {
+    await fieldDevices.forget(db,req,res,config);
     await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
     res.clearCookie('srca.sid', { httpOnly: true, secure: config.production, sameSite: 'lax' });
     res.redirect('/login');
