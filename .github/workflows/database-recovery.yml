@@ -8,6 +8,8 @@ on:
       point: {description: 'Snapshot identifier or UTC point in time', required: true, type: string}
       recovery_time: {description: 'UTC timestamp shown on the confirmation page', required: true, type: string}
       source_host: {description: 'Expected current project RDS endpoint', required: true, type: string}
+      phase: {description: 'legacy, prepare, or promote', required: false, type: string, default: legacy}
+      verified_resource: {description: 'Immutable RDS resource ID for promotion', required: false, type: string}
 permissions:
   contents: read
   id-token: write
@@ -44,4 +46,6 @@ jobs:
           RECOVERY_POINT: ${{ inputs.point }}
           RECOVERY_TIME: ${{ inputs.recovery_time }}
           RECOVERY_SOURCE_HOST: ${{ inputs.source_host }}
+          RECOVERY_PHASE: ${{ inputs.phase || 'legacy' }}
+          RECOVERY_RESOURCE_ID: ${{ inputs.verified_resource }}
         run: node scripts/live-database-recovery.js

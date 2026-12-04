@@ -280,12 +280,28 @@ Resources:
               });
               return { ok: true };
             }
+            async function candidate(event) {
+              if (typeof event.request !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(event.request)
+                || typeof event.host !== 'string' || !/^srca-[a-z0-9-]+\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/.test(event.host)) return denied('invalid');
+              const identifier = 'srca-portal-live-' + event.request.replaceAll('-', '').slice(0, 24);
+              const copy = await instance(identifier);
+              if (!copy) return { ok: true, candidate: null };
+              const labels = tagsOf(copy);
+              const endpoint = copy.Endpoint?.Address;
+              if (identifier === event.host.split('.')[0] || labels.Project !== 'srca-intex' || labels.SRCARecoveryRoot !== source
+                || labels.SRCARecoverySource !== event.host.split('.')[0] || labels.SRCARecoveryRequest !== event.request
+                || copy.Engine !== 'postgres' || copy.PubliclyAccessible || !copy.StorageEncrypted || !copy.DeletionProtection
+                || (endpoint && (endpoint === event.host || !endpoint.startsWith(identifier + '.')))) return denied('target_changed');
+              return { ok: true, candidate: { resource: copy.DbiResourceId, snapshot: labels.SRCARecoveryPoint,
+                status: copy.DBInstanceStatus, endpoint: copy.DBInstanceStatus === 'available' ? endpoint : null } };
+            }
             return async (event) => {
               if (source === target || !event || typeof event !== 'object' || Array.isArray(event))
                 return denied('invalid');
               const action = event.action;
               try {
                 if (action === 'status') return await status(event.host);
+                if (action === 'candidate') return await candidate(event);
                 if (['restore', 'latest'].includes(action)) return await restore(event, action);
                 if (action === 'remove') return await remove(event);
                 return denied('invalid');

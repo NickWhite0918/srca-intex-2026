@@ -827,28 +827,57 @@ test('in-app recovery lists snapshots, confirms actions and guards the disposabl
     await runtime.sessionStore.close();
   }
 });
-test('live restore dispatch requires the exact confirmed recovery time and a current admin', async () => {
+test('admins prepare, verify and promote the exact same private recovery copy', async () => {
   const time = '2026-12-03T04:22:00Z';
   const snapshot = 'rds:srca-example-2026-12-03-04-22';
+  const resource = 'db-RECOVERED';
   const calls = [], page = '/admin/database-recovery';
+  let requested, current;
   const runtime = createApp({ config, db, external: offline(),
-    recovery: { status: async () => ({ sourceStatus: 'available', retention: 1,
-      latest: time, snapshots: [{ id: snapshot, createdAt: time, ready: true, type: 'automated' }], target: null }) },
-    liveRecovery: { status: async () => null, start: async (...args) => calls.push(args) },
+    recovery: {
+      status: async () => ({ sourceStatus: 'available', retention: 1, latest: time,
+        snapshots: [{ id: snapshot, createdAt: time, ready: true, type: 'automated' }], target: null }),
+      candidate: async request => request === requested ? current : null,
+      verify: async (target, request) => {
+        assert.equal(target, resource);
+        assert.equal(request, requested);
+        return { contacts: 1, inquiries: 2, reports: 3 };
+      },
+    },
+    liveRecovery: { status: async () => null, start: async (...args) => {
+      calls.push(args);
+      if (args[3].phase === 'prepare') requested = args[3].request;
+    } },
   });
   try {
     const admin = await login('admin', runtime.app);
     const preview = await admin.agent.get(`${page}/restore`).query({ snapshot }).expect(200);
-    assert.match(preview.text, /Newer changes may be lost/);
-    assert.match(preview.text, /Restore live database/);
+    assert.match(preview.text, /Start private restore/);
+    assert.doesNotMatch(preview.text, /Switch live app to this copy/);
     await admin.agent.post(`${page}/restore`).type('form').send({
       _csrf: admin.token, confirm: 'yes', snapshot, confirmed_time: '2026-12-03T04:19:00Z',
     }).expect(409);
     assert.equal(calls.length, 0);
     await admin.agent.post(`${page}/restore`).type('form').send({
       _csrf: admin.token, confirm: 'yes', snapshot, confirmed_time: time,
-    }).expect(303).expect('Location', `${page}?notice=live`);
-    assert.deepEqual(calls, [['snapshot', snapshot, time]]);
+    }).expect(303).expect('Location', `${page}?notice=prepared`);
+    assert.deepEqual(calls, [['snapshot', snapshot, time, { phase: 'prepare', request: requested }]]);
+    current = { resource, snapshot: time, status: 'available', endpoint: 'private.example' };
+    const form = { _csrf: admin.token, confirm: 'yes', target: resource, confirmed_time: time };
+    await admin.agent.post(`${page}/promote`).type('form').send(form).expect(409);
+    await admin.agent.post(`${page}/verify`).type('form').send({ _csrf: admin.token, target: resource }).expect(303);
+    const checked = await admin.agent.get(page).expect(200);
+    assert.match(checked.text, /1 CRM contacts, 2 inquiries, and 3 field reports/);
+    const confirm = await admin.agent.get(`${page}/promote`).query({ target: resource }).expect(200);
+    assert.match(confirm.text, /Newer changes may be lost/);
+    current = { ...current, resource: 'db-DIFFERENT' };
+    await admin.agent.post(`${page}/promote`).type('form').send(form).expect(409);
+    assert.equal(calls.length, 1);
+    current = { ...current, resource };
+    await admin.agent.post(`${page}/promote`).type('form').send(form).expect(303).expect('Location', `${page}?notice=live`);
+    assert.deepEqual(calls[1], ['snapshot', snapshot, time, { phase: 'promote', request: requested, resource }]);
+    await admin.agent.post(`${page}/promote`).type('form').send(form).expect(409);
+    assert.equal(calls.length, 2);
   } finally { await runtime.sessionStore.close(); }
 });
 

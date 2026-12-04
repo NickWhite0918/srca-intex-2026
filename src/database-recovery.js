@@ -47,8 +47,11 @@ function createRecovery(config, client = config.databaseRecoveryFunction
     restore: snapshot => invoke({ action: 'restore', snapshot }),
     latest: time => invoke({ action: 'latest', time }),
     remove: target => invoke({ action: 'remove', target }),
-    async verify(target) {
-      const copy = (await invoke({ action: 'status' })).target;
+    candidate: async request => (await invoke({ action: 'candidate', request, host: config.connection.host })).candidate,
+    async verify(target, request) {
+      const copy = request
+        ? (await invoke({ action: 'candidate', request, host: config.connection.host })).candidate
+        : (await invoke({ action: 'status', host: config.connection.host })).target;
       if (copy?.resource !== target) throw recoveryError('target_changed');
       const source = config.connection;
       const host = copy.endpoint;
@@ -93,12 +96,13 @@ function createLiveRecovery(config, github = createSiteGithub(config)) {
       const [latest] = await runs(client);
       return latest ? { status: latest.status, conclusion: latest.conclusion } : null;
     }),
-    start: (mode, point, time) => withGithub(async client => {
+    start: (mode, point, time, options = {}) => withGithub(async client => {
       if ((await runs(client)).some(run => run.status !== 'completed')) throw recoveryError('live_busy');
       await client(`${workflow}/dispatches`, {
         method: 'POST', body: {
           ref: 'main', inputs: {
-            request_id: crypto.randomUUID(), mode, point, recovery_time: time, source_host: config.connection.host,
+            request_id: options.request || crypto.randomUUID(), mode, point, recovery_time: time, source_host: config.connection.host,
+            ...(options.phase ? { phase: options.phase, verified_resource: options.resource || '' } : {}),
           },
         },
       });
