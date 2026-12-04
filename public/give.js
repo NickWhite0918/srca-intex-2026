@@ -24,6 +24,32 @@ document.querySelectorAll('form.give-card').forEach(form => {
     }
   };
   form.addEventListener('input', update);
-  form.addEventListener('change', event => { if (event.target.value === 'other') other.focus(); });
+  // Get involved: choosing a focus card with a known cost (data-cost) fills in that amount as a one-time gift,
+  // using a preset button when one matches and "Other" otherwise. The visitor can still change it.
+  const fillCost = cost => {
+    const once = form.querySelector('input[name="frequency"][value="once"]');
+    if (once && once.type === 'radio') once.checked = true;
+    const preset = form.querySelector(`input[name="amount"][value="${cost}"]`);
+    if (preset) { preset.checked = true; other.value = ''; return; }
+    const otherChoice = form.querySelector('input[name="amount"][value="other"]');
+    if (!otherChoice) return;
+    otherChoice.checked = true;
+    other.value = String(cost);
+  };
+  // A card without a cost puts back the starting amount only if the current one was filled in from a card.
+  let filled = false;
+  const startAmount = form.querySelector('input[name="amount"]:checked')?.value;
+  form.addEventListener('change', event => {
+    if (event.target.matches('input[data-focus-name]')) {
+      const cost = Number.parseInt(event.target.dataset.cost, 10);
+      if (cost > 0) { fillCost(cost); filled = true; }
+      else if (filled && startAmount) { fillCost(Number(startAmount)); filled = false; }
+      update();
+      return;
+    }
+    if (event.target.name === 'amount' || event.target === other) filled = false;
+    if (event.target.name === 'amount' && event.target.value !== 'other') other.value = '';
+    if (event.target.value === 'other') other.focus();
+  });
   update();
 });

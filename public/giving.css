@@ -569,6 +569,17 @@
   font-size: 14px;
   color: #4e5a6e;
 }
+.focus-text .focus-cost {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #1e7b34;
+}
+.focus-cost em {
+  font-style: normal;
+  font-weight: 500;
+  color: #4e5a6e;
+}
 .focus-check {
   width: 22px;
   height: 22px;
@@ -619,14 +630,6 @@
   color: #4e5a6e;
   margin-bottom: 8px;
   padding: 0;
-}
-.give-choose .give-frequency {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.give-choose .give-frequency legend {
-  float: left;
-  grid-column: 1 / -1;
 }
 .give-choose .amounts {
   grid-template-columns: repeat(4, minmax(0, 1fr));
