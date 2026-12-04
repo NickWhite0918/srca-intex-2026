@@ -1534,6 +1534,11 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"'), 'photo, then the donation form');
   assert.equal((page.match(/<form class="give-card give-choose" id="give-form" method="post" action="\/donate"/g) || []).length, 1);
   assert.match(page, /Choose where it goes/); assert.match(page, /data-give-summary/);
+  // Each focus card with a sponsorship price carries that cost, so choosing it fills in the amount (public/give.js).
+  assert.match(page, /value="education" data-focus-name="Education" data-cost="150"/);
+  assert.match(page, /value="basic-needs" data-focus-name="[^"]*" data-cost="1500"/, 'the cheapest water and shelter option');
+  assert.doesNotMatch(page, /value="job-creation"[^>]*data-cost/, 'no price is set for job creation');
+  assert.match(page, /\$1,500 · repairs for a family home <em>\(estimate\)<\/em>/);
   assert.match(page, /name="frequency" value="once" checked/); assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
   for (const method of ['Visa', 'Mastercard', 'American Express', 'Discover', 'Apple Pay', 'Google Pay', 'Cash App Pay', 'Amazon Pay']) assert.ok(page.includes(`aria-label="${method}"`), method);
   assert.ok(page.includes('>Link</li>') && page.includes('>Bank account</li>'));

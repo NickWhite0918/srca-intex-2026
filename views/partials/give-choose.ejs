@@ -9,14 +9,22 @@
   { value: 'education', name: content.pillars.education.name, text: content.pillars.education.summary, icon: '<path d="M3 9l9-4 9 4-9 4-9-4z"/><path d="M7 11v4c0 1.5 2.2 3 5 3s5-1.5 5-3v-4"/>' },
   { value: 'basic-needs', name: content.pillars['basic-needs'].name, text: content.pillars['basic-needs'].summary, icon: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>' },
   { value: 'job-creation', name: content.pillars['job-creation'].name, text: content.pillars['job-creation'].summary, icon: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' },
-]; %>
+];
+  // What one gift covers in each focus area, from the sponsorship prices staff keep in Site content (the cheapest
+  // option per area). Choosing a card fills in that amount (public/give.js). Areas without a price fill nothing.
+  const costs = {};
+  for (const option of content.sponsorships?.options || []) {
+    const amount = Number.parseInt(option.amount, 10);
+    if (!option.pillar || !(amount > 0) || (costs[option.pillar] && costs[option.pillar].amount <= amount)) continue;
+    costs[option.pillar] = { amount, title: option.title, estimate: /placeholder|estimate/i.test(option.basis || '') };
+  } %>
 <% if (donate.enabled) { %><form class="give-card give-choose" id="give-form" method="post" action="/donate" aria-labelledby="give-heading"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="from" value="get-involved">
 <% } else { %><form class="give-card give-choose" id="give-form" method="get" action="/contact" aria-labelledby="give-heading"><input type="hidden" name="type" value="donor"><% } %>
   <fieldset class="give-choose-focus">
     <legend><span class="eyebrow"><%- ui('involved.what-a-gift-can-do', 'WHAT A GIFT CAN DO') %></span><span class="give-choose-title" id="give-heading"><%- ui('involved.choose-where-it-goes', 'Choose where it goes') %></span></legend>
-    <% focusCards.forEach((card, i) => { %><label class="focus-card"><input type="radio" name="<%= donate.enabled ? 'focus' : 'pillar' %>" value="<%= card.value %>" data-focus-name="<%= card.name %>" <%= i === 0 ? 'checked' : '' %>>
+    <% focusCards.forEach((card, i) => { %><label class="focus-card"><input type="radio" name="<%= donate.enabled ? 'focus' : 'pillar' %>" value="<%= card.value %>" data-focus-name="<%= card.name %>"<% const cost = costs[card.value]; if (cost) { %> data-cost="<%= cost.amount %>"<% } %> <%= i === 0 ? 'checked' : '' %>>
       <span class="focus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><%- card.icon %></svg></span>
-      <span class="focus-text"><strong><%= card.name %></strong><span><%= card.text %></span></span>
+      <span class="focus-text"><strong><%= card.name %></strong><span><%= card.text %></span><% if (cost) { %><span class="focus-cost">$<%= cost.amount.toLocaleString('en-US') %> · <%= cost.title.charAt(0).toLowerCase() + cost.title.slice(1) %><% if (cost.estimate) { %> <em>(estimate)</em><% } %></span><% } %></span>
       <span class="focus-check" aria-hidden="true"></span></label><% }) %>
     <a class="quiet-link" href="/our-work"><%- ui('involved.read-about-programs', 'Read about each program') %> →</a>
   </fieldset>
