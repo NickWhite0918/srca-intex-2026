@@ -72,6 +72,14 @@
     ticking = false;
     const height = window.innerHeight;
     let active = null;
+    // On Our work the bar is a set of tabs (public/work-tabs.js), which marks the open tab itself.
+    if (nav && 'tabs' in nav.dataset) {
+      chapters.forEach(chapter => {
+        const box = chapter.section.getBoundingClientRect();
+        chapter.link.style.setProperty('--p', chapter.section.hidden ? '0' : clamp((height * 0.5 - box.top) / box.height).toFixed(3));
+      });
+      return;
+    }
     chapters.forEach(chapter => {
       const box = chapter.section.getBoundingClientRect();
       chapter.link.style.setProperty('--p', clamp((height * 0.5 - box.top) / box.height).toFixed(3));

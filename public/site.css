@@ -4606,6 +4606,7 @@ body:has(.ow){overflow-x:clip}
 .ow-chapter-nav a i{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:currentColor;transform-origin:left;transform:scaleX(var(--p));opacity:.55}
 .ow-chapter-nav a[aria-current]{background:#0b2a5b;color:#fff}
 .ow-chapter-nav a:hover{color:#1650b0}.ow-chapter-nav a[aria-current]:hover{color:#fff}
+.ow-chapter-foot .ow-next-chapter{display:flex;width:max-content;max-width:100%;margin-top:18px}
 /* Chapter opener: the photo opens like a lens */
 .ow-open{background:var(--accent);color:var(--ink)}
 .motion .ow-open{height:175vh}
