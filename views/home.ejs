@@ -1,4 +1,12 @@
 <%- include('partials/header') %>
+<%
+  // Small inline illustrations used when a pillar has no approved photo yet (no extra downloads).
+  const art = {
+    education: '<svg viewBox="0 0 200 160" aria-hidden="true"><circle cx="150" cy="42" r="26" fill="currentColor" opacity=".35"/><path d="M30 120 L100 98 L170 120 L170 132 L100 112 L30 132 Z" fill="currentColor"/><path d="M38 116 V60 Q70 48 100 62 Q130 48 162 60 V116 Q130 104 100 116 Q70 104 38 116 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M100 62 V116" stroke="currentColor" stroke-width="6"/></svg>',
+    'basic-needs': '<svg viewBox="0 0 200 160" aria-hidden="true"><path d="M40 82 L100 40 L160 82" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><rect x="56" y="82" width="88" height="56" rx="6" fill="none" stroke="currentColor" stroke-width="7"/><path d="M100 92 C88 108 86 114 86 120 a14 14 0 0 0 28 0 C114 114 112 108 100 92 Z" fill="currentColor"/></svg>',
+    'job-creation': '<svg viewBox="0 0 200 160" aria-hidden="true"><path d="M36 66 H164 L152 40 H48 Z" fill="currentColor" opacity=".45"/><rect x="44" y="66" width="112" height="72" rx="6" fill="none" stroke="currentColor" stroke-width="7"/><rect x="88" y="98" width="24" height="40" fill="currentColor"/><path d="M60 92 h16 M124 92 h16" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>',
+  };
+%>
 <section class="home-hero<%= heroImage ? ' has-photo' : '' %>" aria-labelledby="hero-heading">
   <% if (heroImage) { const hp = content.photos.hero; %><img<%- edit('photo:home-hero', 'Home banner photo') %> class="home-hero-photo" src="<%= heroImage %>" <% if (heroImage.startsWith('/assets/')) { %>srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
   <div class="home-hero-inner">
@@ -14,7 +22,24 @@
 
 <%- include('partials/glance', { content }) %>
 
-<section id="our-work" class="section"><h2>Our work</h2><div class="card-grid"><% for(const [id,p] of Object.entries(content.pillars)){ %><article class="card"<%- edit('page:focus-'+id,p.name+' text') %>><h3><%= p.heading || p.name %></h3><p><%= p.summary || p.intro %></p><a href="/our-work#<%= id %>">Explore this focus area →</a></article><% } %></div></section>
+<section class="pillar-stack" id="our-work" aria-labelledby="work-heading">
+  <div class="section-heading reveal"><div><p class="eyebrow"><%- ui('home.our-work', 'OUR WORK') %></p><h2 id="work-heading"><%- ui('home.three-focus-areas', 'Three focus areas,') %><br><%- ui('home.one-goal-self-reliance', 'one goal: self-reliance.') %></h2></div><p><%- ui('home.education-clean-water-and-shelter', 'Education, clean water and shelter, and steady work reinforce one another.') %></p></div>
+  <% Object.entries(content.pillars).forEach(([id, p], index) => { %>
+  <article class="pillar-panel pillar-<%= id %>" style="--stack:<%= index %>">
+    <div class="pillar-panel-copy"<%- edit(`page:focus-${id}`, `${p.name} text`) %>>
+      <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
+      <h3><%= p.heading %></h3>
+      <p><%= p.intro %></p>
+      <ul><% p.items.slice(0, 3).forEach(i => { %><li><%= i.title %></li><% }) %></ul>
+      <a class="pillar-link" href="/our-work/<%= id %>"><%- ui('ui-home.s-3b73900b8d29', "Explore") %> <%= p.name.toLowerCase() %> <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="pillar-panel-media">
+      <% if (pillarImages[id]) { const pp = content.photos[id]; %><img<%- edit(`photo:pillar-${id}`, `${p.name} panel photo`) %> src="<%= pillarImages[id] %>" alt="<%= pp.alt %>" loading="lazy" width="900" height="700"><% } else { %><div class="pillar-art"><%- art[id] %></div><% } %>
+      <div class="pillar-panel-stat"><span class="stat-value" data-count><%= p.stat.value %></span><span><%= p.stat.label %></span></div>
+    </div>
+  </article>
+  <% }) %>
+</section>
 
 <section class="impact-teaser reveal" id="where-we-work" aria-labelledby="map-heading">
   <div class="impact-teaser-copy">
@@ -30,12 +55,14 @@
   </div>
   <a class="impact-teaser-map" href="/impact-map" tabindex="-1" aria-hidden="true">
     <span class="impact-teaser-canvas"><img src="/assets/images/solomon-islands.svg" alt="" width="1000" height="734" loading="lazy">
-    <span class="teaser-dot hq" style="left:<%= mapHeadquarters.position.left %>%;top:<%= mapHeadquarters.position.top %>%"></span>
-    <% mapSites.filter(site => !site.example_only).forEach(site => { %><span class="teaser-dot pillar-dot-<%= site.pillar_id %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%"></span><% }) %></span>
+    <span class="map-marker hq" style="left:<%= mapHeadquarters.position.left %>%;top:<%= mapHeadquarters.position.top %>%"></span>
+    <% mapSites.forEach(site => { %><span class="map-marker pillar-dot-<%= site.pillar_id %><%= site.kind === 'business' ? ' is-business' : '' %><%= site.example_only ? ' is-example' : '' %>" style="left:<%= site.position.left %>%;top:<%= site.position.top %>%"></span><% }) %></span>
   </a>
 </section>
 
 <figure class="quote big-quote reveal"><blockquote>“<%- inlineValue("content.quote.text", content.quote.text) %>”</blockquote><figcaption>— <%- inlineValue("content.quote.author", content.quote.author) %></figcaption></figure>
+
+<section class="results-panel reveal"><p class="eyebrow"><%- ui('home.results-with-a-source', 'RESULTS WITH A SOURCE') %></p><h2><%- ui('home.progress-recorded-where', 'Progress, recorded where') %><br><%- ui('home.the-work-happens', 'the work happens.') %></h2><%- include('partials/metrics', { metrics }) %><a class="quiet-link" href="/accountability"><%- ui('home.how-we-check-our-results', 'How we check our results →') %></a></section>
 
 
 
