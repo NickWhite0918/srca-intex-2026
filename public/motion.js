@@ -15,7 +15,7 @@
  *   [data-tally]    A number inside a pin, scrub or play block that counts up with that block's progress.
  *   [data-chapters] Nav of #links; each link gets --p for its section and aria-current when active.
  *   [data-appear]   Gets .is-in once, when it first comes into view (so do the Home page's .reveal sections).
- *   [data-static]   Everything inside shows finished, with no animation (the Our work tabs).
+ *   [data-static]   Itself and everything inside show finished, with no animation (the Our work chapter photos).
  *   [data-compare]  Before/after photo pair; its [data-compare-range] slider moves the divider.
  */
 (() => {
@@ -115,7 +115,7 @@
   }
 
   // Read each player's target numbers once, before resetting them to zero.
-  // Anything inside [data-static] (the Our work tabs) shows its finished state at once, with no animation.
+  // [data-static] and anything inside it (the Our work chapter photos) shows its finished state at once, with no animation.
   const still = element => element.closest('[data-static]');
   const allPlayers = all('[data-play],[data-pin],[data-scrub]').map(element => ({ element, counts: tallies(element), p: -1 }));
   allPlayers.filter(item => still(item.element)).forEach(item => setProgress(item, 1));
