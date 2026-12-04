@@ -6,13 +6,22 @@ document.querySelectorAll('form.give-card').forEach(form => {
   if (!label || !other) return;
   const update = () => {
     const choice = form.querySelector('input[name="amount"]:checked');
-    // The Home box has a one-time/monthly switch; the Get involved boxes each have a fixed (hidden) frequency.
+    // Home and Get involved have a one-time/monthly switch; a box with a fixed frequency uses a hidden input.
     const monthly = (form.querySelector('input[name="frequency"]:checked') || form.querySelector('input[name="frequency"][type="hidden"]'))?.value === 'monthly';
     const isOther = choice?.value === 'other';
     form.classList.toggle('show-other', isOther);
     other.required = isOther;
     const amount = isOther ? Number.parseInt(other.value, 10) : Number(choice?.value);
-    label.textContent = Number.isFinite(amount) && amount > 0 ? `Give $${amount.toLocaleString('en-US')}${monthly ? ' monthly' : ''}` : 'Choose an amount';
+    const valid = Number.isFinite(amount) && amount > 0;
+    label.textContent = valid ? `Give $${amount.toLocaleString('en-US')}${monthly ? ' monthly' : ''}` : 'Choose an amount';
+    // Get involved also shows "Your donation: $50 once · Greatest need" (views/partials/give-choose.ejs).
+    const summary = form.querySelector('[data-give-summary]');
+    if (summary) {
+      const focus = form.querySelector('input[data-focus-name]:checked')?.dataset.focusName || '';
+      const strong = document.createElement('strong');
+      strong.textContent = valid ? `$${amount.toLocaleString('en-US')} ${monthly ? 'monthly' : 'once'}` : 'choose an amount';
+      summary.replaceChildren('Your donation: ', strong, focus ? ` · ${focus}` : '');
+    }
   };
   form.addEventListener('input', update);
   form.addEventListener('change', event => { if (event.target.value === 'other') other.focus(); });

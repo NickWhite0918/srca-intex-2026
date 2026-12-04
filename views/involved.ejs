@@ -1,36 +1,12 @@
 <%- include('partials/header') %>
 <div class="gi">
-  <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%- ui('involved.get-involved', 'GET INVOLVED') %></p><h1><%- inlineField("page:involved-intro", "heading", copy['involved-intro'].heading) %></h1><p class="lead"><%- inlineField("page:involved-intro", "lead", copy['involved-intro'].lead) %></p><nav class="gi-jump" aria-label="<%= t('ui-involved.s-b5658fc8edda', "On this page") %>"><span><%- ui('ui-involved.s-da7b17bfa93c', "Jump to") %></span><a href="#give"><%- ui('ui-involved.s-c6402106c821', "Give") %></a><a href="#sponsor"><%- ui('ui-involved.s-7619cdad4690', "Sponsor a need") %></a><a href="#donors"><%- ui('ui-involved.s-e5739554e857', "Donors & funders") %></a><a href="#universities"><%- ui('ui-involved.s-222362a6a86e', "Universities") %></a><a href="#businesses"><%- ui('ui-involved.s-b11179e648f3', "Businesses") %></a></nav></section>
+  <section<%- edit('page:involved-intro', 'Get involved introduction') %> class="page-intro compact"><p class="eyebrow"><%- ui('involved.get-involved', 'GET INVOLVED') %></p><h1><%- inlineField("page:involved-intro", "heading", copy['involved-intro'].heading) %></h1><p class="lead"><%- inlineField("page:involved-intro", "lead", copy['involved-intro'].lead) %></p><nav class="gi-jump" aria-label="<%= t('ui-involved.s-b5658fc8edda', "On this page") %>"><span><%- ui('ui-involved.s-da7b17bfa93c', "Jump to") %></span><a href="#give"><%- ui('ui-involved.s-c6402106c821', "Give") %></a><a href="#donors"><%- ui('ui-involved.s-e5739554e857', "Donors & funders") %></a><a href="#universities"><%- ui('ui-involved.s-222362a6a86e', "Universities") %></a><a href="#businesses"><%- ui('ui-involved.s-b11179e648f3', "Businesses") %></a></nav></section>
   <% if (banner) { %><img<%- edit('photo:involved-banner', 'Get involved banner photo') %> class="page-banner" src="<%= banner %>" <% if (banner.startsWith('/assets/')) { %>srcset="/assets/images/involved-banner-800.webp 800w, <%= banner %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= content.photos.involvedBanner.alt %>" width="1600" height="700"><% } %>
-  <section class="gi-give" id="give" aria-labelledby="give-heading">
-    <div class="gi-give-head"><p class="eyebrow"><%- ui('involved.give', 'GIVE') %></p><h2 id="give-heading"><%- ui('involved.give-once-or-every-month', 'Give once, or every month.') %></h2></div>
-    <% if (donate.cancelled) { %><p class="give-note give-cancelled" role="status"><%- ui('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
-    <div class="gi-give-grid">
-      <%- include('partials/give-fixed', { mode: 'once', amounts: [25, 50, 100, 250, 500, 1000], defaultAmount: 100 }) %>
-      <%- include('partials/give-fixed', { mode: 'monthly', amounts: [10, 25, 50, 100, 250, 500], defaultAmount: 25 }) %>
-    </div>
-    <% if (donate.enabled) { %>
-    <div class="gi-pay">
-      <p><span class="give-lock" aria-hidden="true">🔒</span> <%- ui('involved.pay-securely-with', 'Pay securely with Stripe. Card details go straight to Stripe and never reach SRCA’s servers.') %></p>
-      <ul class="pay-badges" aria-label="<%= t('ui-involved.s-577dfc209b41', "Accepted payment methods") %>">
-        <%- include('partials/pay-logos') %><li class="pay-link"><%- ui('ui-involved.s-a6a32dbc5618', "Link") %></li><li class="pay-bank"><%- ui('ui-involved.s-1b4271352e44', "Bank account") %></li>
-      </ul>
-      <p class="gi-pay-note"><%- ui('involved.pay-methods-note', 'Stripe shows the options that work for your device and gift. Apple Pay and Google Pay appear on devices that support them, and some options are for one-time gifts only.') %></p>
-      <% if (donate.testMode) { %><p class="give-test"><%- ui('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
-    </div>
-    <% } else { %><p class="give-note"><%- ui('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
+  <section class="gi-give" id="give">
+    <% if (donate.cancelled || sponsorDonate.cancelled) { %><p class="give-note give-cancelled" role="status"><%- ui('home.no-gift-was-made-you', 'No gift was made. You can choose an amount and try again whenever you like.') %></p><% } %>
+    <%- include('partials/give-choose') %>
   </section>
-  <section class="sponsor" id="sponsor" aria-labelledby="sponsor-heading"<%- edit('page:sponsorships', 'Sponsor a need') %>>
-    <p class="eyebrow"><%- ui('involved.sponsor-a-need', 'SPONSOR A NEED') %></p>
-    <h2 id="sponsor-heading"><%- inlineValue("content.sponsorships.heading", content.sponsorships.heading) %></h2>
-    <p class="lead"><%- inlineValue("content.sponsorships.intro", content.sponsorships.intro) %></p>
-    <% if (sponsorDonate.cancelled) { %><p class="give-note give-cancelled" role="status"><%- ui('involved.no-gift-was-made', 'No gift was made. You can choose a sponsorship and try again whenever you like.') %></p><% } %>
-    <%- include('partials/sponsor-cards', { options: content.sponsorships.options }) %>
-    <p class="sponsor-note"><% if (content.sponsorships.note) { %><%- inlineValue("content.sponsorships.note", content.sponsorships.note) %> <% } %><%- ui('involved.sponsor-secure', 'Payment is handled securely by Stripe.') %><% if (sponsorDonate.testMode) { %> <%- ui('involved.sponsor-test-mode', 'Test mode: no real money is charged.') %><% } %></p>
-  </section>
-  <nav class="gi-picker" aria-label="<%= t('ui-involved.s-66a85fc14cde', "Ways to get involved") %>">
-    <% content.involvement.forEach(path => { %><a href="#<%= path.id %>" class="gi-pick gi-<%= path.id %>"><span class="card-number"><%= path.label.toUpperCase() %></span><strong><%= path.heading %></strong><span aria-hidden="true">↓</span></a><% }) %>
-  </nav>
+  <div class="gi-paths">
   <% content.involvement.forEach((path, index) => { const person = content.contacts[path.contact]; %>
   <section class="gi-path gi-<%= path.id %>" id="<%= path.id %>" aria-labelledby="gi-<%= path.id %>-heading" data-appear>
     <div class="gi-path-main"<%- edit(`page:involved-${path.id}`, `${path.label} path`) %>>
@@ -43,6 +19,7 @@
     <div class="gi-path-side"<%- edit('page:contact-teams', 'Contact teams') %>><p class="gi-side-label"><%- ui('involved.your-contact', 'Your contact') %></p><%- include('partials/contact-card', { person, current: true }) %></div>
   </section>
   <% }) %>
+  </div>
   <section class="gi-other"><h2><%- ui('involved.something-else-in-mind', 'Something else in mind?') %></h2><p><%- ui('involved.volunteers-churches-and-other-organizations', 'Volunteers, churches and other organizations are welcome too.') %></p><a class="button secondary" href="/contact?type=other"><%- ui('involved.send-a-general-inquiry', 'Send a general inquiry →') %></a></section>
 </div>
 <script src="<%= asset('give.js') %>" defer></script><script src="<%= asset('motion.js') %>"></script>

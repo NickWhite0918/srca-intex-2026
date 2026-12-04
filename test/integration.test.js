@@ -916,7 +916,7 @@ test('usability fixes: staff-only preview banner, jump links, waiting times olde
   assert.doesNotMatch(visitor, /class="preview-banner"/); assert.match(visitor, /class="site-header"/);
   const { agent: admin } = await login('admin');
   assert.match((await admin.get('/about').expect(200)).text, /class="preview-banner"/);
-  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#sponsor"/);
+  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#give"/);
 
   // Open work comes first, oldest first, with how long it has waited.
   const initiative = await db('initiatives').first();
@@ -1509,20 +1509,19 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const live = createApp({ config, db, external: offline(), stripe: createStripe({ secretKey: 'sk_test_fake123', webhookSecret: 'whsec_x', fetch: fakeFetch }) });
   const visitor = request.agent(live.app);
   const page = (await visitor.get('/get-involved').expect(200)).text;
-  assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
-  assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
-  // Get involved: the photo, then a one-time and a monthly Give box with accepted payment methods, then sponsorships.
-  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"') && page.indexOf('class="gi-give"') < page.indexOf('id="sponsor"'), 'photo, Give boxes, then sponsorships');
-  assert.match(page, /<form class="give-card give-fixed give-once" id="give-once" method="post" action="\/donate"/);
-  assert.match(page, /<form class="give-card give-fixed give-monthly" id="give-monthly" method="post" action="\/donate"/);
-  assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
+  // Get involved: the photo, then one donation form (focus cards, one-time or monthly) and no sponsorship list; sponsorships live on the focus pages.
+  assert.doesNotMatch(page, /id="sponsor"/);
+  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"'), 'photo, then the donation form');
+  assert.equal((page.match(/<form class="give-card give-choose" id="give-form" method="post" action="\/donate"/g) || []).length, 1);
+  assert.match(page, /Choose where it goes/); assert.match(page, /data-give-summary/);
+  assert.match(page, /name="frequency" value="once" checked/); assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
   for (const method of ['Visa', 'Mastercard', 'American Express', 'Discover', 'Apple Pay', 'Google Pay', 'Cash App Pay', 'Amazon Pay']) assert.ok(page.includes(`aria-label="${method}"`), method);
   assert.ok(page.includes('>Link</li>') && page.includes('>Bank account</li>'));
   assert.doesNotMatch(page, /PayPal/, 'Stripe Checkout does not offer PayPal to US accounts');
   assert.doesNotMatch(page, /class="gi-help-list"/);
   assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
   assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
-  assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);
+  assert.match((await visitor.get('/').expect(200)).text, /href="\/our-work\/education">Or sponsor something specific/);
   const token = csrf(page);
 
   // The price comes from the server: an amount sent with the form is ignored, and unknown options are refused.
@@ -1532,7 +1531,7 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.equal(created.get('line_items[0][price_data][unit_amount]'), '15000');
   assert.equal(created.get('line_items[0][price_data][product_data][name]'), 'Sponsorship: A year of school (Solomon Rise & Care Association)');
   assert.equal(created.get('metadata[sponsor]'), 'school-year');
-  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#sponsor$/);
+  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#give$/);
   await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'a-new-car' }).expect(400);
   // A gift from the Get involved Give box returns there if the visitor cancels at Stripe.
   await visitor.post('/donate').type('form').send({ _csrf: token, amount: '100', frequency: 'once', from: 'get-involved' }).expect(303);
@@ -1556,7 +1555,7 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const fields = { _csrf: adminToken, version: '1', option0_amount: 'about 150' };
   assert.match((await admin.post('/admin/content/page/sponsorships').type('form').send(fields).expect(400)).text, /whole dollars from 1 to 100,000/);
   await admin.post('/admin/content/page/sponsorships').type('form').send({ ...fields, option0_amount: '$180', note: '', publish_now: 'yes' }).expect(303);
-  const after = (await request(live.app).get('/get-involved').expect(200)).text;
+  const after = (await request(live.app).get('/our-work/education').expect(200)).text;
   assert.match(after, /Sponsor for \$180/); assert.doesNotMatch(after, /Amounts are estimates to be confirmed/);
   const again = request.agent(live.app);
   const againToken = csrf((await again.get('/get-involved').expect(200)).text);

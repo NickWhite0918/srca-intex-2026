@@ -94,7 +94,7 @@ function createStripe({ secretKey = '', webhookSecret = '', fetch = globalThis.f
         line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: gift.amount * 100, product_data: { name: gift.sponsor ? `Sponsorship: ${gift.sponsor.title} (Solomon Rise & Care Association)` : `${monthly ? 'Monthly gift' : 'Gift'} to Solomon Rise & Care Association${gift.focus ? ` (${gift.focus.title.slice(FOCUS_PREFIX.length)})` : ''}` }, recurring: monthly ? { interval: 'month' } : undefined } } },
         billing_address_collection: 'auto',
         success_url: `${origin}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: gift.sponsor ? `${origin}/get-involved?gift=sponsor-cancelled#sponsor` : gift.from === 'get-involved' ? `${origin}/get-involved?gift=cancelled#give` : `${origin}/?gift=cancelled#give`,
+        cancel_url: gift.sponsor ? `${origin}/get-involved?gift=sponsor-cancelled#give` : gift.from === 'get-involved' ? `${origin}/get-involved?gift=cancelled#give` : `${origin}/?gift=cancelled#give`,
         metadata: gift.sponsor ? { frequency: gift.frequency, source: 'sponsorship', sponsor: gift.sponsor.id, designation: gift.sponsor.title } : { frequency: gift.frequency, source: gift.from === 'get-involved' ? 'get-involved-give-box' : 'home-give-box', ...(gift.focus ? { focus: gift.focus.id, designation: gift.focus.title } : {}) },
       });
     },

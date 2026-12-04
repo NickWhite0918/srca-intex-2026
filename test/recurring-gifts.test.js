@@ -92,7 +92,7 @@ test('a gift can go to a focus area, which shows in the CRM, Donation history an
   assert.match(page.text, /Focus area: Clean water &amp; shelter/); assert.doesNotMatch(page.text, /Sponsors: Focus area/);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /Where should your gift go\?/); assert.match(home.text, /<select name="focus"><option value="">Where it’s needed most/);
-  assert.equal(((await request(app).get('/get-involved').expect(200)).text.match(/<select name="focus">/g) || []).length, 2, 'both Get involved boxes offer the choice');
+  assert.equal(((await request(app).get('/get-involved').expect(200)).text.match(/type="radio" name="(focus|pillar)" value="(education|basic-needs|job-creation)?"/g) || []).length, 4, 'Get involved offers four focus cards');
 });
 
 test('failed payments and cancellations update the status and add a CRM note', async () => {

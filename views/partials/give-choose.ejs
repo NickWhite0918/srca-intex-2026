@@ -1,0 +1,43 @@
+<%#
+  Get involved giving: "Choose where it goes" focus cards on the left and one "Make a donation" box on the right
+  (one-time or monthly, amount, summary). With Stripe it posts to /donate (focus is saved with the gift, src/donations.js);
+  without Stripe it opens the donor inquiry with the focus area ticked. public/give.js fills the button and summary.
+  Locals: donate ({ enabled, testMode }), csrf, content.
+%>
+<% const focusCards = [
+  { value: '', name: t('ui-partials-give-box.focus-greatest', 'Greatest need'), text: t('involved.focus-greatest-text', 'SRCA puts it where families need it most right now.'), icon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
+  { value: 'education', name: content.pillars.education.name, text: content.pillars.education.summary, icon: '<path d="M3 9l9-4 9 4-9 4-9-4z"/><path d="M7 11v4c0 1.5 2.2 3 5 3s5-1.5 5-3v-4"/>' },
+  { value: 'basic-needs', name: content.pillars['basic-needs'].name, text: content.pillars['basic-needs'].summary, icon: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>' },
+  { value: 'job-creation', name: content.pillars['job-creation'].name, text: content.pillars['job-creation'].summary, icon: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' },
+]; %>
+<% if (donate.enabled) { %><form class="give-card give-choose" id="give-form" method="post" action="/donate" aria-labelledby="give-heading"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="from" value="get-involved">
+<% } else { %><form class="give-card give-choose" id="give-form" method="get" action="/contact" aria-labelledby="give-heading"><input type="hidden" name="type" value="donor"><% } %>
+  <fieldset class="give-choose-focus">
+    <legend><span class="eyebrow"><%- ui('involved.what-a-gift-can-do', 'WHAT A GIFT CAN DO') %></span><span class="give-choose-title" id="give-heading"><%- ui('involved.choose-where-it-goes', 'Choose where it goes') %></span></legend>
+    <% focusCards.forEach((card, i) => { %><label class="focus-card"><input type="radio" name="<%= donate.enabled ? 'focus' : 'pillar' %>" value="<%= card.value %>" data-focus-name="<%= card.name %>" <%= i === 0 ? 'checked' : '' %>>
+      <span class="focus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><%- card.icon %></svg></span>
+      <span class="focus-text"><strong><%= card.name %></strong><span><%= card.text %></span></span>
+      <span class="focus-check" aria-hidden="true"></span></label><% }) %>
+    <a class="quiet-link" href="/our-work"><%- ui('involved.read-about-programs', 'Read about each program') %> →</a>
+  </fieldset>
+  <div class="give-choose-box">
+    <h2><%- ui('involved.make-a-donation', 'Make a donation') %></h2>
+    <fieldset class="give-frequency segmented"><legend><%- ui('involved.frequency', 'Frequency') %></legend>
+      <label><input type="radio" name="frequency" value="once" checked><span><%- ui('involved.one-time-short', 'One-time') %></span></label><label><input type="radio" name="frequency" value="monthly"><span><%- ui('involved.monthly', 'Monthly') %></span></label>
+    </fieldset>
+    <fieldset class="give-amounts"><legend><%- ui('involved.amount-usd', 'Amount (USD)') %></legend>
+      <div class="amounts">
+        <% [25, 50, 100, 250, 500, 1000].forEach(a => { %><label><input type="radio" name="amount" value="<%= a %>" <%= a === 50 ? 'checked' : '' %>><span>$<%= a.toLocaleString('en-US') %></span></label><% }) %>
+        <label class="other-amount"><input type="radio" name="amount" value="other"><span><%- ui('involved.other', 'Other') %></span></label>
+      </div>
+    </fieldset>
+    <label class="other-input"><%- ui('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
+    <p class="give-summary" data-give-summary aria-live="polite"><%- ui('involved.your-donation', 'Your donation:') %> <strong>$50 once</strong> · Greatest need</p>
+    <button class="button give-button" type="submit"><span data-give-label><%- ui('ui-partials-give-fixed.s-72218225cd75', "Give $") %>50</span> <span aria-hidden="true">→</span></button>
+    <% if (donate.enabled) { %>
+    <p class="gi-pay-line"><span aria-hidden="true">🔒</span> <%- ui('involved.pay-securely-short', 'Paid securely through Stripe. Card details never reach SRCA. Stripe emails your receipt; monthly gifts can be cancelled anytime.') %></p>
+    <ul class="pay-badges" aria-label="<%= t('ui-involved.s-577dfc209b41', "Accepted payment methods") %>"><%- include('pay-logos') %><li class="pay-link"><%- ui('ui-involved.s-a6a32dbc5618', "Link") %></li><li class="pay-bank"><%- ui('ui-involved.s-1b4271352e44', "Bank account") %></li></ul>
+    <% if (donate.testMode) { %><p class="give-test"><%- ui('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
+    <% } else { %><p class="give-note"><%- ui('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
+  </div>
+</form>

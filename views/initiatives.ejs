@@ -9,7 +9,7 @@
   <div class="sponsor sponsor-inline" aria-labelledby="sponsor-inline-heading">
     <h3 id="sponsor-inline-heading"><%- ui('initiatives.sponsor-this-work', 'Sponsor this work') %></h3>
     <%- include('partials/sponsor-cards', { options: sponsorOptions }) %>
-    <p class="sponsor-note"><% if (content.sponsorships.note) { %><%- inlineValue("content.sponsorships.note", content.sponsorships.note) %> <% } %><a href="/get-involved#sponsor"><%- ui('initiatives.see-every-sponsorship', 'See every sponsorship') %> →</a></p>
+    <p class="sponsor-note"><% if (content.sponsorships.note) { %><%- inlineValue("content.sponsorships.note", content.sponsorships.note) %> <% } %><a href="/get-involved#give"><%- ui('initiatives.see-every-sponsorship', 'See every sponsorship') %> →</a></p>
   </div>
   <% } %>
 </section>

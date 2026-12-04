@@ -58,7 +58,7 @@ definitions.push(['contact-teams', 'About and contacts', 'Contact teams', '/cont
 ])]);
 
 // Sponsor a need: titles, descriptions and amounts (whole US dollars, checked as amounts).
-definitions.push(['sponsorships', 'Giving', 'Sponsor a need', '/get-involved#sponsor', [
+definitions.push(['sponsorships', 'Giving', 'Sponsor a need', '/our-work/education', [
   text('heading', 'Heading', 80, { path: ['sponsorships', 'heading'] }),
   long('intro', 'Introduction', 300, { path: ['sponsorships', 'intro'] }),
   long('note', 'Note under the options', 200, { path: ['sponsorships', 'note'], optional: true, hint: 'Leave empty once SRCA has confirmed the amounts.' }),

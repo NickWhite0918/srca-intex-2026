@@ -77,7 +77,7 @@ test('without a Stripe key, Get involved does not promise Stripe receipts or mon
   assert.match(html, /Online payment is coming soon/);
   assert.doesNotMatch(html, /Stripe emails your receipt right away/);
   assert.doesNotMatch(html, /Charged once a month/);
-  assert.match(html, /A year of school is about \$150/);
+  assert.match(html, /Choose where it goes/); assert.match(html, /action="\/contact"/);
 });
 
 test('Team says "1 person" and an entry without photos says so instead of an empty Photos heading', async () => {
