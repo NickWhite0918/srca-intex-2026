@@ -45,7 +45,7 @@ async function main() {
         await page.getByRole('button', { name: 'Continue' }).click();
         await page.getByLabel('Authenticator code').fill(totp(user.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click();
-        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donors & Partners', exact: true }).click();
         // The table is the default view; the drag-and-drop board is one click away.
         await page.waitForURL('**/admin/contacts'); await page.goto('/admin/contacts?view=board');
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
@@ -65,11 +65,11 @@ async function main() {
         await page.locator('#add-note').getByRole('button', { name: 'Add note', exact: true }).click();
         await page.getByText('Synthetic browser note', { exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
-        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
+        await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donors & Partners', exact: true }).click();
         // The table is the default view; the drag-and-drop board is one click away.
         await page.waitForURL('**/admin/contacts'); await page.goto('/admin/contacts?view=board');
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
-        const openActions=async locator=>{const details=locator.locator('.crm-card-actions');if(await details.count()&&await details.getAttribute('open')===null)await details.locator('summary').press('Enter');};
+        const openActions=async locator=>{const expansion=locator.locator('.crm-card-expansion');if(await expansion.count()&&await expansion.getAttribute('open')===null)await expansion.locator(':scope > summary').press('Enter');const details=locator.locator('.crm-card-actions');if(await details.count()&&await details.getAttribute('open')===null)await details.locator('summary').press('Enter');};
         const card = () => page.locator('.crm-card[data-contact-id="' + contact.id + '"]');
         if (profile.name === 'desktop') {
           await card().dragTo(page.locator('.crm-column[data-stage="Contacted"]'));

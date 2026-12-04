@@ -91,7 +91,7 @@ test('inline wording saves versioned public drafts, preserves sibling fields, an
 test('inline wording keeps admin interfaces Admin-only and business records outside copy editing',async()=>{
  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
  const admin=await login('admin'),editor=await login('editor'),viewer=await login('viewer');
- const publishing=require('../src/publishing'),section=publishing.PAGE_SECTIONS['copy-ui-admin-contacts'],field=section.fields.find(f=>f.default==='Donor & Partners');assert.ok(field);
+ const publishing=require('../src/publishing'),section=publishing.PAGE_SECTIONS['copy-ui-admin-contacts'],field=section.fields.find(f=>f.default==='Donors & Partners');assert.ok(field);
  const query={target:'page:'+section.key,field:field.name};
  await editor.agent.get('/api/content/inline').query(query).expect(403);await viewer.agent.get('/api/content/inline').query({target:'page:home-hero',field:'heading'}).expect(403);
  await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({...query,version:1,value:'Forbidden'}).expect(403);
@@ -114,7 +114,7 @@ test('public page shells render, escape content, and stay under the first-load b
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/terms', '/cookies', '/login'];
   // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); const sent = require('node:zlib').brotliCompressSync(result.text).length; assert.ok(sent < 60000, `${page} sends ${sent} bytes`); }
-  assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
+  const publicNotice=(await request(app).get('/privacy').expect(200)).text;assert.match(publicNotice,/Current website notice/);assert.doesNotMatch(publicNotice,new RegExp(PRIVACY_NOTICE_VERSION));
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
   // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
   // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
@@ -602,7 +602,7 @@ test('all fixed page wording and content figures are editable, and unedited word
   await admin.post('/admin/content/page/copy-home').type('form').send({ _csrf: token, version: '1', [heading.name]: 'Choose how you’d like to help.', publish_now: 'yes' }).expect(303);
   const after = (await request(app).get('/').expect(200)).text;
   assert.match(after, /Choose how you’d like to help\./); assert.doesNotMatch(after, /Find your way to help\./);
-  assert.match(after, /Give to SRCA/);
+  assert.match(after, /Donate to SRCA/);
   // Figures from SRCA's records are editable too, with their source.
   await admin.post('/admin/content/page/glance-figures').type('form').send({ _csrf: token, version: '1', stat0_value: '1,024', source: 'SR&C program data, December 2026', publish_now: 'yes' }).expect(303);
   const glance = (await request(app).get('/').expect(200)).text;
@@ -1779,7 +1779,7 @@ test('text responses are compressed for clients that accept it, and served plain
   const admin=await login('admin');
   const home=(await admin.agent.get('/').expect(200)).text;
   const menu=home.match(/<nav aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
-  assert.match(menu,/Donor &amp; Partners|Donor & Partners/);assert.match(menu,/href="\/admin\/review"/);assert.doesNotMatch(menu,/href="\/admin\/(roles|donors|staff|communications|conflicts)"/);
+  assert.match(menu,/Donors &amp; Partners|Donors & Partners/);assert.match(menu,/href="\/admin\/review"/);assert.doesNotMatch(menu,/href="\/admin\/(roles|donors|staff|communications|conflicts)"/);
   for(const [url,heading] of [['/our-work?view=businesses','Businesses'],['/impact-map?view=accountability','Trust grows'],['/about?view=stories','Stories']])assert.match((await request(app).get(url).expect(200)).text,new RegExp(heading));
   for(const url of ['/businesses','/accountability','/stories'])await request(app).get(url).expect(200);
   const body=entry();await submitEntry(db,users.admin,body);

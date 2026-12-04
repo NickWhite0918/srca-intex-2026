@@ -10,5 +10,5 @@
 <% for (const u of updates) { %><tr><td><a href="/admin/updates/<%= u.id %>"><%= u.title %></a></td><td><%= u.period_start %> <%- ui('ui-admin-donor-updates.s-663ea1bfffe5', "to") %> <%= u.period_end %></td><td><%= u.pillar_id ? pillarNames[u.pillar_id] : 'All' %></td><td><span class="tag <%= u.status === 'approved' ? 'done' : '' %>"><%= u.status === 'approved' ? 'Approved for donors' : 'Draft' %></span></td><td><%= u.author || 'Staff' %></td></tr><% } %>
 <% if (!updates.length) { %><tr><td colspan="5"><%- ui('ui-admin-donor-updates.s-476ac3a307c0', "No donor updates yet. Draft one above.") %></td></tr><% } %>
 </tbody></table></div>
-<p><a href="/admin/contacts"><%- ui('ui-admin-donor-updates.s-21d0cd2c7da0', "← Donor & Partners") %></a></p>
+<p><a href="/admin/contacts"><%- ui('ui-admin-donor-updates.s-21d0cd2c7da0', "← Donors & Partners") %></a></p>
 <%- include('../partials/footer') %>

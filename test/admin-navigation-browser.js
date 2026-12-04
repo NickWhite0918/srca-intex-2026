@@ -25,8 +25,8 @@ if (!url || !new URL(url).pathname.endsWith('_test')) throw Error('Use a dedicat
         await page.getByRole('button', { name: 'Continue', exact: false }).click(); await page.getByLabel('Authenticator code').fill(totp(email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in', exact: false }).click();
         const sections = page.getByRole('navigation', { name: 'Staff sections', exact: true });
-        await sections.getByRole('link', { name: 'Donor & Partners', exact: true }).click();
-        await page.getByRole('heading', { name: 'Donor & Partners', exact: true }).waitFor();
+        await sections.getByRole('link', { name: 'Donors & Partners', exact: true }).click();
+        await page.getByRole('heading', { name: 'Donors & Partners', exact: true }).waitFor();
         assert.equal(await page.locator('.workspace-tabs').count(),0);
         assert.equal(await page.locator('#crm-board-region').count(),0,'the table is the default view');
         await Promise.all([page.waitForURL(url=>url.searchParams.get('view')==='board'),page.getByLabel('Board',{exact:true}).check()]);
@@ -45,7 +45,7 @@ if (!url || !new URL(url).pathname.endsWith('_test')) throw Error('Use a dedicat
         const role=page.locator('details.compact-role').filter({hasText:'Field worker'});await role.locator('summary').first().click();
         await page.getByRole('button', { name: 'Preview site as Field worker', exact: true }).click();
         await page.getByRole('button', { name: 'Exit role preview', exact: true }).waitFor();
-        assert.equal(await sections.getByRole('link', { name: 'Donor & Partners', exact: true }).count(), 0);
+        assert.equal(await sections.getByRole('link', { name: 'Donors & Partners', exact: true }).count(), 0);
         assert.equal(await sections.getByRole('link', { name: 'Team', exact: true }).count(), 0);
         await sections.getByRole('link', { name: 'Review', exact: true }).click();
         await Promise.all([page.waitForURL('**status=pending'),(async()=>{await page.getByLabel('Show',{exact:true}).selectOption('pending');await page.getByRole('button',{name:'Apply filters',exact:true}).click();})()]);

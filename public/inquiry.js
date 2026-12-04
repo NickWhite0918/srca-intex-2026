@@ -20,7 +20,7 @@ if (form) {
       const applies = field.dataset.showFor.split(' ').includes(type.value);
       field.hidden = !applies;
       const control = field.querySelector('input, select');
-      control.required = applies;
+      control.required = applies && field.dataset.required === 'true';
       control.disabled = !applies;
     });
     if (heading && headings[type.value]) heading.textContent = headings[type.value];

@@ -14,7 +14,7 @@
       <p class="eyebrow"><%- ui('home.solomon-islands-community-first', 'SOLOMON ISLANDS · COMMUNITY FIRST') %></p>
       <h1 id="hero-heading"><%- inlineField("page:home-hero", "heading", copy['home-hero'].heading) %></h1>
       <p class="lead"><%- inlineField("page:home-hero", "lead", copy['home-hero'].lead) %></p>
-      <a class="button" href="#give">Give to SRCA</a> <a class="quiet-link" href="#our-work"><%- ui('home.see-how-we-help', 'See how we help ↓') %></a>
+      <a class="button" href="#give"><%- ui('ui-home.s-3f42078811cf', "Donate to SRCA") %></a> <a class="quiet-link" href="#our-work"><%- ui('home.see-how-we-help', 'See how we help ↓') %></a>
     </div>
     <%- include('partials/give-box', { from: 'home' }) %>
   </div>
@@ -50,7 +50,7 @@
       <div><dt><%- ui('home.sites-with-approved-results', 'Sites with approved results') %></dt><dd><%= mapSites.filter(site => !site.example_only).length %></dd></div>
       <div><dt><%- ui('home.people-served-reports', 'People-served reports') %></dt><dd><%= Number(metrics.people || 0).toLocaleString('en-US') %></dd></div>
     </dl>
-    <p class="metric-note"><% if(metrics.as_of){ %>As of <%= formatDate(metrics.as_of) %>. <% }else{ %>No field results have been approved yet. <% } %>People-served totals count reported service encounters, not unique individuals.</p>
+    <p class="metric-note"><% if(metrics.as_of){ %><%- ui('ui-home.s-43157504da6a', "As of") %> <%= formatDate(metrics.as_of) %>. <% }else{ %><%- ui('ui-home.s-9dcacedc79aa', "No field results have been approved yet.") %> <% } %><%- ui('ui-home.s-ef247b8e0aa5', "People-served totals count reported service encounters, not unique individuals.") %></p>
     <a class="button" href="/impact-map"><%- ui('home.explore-the-impact-map', 'Explore the impact map →') %></a>
   </div>
   <a class="impact-teaser-map" href="/impact-map" tabindex="-1" aria-hidden="true">

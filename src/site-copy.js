@@ -17,7 +17,7 @@ const PAGES = {
 
 const CALL = /\b(?:t|ui)\('([a-z0-9-]+)\.([a-z0-9-]+)',\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\)/g;
 const ADMIN_PATHS = { 'database-recovery':'/admin/database-recovery', dashboard:'/admin', contacts:'/admin/contacts', review:'/admin/review', team:'/admin/team', guide:'/admin/help', help:'/admin/help', settings:'/admin/settings', handoff:'/admin/handoff', content:'/admin/content', pitches:'/admin/pitches' };
-const WORKSPACE_WORDS = { overview:'Overview', relationships:'Donor & Partners', review:'Review', field:'Field app ↗', pitches:'Business pitches', content:'Site content', team:'Team', help:'Help', settings:'Settings' };
+const WORKSPACE_WORDS = { overview:'Overview', relationships:'Donors & Partners', review:'Review', field:'Field app ↗', pitches:'Business pitches', content:'Site content', team:'Team', help:'Help', settings:'Settings' };
 PAGES.workspace = ['Staff navigation', '/admin'];
 const adminOnly = page => page.startsWith('ui-admin-') || page === 'ui-partials-admin-navigation' || page === 'workspace';
 

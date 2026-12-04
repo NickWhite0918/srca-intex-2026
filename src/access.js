@@ -179,6 +179,7 @@ module.exports = {
   CATALOG,
   PRESETS,
   can,
+  canSeeGiving: user => can(user, 'donors.view') || can(user, 'donations.view'),
   requirePermission,
   normalize,
   load,
