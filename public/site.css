@@ -4514,6 +4514,31 @@ body:has(.ow){overflow-x:clip}
   height: auto;
   overflow: hidden;
 }
+/* Chapter photos sit inside the page width with rounded corners and a shorter height, so they don't fill the screen. */
+.ow-open.ow-bleed {
+  --gutter: clamp(24px, 4vw, 48px);
+  width: auto;
+  margin-left: 0;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.ow-open-stage {
+  min-height: min(58vh, 520px);
+  padding-top: 64px;
+  padding-bottom: 40px;
+}
+.ow-open .ow-bignum {
+  font-size: min(26vw, 40vh);
+  top: 40px;
+}
+@media (max-width: 800px) {
+  .ow-open.ow-bleed {
+    border-radius: 16px;
+  }
+  .ow-open-stage {
+    min-height: 420px;
+  }
+}
 .motion .ow-cue {
   display: none;
 }
