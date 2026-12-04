@@ -1,7 +1,7 @@
 'use strict';
 // Appended to the canonical handler and page by build-emergency-template.js.
 let runtime;
-exports.handler = async event => {
+module.exports.handler = async event => {
   if (!runtime) {
     const c = require('@aws-sdk/client-cognito-identity-provider');
     const d = require('@aws-sdk/client-dynamodb');
