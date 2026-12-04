@@ -22,12 +22,15 @@ const tags = instance => Object.fromEntries((instance.TagList || []).map(tag => 
 
 function readInputs(env) {
   const { RECOVERY_REQUEST_ID: request, RECOVERY_MODE: mode, RECOVERY_POINT: point,
-    RECOVERY_TIME: time, RECOVERY_SOURCE_HOST: host } = env;
+    RECOVERY_TIME: time, RECOVERY_SOURCE_HOST: host, RECOVERY_PHASE: phase = 'legacy',
+    RECOVERY_RESOURCE_ID: resource = '' } = env;
   assert(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request || ''), 'Invalid recovery request.');
   assert(initialHost.test(host || ''), 'Invalid source endpoint.');
   assert(utc.test(time || '') && timestamp(time) === time, 'Invalid recovery time.');
   assert((mode === 'snapshot' && identifier.test(point || '')) || (mode === 'time' && time === point), 'Invalid recovery point.');
-  return { request, mode, point, time, host, target: (env.RECOVERY_REHEARSAL === 'true' ? rehearsalTarget.prefix : productionTarget.prefix) + request.replaceAll('-', '').slice(0, 24) };
+  assert(['legacy', 'prepare', 'promote'].includes(phase), 'Invalid recovery phase.');
+  assert(phase === 'promote' ? /^db-[A-Z0-9]+$/.test(resource) : resource === '', 'Invalid verified recovery resource.');
+  return { request, mode, point, time, host, phase, resource, target: (env.RECOVERY_REHEARSAL === 'true' ? rehearsalTarget.prefix : productionTarget.prefix) + request.replaceAll('-', '').slice(0, 24) };
 }
 
 async function configuredEnvironment(call = aws, target = productionTarget) {
@@ -135,6 +138,10 @@ async function restoreCandidate(call, input, active, root, sleep) {
   assert(!candidates.some(db => tags(db).SRCARecoverySource === active.DBInstanceIdentifier
     && db.DBInstanceIdentifier !== input.target), 'A different recovery candidate already exists for this database.');
   const same = candidates.find(db => db.DBInstanceIdentifier === input.target);
+  if (input.phase === 'promote') {
+    assert(same && same.DbiResourceId === input.resource && same.DBInstanceStatus === 'available',
+      'The verified recovery instance is missing, changed, or unavailable. No replacement was created.');
+  }
   if (!same) {
     const groups = active.VpcSecurityGroups.map(group => group.VpcSecurityGroupId);
     assert(groups.length === 1 && active.DBSubnetGroup.DBSubnetGroupName, 'Expected one approved private database security group.');
@@ -174,7 +181,9 @@ async function restoreCandidate(call, input, active, root, sleep) {
     if (db?.DBInstanceStatus === 'available') {
       assert(!db.PubliclyAccessible && db.StorageEncrypted && db.AllocatedStorage === 20 && db.Engine === 'postgres'
         && db.BackupRetentionPeriod > 0 && db.DeletionProtection && initialHost.test(db.Endpoint?.Address || '')
-        && db.Endpoint.Address.split('.')[0] === input.target && tags(db).SRCARecoveryRequest === input.request,
+        && db.Endpoint.Address.split('.')[0] === input.target && tags(db).SRCARecoveryRequest === input.request
+        && tags(db).SRCARecoverySource === active.DBInstanceIdentifier && tags(db).SRCARecoveryPoint === input.time
+        && (input.phase !== 'promote' || db.DbiResourceId === input.resource),
       'Recovered instance did not meet its private configuration checks.');
       return db.Endpoint.Address;
     }
@@ -221,8 +230,12 @@ async function recoverLive(env = process.env, overrides = {}) {
     (input.host === outputs.DatabaseHost || (candidateId.test(original.DBInstanceIdentifier) && tags(original).SRCARecoveryRoot === root)),
   'The current endpoint is not an approved project database.');
 
-  log('Restoring the selected recovery point in RDS.');
+  log(input.phase === 'promote' ? 'Checking the exact verified RDS instance.' : 'Restoring the selected recovery point in RDS.');
   const newHost = await restoreCandidate(call, input, original, root, sleep);
+  if (input.phase === 'prepare') {
+    log('Private recovery candidate is available. No application configuration was changed.');
+    return;
+  }
   const describe = async () => (await call('elasticbeanstalk', 'describe-environments', '--environment-names', environment)).Environments[0];
   const singleInstance = async () => {
     const { EnvironmentResources: { Instances: instances } } = await call('elasticbeanstalk', 'describe-environment-resources', '--environment-name', environment);

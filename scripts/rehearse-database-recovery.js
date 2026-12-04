@@ -88,22 +88,36 @@ async function main(){
   const backup=(await wait(async()=> (await aws('rds','describe-db-snapshots','--db-snapshot-identifier',snapshot)).DBSnapshots[0],x=>x?.Status==='available')).SnapshotCreateTime;
   input={request};target='srca-rehearsal-live-'+request.replaceAll('-','').slice(0,24);
   const vars={RECOVERY_REHEARSAL:'true',RECOVERY_REQUEST_ID:request,RECOVERY_SOURCE_HOST:sourceHost,RECOVERY_MODE:'snapshot',RECOVERY_POINT:snapshot,RECOVERY_TIME:new Date(backup).toISOString().replace(/\.\d{3}Z$/,'Z')};
+  await recoverLive({ ...vars, RECOVERY_PHASE: 'prepare' });
+  const { DBInstances: [verified] } = await aws('rds','describe-db-instances','--db-instance-identifier',target);
+  assert.equal((await settings()).DB_HOST,sourceHost);
+  assert.equal(await health(),'ready');
+  await connect(verified.Endpoint.Address,async client => {
+    await client.query('BEGIN READ ONLY');
+    try {
+      await client.query('SELECT (SELECT COUNT(*) FROM contacts), (SELECT COUNT(*) FROM inquiries), (SELECT COUNT(*) FROM field_entries)');
+    } finally { await client.query('ROLLBACK'); }
+  },'srca_app',runtime);
+  const promote={ ...vars, RECOVERY_PHASE: 'promote', RECOVERY_RESOURCE_ID: verified.DbiResourceId };
+  await assert.rejects(recoverLive({ ...promote, RECOVERY_RESOURCE_ID: 'db-INVALIDREHEARSAL' }), /verified recovery instance is missing, changed, or unavailable/);
+  assert.equal((await settings()).DB_HOST,sourceHost);
+  event('PRIVATE_COPY_VERIFIED_AND_WRONG_RESOURCE_REFUSED');
   // Protected-state mismatch: a real synthetic staff change made after the real snapshot.
   await connect(sourceHost,c=>c.query("UPDATE staff_users SET display_name='Changed after snapshot'"));
-  await assert.rejects(recoverLive(vars),/original database was reconnected/);
+  await assert.rejects(recoverLive(promote),/original database was reconnected/);
   assert.equal((await settings()).DB_HOST,sourceHost);event('PROTECTED_STATE_MISMATCH_PREVENTED_SWITCH');
   await connect(sourceHost,c=>c.query("UPDATE staff_users SET display_name='Synthetic rehearsal admin'"));
   // A second click with the same request resumes the same candidate, never creates a third instance.
   const before=(await aws('rds','describe-db-instances')).DBInstances.filter(x=>x.DBInstanceIdentifier.startsWith('srca-rehearsal-live-')).length;
   await aws('rds','modify-db-instance','--db-instance-identifier',source,'--vpc-security-group-ids',outputs.BlockedDatabaseGroupId,'--apply-immediately');
   await wait(async()=> (await aws('rds','describe-db-instances','--db-instance-identifier',source)).DBInstances[0],x=>x?.VpcSecurityGroups?.[0]?.VpcSecurityGroupId===outputs.BlockedDatabaseGroupId&&x.VpcSecurityGroups[0].Status==='active');
-  await assert.rejects(recoverLive(vars));
+  await assert.rejects(recoverLive(promote));
   assert.equal((await settings()).DB_HOST,sourceHost);event('UNREACHABLE_SOURCE_PREVENTED_SWITCH');
   await aws('rds','modify-db-instance','--db-instance-identifier',source,'--vpc-security-group-ids',outputs.DatabaseGroupId,'--apply-immediately');
   await wait(async()=> (await aws('rds','describe-db-instances','--db-instance-identifier',source)).DBInstances[0],x=>x?.VpcSecurityGroups?.[0]?.VpcSecurityGroupId===outputs.DatabaseGroupId&&x.VpcSecurityGroups[0].Status==='active');
   await wait(health,x=>x==='ready');
   let reopening=false;
-  await assert.rejects(recoverLive(vars,{aws:async(service,action,...args)=>{
+  await assert.rejects(recoverLive(promote,{aws:async(service,action,...args)=>{
     const result=await aws(service,action,...args);
     if(action==='update-environment'){
       const options=JSON.parse(args.at(-1));
@@ -112,7 +126,7 @@ async function main(){
     return result;
   }}),/could not confirm a safe final state/);
   assert(reopening);await wait(describe,x=>x?.Status==='Ready');await wait(health,x=>x==='ready');
-  const final=await settings();assert(final.DB_HOST.startsWith(target+'.'));assert.equal(final.DATABASE_RECOVERY_MAINTENANCE,'false');
+  const final=await settings();assert.equal(final.DB_HOST,verified.Endpoint.Address);assert.equal(final.DATABASE_RECOVERY_MAINTENANCE,'false');
   await connect(final.DB_HOST,c=>c.query("INSERT INTO contacts(id,email,display_name,country,type,is_demo,auto_email_enabled,auto_sms_enabled) VALUES($1,'after-reopen@example.test','Synthetic accepted write','US','donor',true,false,false)",[crypto.randomUUID()]),'srca_app',runtime);
   const after=(await aws('rds','describe-db-instances')).DBInstances.filter(x=>x.DBInstanceIdentifier.startsWith('srca-rehearsal-live-')).length;
   assert.equal(after,before);event('DUPLICATE_REQUEST_REUSED_ONE_REPLACEMENT');

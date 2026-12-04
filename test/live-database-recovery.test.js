@@ -42,7 +42,7 @@ function fixture({ differs = false, failReopen = false, unreachable = false } = 
         assert.equal(data.PubliclyAccessible, false);
         assert.equal(data.BackupRetentionPeriod, 1);
         candidate = { ...active, DBInstanceIdentifier: data.DBInstanceIdentifier, Endpoint: { Address: endpoint(data.DBInstanceIdentifier) },
-          DBInstanceStatus: 'available', DeletionProtection: true, BackupRetentionPeriod: 1, TagList: data.Tags };
+          DBInstanceStatus: 'available', DbiResourceId: 'db-VERIFIED', DeletionProtection: true, BackupRetentionPeriod: 1, TagList: data.Tags };
         return {};
       }
       case 'describe-environments': return { Environments: [{ Status: 'Ready', VersionLabel: 'with-maintenance' }] };
@@ -100,4 +100,28 @@ test('an altered recovery request is rejected before AWS calls', async () => {
 test('an unreachable source retains the recovered copy and never switches to it',async()=>{
  const f=fixture({unreachable:true});await assert.rejects(recoverLive(f.env,f.ops),/original database was reconnected/);
  assert.deepEqual(f.updates,[[f.sourceHost,'true'],[f.sourceHost,'false']]);assert(!f.operations.includes('delete-db-instance'));
+});
+
+test('prepare leaves production untouched; promote reuses only the exact verified candidate', async () => {
+  const f = fixture();
+  await recoverLive({ ...f.env, RECOVERY_PHASE: 'prepare' }, f.ops);
+  assert.deepEqual(f.updates, []);
+  assert(!f.operations.includes('get-secret-value'));
+
+  await assert.rejects(recoverLive({
+    ...f.env, RECOVERY_PHASE: 'promote', RECOVERY_RESOURCE_ID: 'db-REPLACED',
+  }, f.ops), /verified recovery instance is missing, changed, or unavailable/);
+  assert.deepEqual(f.updates, []);
+
+  await recoverLive({ ...f.env, RECOVERY_PHASE: 'promote', RECOVERY_RESOURCE_ID: 'db-VERIFIED' }, f.ops);
+  assert.deepEqual(f.updates, [[f.sourceHost, 'true'], [f.nextHost, 'true'], [f.nextHost, 'false']]);
+  assert.equal(f.operations.filter(action => action === 'restore-db-instance-from-db-snapshot').length, 1);
+});
+
+test('promoting a missing candidate cannot restore another instance or enter maintenance', async () => {
+  const f = fixture();
+  await assert.rejects(recoverLive({ ...f.env, RECOVERY_PHASE: 'promote', RECOVERY_RESOURCE_ID: 'db-VERIFIED' },
+    f.ops), /No replacement was created/);
+  assert(!f.operations.includes('restore-db-instance-from-db-snapshot'));
+  assert.deepEqual(f.updates, []);
 });
