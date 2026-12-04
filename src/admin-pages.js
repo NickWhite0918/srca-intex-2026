@@ -35,7 +35,7 @@ async function donorPage(db, user, query = {}) {
   const assignStaff = canCRM && access.can(user,'crm.assign') ? await relationships.eligibleStaff(db) : [];
   return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
     stages: crm.STAGES, types: require('./validation').types, autoMessages:await customerMessages.page(db,user), pageSize: crm.PAGE_SIZE, error: '', notice: '',
-    queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
+    sortFirst: Object.fromEntries(Object.entries(crm.SORTS).map(([key, sort]) => [key, sort.first])), queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }
 async function teamPage(db, user) {
   const isAdmin = user.role === 'admin';

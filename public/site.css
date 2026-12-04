@@ -738,15 +738,51 @@ th {
 .crm-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 3px;
+  margin-top: 3px;
 }
 .crm-tags:empty {
   display: none;
 }
 .crm-table .tag {
   margin: 0;
+  padding: 1px 7px;
+  font-size: 10.5px;
   font-weight: 600;
+  line-height: 1.6;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+/* The table view uses the full window width so every column fits without sideways scrolling. */
+.page:has(.crm-table-wrap) {
+  max-width: none;
+  padding-left: clamp(16px, 2.5vw, 40px);
+  padding-right: clamp(16px, 2.5vw, 40px);
+}
+.crm-table td:nth-child(5) {
+  white-space: normal;
+  min-width: 170px;
+}
+.sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  text-decoration: none;
+}
+.sort-link:hover,
+.sort-link.is-active {
+  color: #0b2a5b;
+}
+.sort-arrow {
+  font-size: 12px;
+  opacity: 0.4;
+}
+.sort-link.is-active .sort-arrow {
+  opacity: 1;
+}
+.crm-table th.num .sort-link {
+  flex-direction: row-reverse;
 }
 td code {
   overflow-wrap: anywhere;

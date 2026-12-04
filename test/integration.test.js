@@ -1326,6 +1326,20 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
   assert.match(exportCsv.text, /archived_at/); assert.ok(exportCsv.text.includes('page-220@example.test'));
 });
 
+test('CRM table sorts by a column across pages, and clicking again reverses it', async () => {
+  const { agent } = await login('admin');
+  const add = (name, organization, status) => db('contacts').insert({ id: crypto.randomUUID(), display_name: name, organization, email: `${name.toLowerCase()}@example.test`, country: 'United States', type: 'donor', status });
+  await add('Zed Sorttest', 'Alpha Org (sample)', 'Closed'); await add('Amy Sorttest', 'Zulu Org (sample)', 'New'); await add('Mia Sorttest', null, 'Contacted');
+  const names = html => [...html.matchAll(/>(\w+) Sorttest</g)].map(m => m[1]);
+  const az = (await agent.get('/admin/contacts?view=list&q=Sorttest&sort=name').expect(200)).text;
+  assert.deepEqual(names(az), ['Amy', 'Mia', 'Zed']); assert.match(az, /aria-sort="ascending"/);
+  assert.match(az, /href="[^"]*sort=name&amp;dir=desc[^"]*"/, 'clicking the active column reverses it');
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=name&dir=desc').expect(200)).text), ['Zed', 'Mia', 'Amy']);
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=organization').expect(200)).text), ['Zed', 'Amy', 'Mia'], 'blank organizations sort last');
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=status').expect(200)).text), ['Amy', 'Mia', 'Zed'], 'status follows the pipeline order');
+  assert.equal((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=nonsense').expect(200)).status, 200, 'unknown sorts fall back');
+});
+
 test('CRM flags and filters inquiries with no reply after 5 business days', async () => {
   const crm = require('../src/crm');
   // Boundaries: Friday noon + 5 weekdays is the next Friday; weekends don't count.
