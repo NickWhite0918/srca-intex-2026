@@ -1,311 +1,140 @@
-# SRCA Website Handoff Guide
+# SRCA organization handoff and access removal
 
-December 3, 2026 · INTEX team 3-06
+Updated December 3, 2026 · INTEX team 3-06. This repository is the canonical technical handoff. Start at [HANDOFF-README.md](../HANDOFF-README.md). Admins have an in-app summary at /admin/handoff. Earlier external artifacts are historical references; use the versioned source and actual evidence.
 
-> This is a copy of the handoff guide kept with the code so it moves with the repository. The living version, which the team may still update, is the Claude Doc at https://claude.ai/artifact/4kRoDAzLNxnZiRfbycBq9t. If the two differ, use the newer one.
+## Completion criteria
 
-## About this guide
+SRCA can operate, pay for, recover, change and deploy everything using its own accounts and people, without a student's inbox, login, payment method or API key. Former student credentials no longer access the live organization. An account existing or a configuration being saved is not proof of acceptance.
 
-This guide hands Solomon Rise & Care Association (SRCA) a working website and tells SRCA how to take ownership of it, run it day to day, and keep it healthy. It was written by the BYU INTEX team 3-06 (Jackson McClean, Nick White, Tanner Mayfield, Tye Buckley) in December 2026.
+This document does not itself authorize transfers, billing upgrades, payments, production restores, deletions or access removal. Coordinate those actions after SRCA approval; keep the current site available until the replacement is accepted.
 
-The website is one application with three parts:
+## 1. Name the owners
 
-| Part | Who uses it | Where |
+Name a primary SRCA decision maker, backup owner and technical maintainer. Use organization-controlled email, individual MFA and an organization-owned password manager. An external maintainer's access must be an explicit SRCA decision.
+
+Keep two permanent website Admins and backup operators/owners for the services. The temporary shared test account does not count. Maintain a private register: service URL, legal/account owner, billing owner, recovery owner, administrators, renewals, secret location and last verification. Secret values stay in the password manager/Secrets Manager.
+
+## 2. Accounts to create, transfer or verify
+
+| Service | Current project state | Organization action |
 | --- | --- | --- |
-| Public website | Donors, partners, universities, businesses and the public | The home page and everything in its menu |
-| Staff workspace | SRCA staff with an invited account | `/admin` (sign in at `/login`) |
-| Field app | Field officers recording visits and results, even without signal | `/field/`, installed on a phone |
+| AWS | Course account 024505387065, Ohio; Beanstalk, private RDS, S3, secrets, logs and recovery infrastructure | Prefer a separate SRCA-owned account. Configure billing/budgets, root recovery/MFA, individual operators and scoped runtime/deployment roles. Migrate only SRCA resources; the course account has unrelated labs. |
+| Domain/DNS | Course subdomain srca.3-06.is404.net | Register an SRCA-owned permanent domain; establish registrar/DNS billing, recovery, renewals and HTTPS. The school address is not a permanent organization asset. |
+| GitHub | NickWhite0918/srca-intex-2026 and its repository App/Actions integration | SRCA-owned organization with two owners; transfer/migrate repository history; own the App; review collaborators, Actions plans/billing and exact AWS OIDC trust. |
+| Website | Personal invited student/staff identities and configurable roles | Two permanent SRCA Admins with individual MFA, then named operational staff. Disable test/student accounts after acceptance. |
+| Emergency recovery | Independent AWS-hosted MFA portal and scoped workflow | Organization hosting/identity pool and permanent operator enrollment; reconcile revocations/consent; pass isolated rehearsal before enabling live cutover. |
+| Stripe | Jackson's sandbox, signed site webhook | Organization-controlled eligible business/payout owner, MFA, support/refund process, keys and webhook. Verify business-country/entity eligibility directly with Stripe. |
+| Slack | Connected separate SRCA workspace, alert channel and incoming webhook | Transfer Primary Owner, appoint backup owner/App collaborators, update recovery/billing, rotate webhook/join links and remove students. |
+| Resend email | Implemented outbox, staff notices and optional acknowledgments | Organization account/sending domain; verified sender, reply-to inbox, DNS authentication, delivery/bounce tests and limits/billing. |
+| Twilio SMS, optional | Implemented but needs configuration | Organization account, approved number/sender, billing, applicable registration, consent/STOP behavior and callback signature verification. Leave off if unused. |
+| Personal AI providers, optional | Editors' own OpenAI/Anthropic/Gemini API billing | Own permitted API accounts or an SRCA-approved provider policy. API billing is separate from chat subscriptions. Disconnect student sessions and set spending controls. |
+| Project collaboration and files | Course Trello/FigJam, shared photos/docs and local exports | Agree permanent source/evidence locations, content rights and permitted retention. Remove access to organization-held operational records. |
 
-Today the site runs at https://srca.3-06.is404.net in the team's course AWS account, with online giving in Stripe **test mode** (no real money). Example projects on the site are labeled as examples until SRCA adds its own.
+Confirm current provider prices and actual organization usage. [COSTS.md](COSTS.md) contains assumptions, not a guaranteed bill. The course first-week spending cap is not approval of SRCA's ongoing budget.
 
-**Who should read what**
+## 3. Build the organization deployment
 
-- **SRCA leadership:** Handoff plan, Accounts and ownership, Running costs, Known limitations.
-- **Whoever sets up SRCA's accounts (an IT volunteer or contractor):** Moving the site into SRCA's own accounts, Keeping it running.
-- **Staff:** Staff accounts and security, Everyday staff tasks, Field app, Online giving.
+1. Record a reviewed source commit, migration list, current active database endpoint, application version, provider settings and rollback owner. Recovery may have changed the endpoint; do not assume the initial stack output is active.
+2. Provision the new network, private RDS, private S3, Secrets Manager, scoped roles, Beanstalk, DNS/HTTPS and bounded log retention using [AWS.md](AWS.md). Replace source-account identifiers and course ARNs.
+3. Verify database TLS, secure cookies, private networking, encryption, daily backups, deletion protection, monitoring and budgets. The runtime must not receive the database-owner credential.
+4. Install the chosen source/migrations. Do not run integration tests, destructive seeds or the new-empty-database SQL export against an existing production database.
+5. Rebuild the integrations below. Keep outbound messaging, real payments and live recovery off until verified.
 
-## Handoff plan
+## 4. Migrate data and preserve protected state
 
-The handoff is complete when SRCA runs the site from its own accounts, every item in the sign-off checklist below is ticked, and the team's access is removed. The current site lives in the course's AWS account and on the course's web address, and neither is guaranteed after the course ends, so SRCA and the team should agree a finish date first.
+Agree a bounded final write freeze and data-loss window. Take a protected backup and keep an operator/rollback decision point.
 
-**Open question:** how long will the course AWS account and `srca.3-06.is404.net` stay up? Nick confirms this, and the finish date is set before it.
+Move PostgreSQL privately, including CRM/inquiries/responses, giving/recurring references, staff/roles, audit/publication history, field data/assets and consent withdrawals. Copy private S3 photos with metadata and encryption access. Compare counts and representative private/approved-media access.
 
-**Stages, in order**
+Preserve revocations, disabled/archived users and withdrawn consent through the final write boundary. Do not restore old access or republish withdrawn photos from a stale backup. Stop recovery before cutover if protected state cannot be verified.
 
-1. **Agree people and dates.** SRCA names a site owner, a backup owner and a technical maintainer (staff, volunteer or contractor). Set the finish date.
-2. **SRCA creates its accounts.** AWS, GitHub organization, domain, and Stripe (under the organization chosen to hold payments). Each with two owners and MFA.
-3. **The team transfers what it can.** The GitHub repository moves to SRCA's organization. Nothing secret is sent; see the next part.
-4. **The maintainer builds the new site** following Moving the site into SRCA's own accounts, while the old site keeps running.
-5. **Test, then switch.** Run the sign-off checklist on the new site, then point SRCA's domain at it.
-6. **Close the old site.** The team disables its staff accounts, removes its own AWS, GitHub and Stripe access, and deletes the course environment once SRCA confirms.
+Keep password hashes; do not ask for people's passwords. Revoke old browser sessions and remembered devices so people sign in afresh. Permanent operators enroll their own emergency identities.
 
-**Passing over accounts and secrets safely**
+**Do not blindly replace MFA_ENCRYPTION_KEY.** It encrypts existing MFA and provider settings. Re-encrypt affected data with old/new keys through a controlled procedure, or plan credential/MFA re-enrollment. Verify the target before retiring old decryption capability. Rotate runtime/owner DB passwords, session secret and provider/App credentials; copying a student-known secret to a new store does not revoke it.
 
-- **Nothing secret is copied over.** SRCA's new site gets brand-new passwords and keys, created inside SRCA's own AWS Secrets Manager. The team never needs to send a password, key or authenticator code, and SRCA should refuse any that arrive by email or chat.
-- **Data moves account to account,** not through anyone's laptop: share the database snapshot from the course AWS account to SRCA's (AWS can share snapshots between accounts), and copy the photo bucket the same way.
-- **Access is granted, then removed.** Where SRCA needs a team member's help, add them temporarily under their own name with MFA, and remove them when the job is done.
-- **Stripe goes live in SRCA's own account;** the team's test-mode sandbox is simply abandoned.
+Transfer private data only to SRCA-approved destinations, never a public dump, Git, model prompt, chat, Notion or unprotected screenshot.
 
-**Sign-off checklist (SRCA ticks each one on the new site)**
+## 5. Reconnect services
 
-- [ ] Two SRCA admins can sign in with their authenticator apps
-- [ ] A test inquiry from the Contact page appears in Donor & Partners
-- [ ] A field entry recorded on a phone (including once offline) syncs, is approved, and shows in the public results
-- [ ] A page edit is drafted, reviewed by a second person and published
-- [ ] A real gift of a few dollars goes through Stripe, appears in Donation history, and is refunded
-- [ ] Admins can export the CRM to a spreadsheet
-- [ ] A database snapshot is taken and a test restore works
-- [ ] AWS budget alerts are set
-- [ ] The team's staff, AWS, GitHub and Stripe access is removed
-- [ ] The course environment is deleted
+### Repository App, deployments and AWS recovery trust
 
-## Accounts and ownership
+Transfer the repository and review its visibility, collaborators, branch rules, Actions settings and plans. Transfer or replace the GitHub App registration separately; repository transfer does not prove App ownership or old private keys are removed.
 
-SRCA must own every account below before the course ends; today they belong to team members or the course. Every password, key and secret is replaced (rotated) during the move, so nothing set by the team keeps working afterwards.
+Install the organization App only on the intended repository. Create a new private signing key, store it in the new Secrets Manager, update App/installation IDs and secret injection, then revoke old keys/installations/tokens/deploy keys.
 
-| Account | Used for | Today | After handoff (SRCA owns) | Cost |
-| --- | --- | --- | --- | --- |
-| AWS | Hosting, database, photo storage, secrets, backups | Nick's course account | SRCA's own AWS account, with two admins and MFA | About $39–70 a month (see Running costs) |
-| Domain | The web address | Course subdomain `srca.3-06.is404.net` | SRCA's own domain (for example a `.org`), DNS in AWS Route 53 | About $10–20 a year, plus $0.50 a month for DNS |
-| Code (GitHub) | The source code and its history | `NickWhite0918/srca-intex-2026` | A GitHub organization SRCA controls; the team transfers the repository | $0 |
-| Stripe | Online gifts | Jackson's sandbox, test mode only | SRCA's own Stripe account with live keys (see the country limit under Online giving) | Fees per gift only |
-| Slack (optional) | Alerts to staff about new leads and gifts | Not yet connected to an SRCA workspace | An SRCA-owned Slack workspace and alert channel | $0 on Slack's free plan |
-| AI providers (optional) | Staff-drafted wording and reply suggestions | Each staff member's own key, if they choose | Same: staff use their own OpenAI, Claude or Gemini key | Paid per use by whoever owns the key |
-| Staff accounts | Signing in to the staff workspace | Team members' accounts | SRCA staff accounts; team accounts disabled | $0 |
+Update Actions variables and exact AWS OIDC owner/repository/branch subjects and resource ARNs. This project uses immutable GitHub owner/repository IDs in its verified subject; a name-only replacement is insufficient. Use OIDC rather than student AWS keys. Demonstrate an approved reversible release with SRCA credentials alone. See [SITE-CHANGES.md](SITE-CHANGES.md).
 
-**Before anything else:** decide which SRCA person (and a backup) will hold the AWS, domain, GitHub and Stripe logins. Give each account at least two owners so SRCA is never locked out.
+### Stripe
 
-## Moving the site into SRCA's own accounts
+Choose the legal payout owner and verify eligibility with Stripe. Configure SRCA keys and a new signing secret/webhook for the permanent HTTPS address, including checkout and recurring-gift events in [DONATIONS.md](DONATIONS.md). Jackson's sandbox is not a permanent payment account.
 
-Budget one to two working days for someone comfortable with AWS; these steps haven't yet been run end to end in a fresh account, so allow time for surprises. The current site keeps running until the new one is checked. The repository's `infra/foundation.yaml` template and `docs/AWS.md` hold the exact settings; the steps below are the order to follow.
+Approve refund, allocation, monthly cancellation and donor-support wording. Current monthly cancellation is by contacting staff, who act in Stripe. Verify sandbox checkout/webhooks first. A real payment/refund requires separate owner approval.
 
-1. **Create SRCA's accounts.** An AWS account (turn on MFA for the root user, then create named admin users and stop using root), a GitHub organization, and a domain at a registrar.
-2. **Take over the code.** The team transfers the repository to SRCA's GitHub organization. Give one maintainer admin access.
-3. **Build the AWS foundation.** In region Ohio (`us-east-2`), create the stack from `infra/foundation.yaml`. It creates the network, a private PostgreSQL database with daily backups and deletion protection, private photo storage (S3), and the app's secrets (database owner and app passwords, session key, authenticator encryption key).
-4. **Create the two app roles.** Elastic Beanstalk needs a **service role** (AWS's recommended Elastic Beanstalk service and enhanced-health policies) and an **app-server role** (instance profile) with AWS's web-tier policy, `AmazonSSMManagedInstanceCore` for private admin access, and a small policy that allows only: reading the app's three runtime secrets (app database password, session key, authenticator key), and reading, writing and listing the photo bucket. Without these the site won't start or can't show photos. `docs/AWS.md` step 3 lists them exactly.
-5. **Set up the web address.** Create a Route 53 hosted zone for SRCA's domain and point the registrar at it. Request a free HTTPS certificate in AWS Certificate Manager and approve it with the DNS record it gives you.
-6. **Create the app environment.** In Elastic Beanstalk, create the `srca-intex` application with Node 24 on Amazon Linux 2023, using the network, certificate and roles from steps 3–5. Package the code with `npm run package:aws` and upload it. Health may show red until the database is set up in step 8.
-7. **Give the app its settings.** Set the plain settings (`NODE_ENV=production`, `PUBLIC_ORIGIN=https://<SRCA's domain>`, `DB_HOST`, `DB_NAME=srca`, `DB_USER=srca_app`, `DB_SSL=true`, `STORAGE_DRIVER=s3`, `S3_BUCKET`, `AWS_REGION=us-east-2`, `TRUST_PROXY_HOPS=2`). Connect `DB_PASSWORD`, `SESSION_SECRET` and `MFA_ENCRYPTION_KEY` as **environment secrets** pointing at their Secrets Manager entries, never typed into plain settings.
-8. **Set up the database.** Open a private Session Manager connection to the database through the app server (no SSH). As the database owner, run `npm run db:migrate` to create the tables, then run `infra/runtime-grants.sql` with `psql`: it creates the `srca_app` login the site uses, gives it only the access it needs, and asks you to set its password to the value in the app-password secret.
-9. **Move the data.** Share a snapshot of the course database from the course AWS account to SRCA's (AWS supports sharing snapshots between accounts), restore it, then repeat step 8's `db:migrate` and grants. Copy the photo bucket's contents to SRCA's bucket. If SRCA prefers a clean start, skip this step and run `npm run db:seed` for the sample projects instead.
-10. **Point the domain at the site.** Add the DNS record from your domain to the Elastic Beanstalk environment, with the load balancer redirecting plain HTTP to HTTPS. Check that `/healthz` and `/readyz` load and the environment shows **Green**.
-11. **Create the first admin.** Over the same private connection, run `npm run staff:create` to make SRCA's first administrator, who then signs in and sets up an authenticator app. That admin invites everyone else from the Team page.
-12. **Decide on the site-editing connection.** The "Code, design & features" tool in the staff workspace proposes site changes through a GitHub App and an AWS deploy role, both currently owned by Nick. Either leave it off (don't set `SITE_DEPLOY_ENABLED`; everything else works), or set up SRCA's own GitHub App and deploy role following `docs/SITE-CHANGES.md`, with a new key.
-13. **Switch over and lock down.** Connect SRCA's own Stripe account (see Online giving) and, if wanted, Slack alerts (see Keeping it running). Then finish the sign-off checklist in the Handoff plan.
+### Resend and Twilio
 
-**Check before announcing the new address:** send a test inquiry and see it in Donor & Partners; record a field entry and approve it; publish a small page edit; make a test gift. These four checks cover every part of the site.
+Use organization billing and sender identities. Complete domain verification and SPF/DKIM/DMARC on the permanent DNS. The course DNS portal's limitations do not establish completed email authentication. Confirm the reply-to inbox is monitored.
 
-## Running costs
+The app supports Resend email, Twilio SMS, event switches and per-lead pauses. Invitations/reset links can be emailed when connected, with mail-draft/private-link fallback. Keep automatic acknowledgments and donation thank-yous off until templates, consent, recipients, delivery and opt-outs are accepted. Test callbacks/signatures on the new domain. See [COMMUNICATIONS.md](COMMUNICATIONS.md).
 
-Running the site costs SRCA about **$39–70 a month**, depending on one choice: keeping the load balancer or not. There are no subscriptions; Stripe takes a fee only when a gift is made. Prices were checked on December 1, 2026 in AWS region Ohio and will drift; recheck them in the [AWS Pricing Calculator](https://calculator.aws/) before committing.
+### Slack
 
-| Setup | Monthly | Yearly |
-| --- | --- | --- |
-| Same as today (app server, load balancer, database), plus SRCA's domain and DNS | $63–70 | $760–840 |
-| One app server with HTTPS on the server, no load balancer, plus domain | $39–43 | $470–520 |
-| Stripe fees on gifts | 2.9% + 30¢ per US card gift (a $50 gift costs $1.75); about 5% for international cards | — |
+Transfer Primary Owner to SRCA; add backup ownership/App collaborators. Rotate the webhook and private join link under **Settings → Connections & defaults**, then verify an approved staff alert. Team join guidance stays limited to people allowed to contact leads. Removing website access does not remove Slack membership.
 
-**Where the money goes:** the load balancer ($16) and public IP addresses ($11) are about 40% of the bill and stay the same however quiet the site is. The database is about $14 and the app server about $8. Storage, secrets, backups and logs add a few dollars.
+### Independent emergency access
 
-**Free services the site uses:** daily exchange rates (ExchangeRate-API, attribution shown on the site), GitHub, and maps drawn by the site itself. A free weather service (Open-Meteo) is wired in but not shown at the moment.
+Recreate the portal, identity pool, workflow roles and App integration in the new account. Update function URLs and Beanstalk/GitHub settings. Permanent Admin operators enroll separate passwords/MFA privately. Shared test access is not a permanent recovery identity.
 
-**Keep the bill predictable:**
+Keep live recovery disabled until an actual isolated restore, verification, write pause, switch, reopening/failure checks and cleanup pass within an approved budget. The course attempt was blocked by the Free-plan RDS instance limit; it is not completed evidence or permission for a paid upgrade. Retain the original DB for reconciliation after any real recovery. See [DATABASE-RECOVERY.md](DATABASE-RECOVERY.md).
 
-- Set an AWS Budget with an email alert at $50 and $80 a month. Alerts warn; they don't stop charges.
-- Delete old database snapshots once a newer one exists; each one is kept (and billed) until deleted.
-- A new AWS account may get first-year credits, but plan as if it won't.
+## 6. Organization acceptance, without a student
 
-## Staff accounts and security
+Record the operator/date, target environment, source version and actual evidence:
 
-Only invited staff can sign in, and every account needs a password plus a six-digit code from an authenticator app (such as Google Authenticator or Microsoft Authenticator). Admins manage people from the **Team** page in the staff workspace.
+- [ ] Two permanent SRCA Admins sign in with individual MFA; temporary testing is excluded.
+- [ ] An Admin invites a colleague, tests a disposable role, disables access and verifies denial.
+- [ ] Staff handle a synthetic inquiry/lead, log a response and confirm record scoping.
+- [ ] Staff draft, review, publish and restore wording using their own accounts.
+- [ ] Real iPhone/Android offline recording/photo sync completes without duplicates; staff understand unsynced storage.
+- [ ] Field approval/rejection, approved public results and consent withdrawal work.
+- [ ] Intended email/SMS/Slack and payment sandbox events reach approved test destinations. Saved configuration is distinguished from actual delivery.
+- [ ] Operators locate PostgreSQL data and private S3 media, take a backup and perform an isolated restore.
+- [ ] Permanent operators use independent emergency access during a database outage; revocation/consent protection survives recovery.
+- [ ] The maintainer deploys, checks health and demonstrates an understood rollback path without student credentials.
+- [ ] Billing, budgets, monitoring, renewals, incident/support contacts and maintenance ownership are recorded.
+- [ ] SRCA approves content, prices, policies, consent practices and source/photo ownership; examples are identified.
 
-**Invite someone**
+## 7. Cutover and revoke former access
 
-1. On the Team page, enter their name and email and choose a role. The site does not send email, so copy the private invitation link and send it to them yourself.
-2. They open the link (it works once and expires after 48 hours), choose a password of at least 12 characters, and set up their authenticator app.
-3. They're in. Admins never see anyone's password or authenticator key.
+After written acceptance, execute the agreed freeze/final copy and DNS change. Verify the new DB, media, webhooks and application before reopening writes. Do not automatically roll back once the replacement may have accepted writes; reconcile deliberately.
 
-**Roles** (admins can adjust what each role allows, and give one person an exception)
-
-| Role | Can do |
+| Access | Removal and verification |
 | --- | --- |
-| Admin | Everything, including managing staff, roles, settings, exports and permanent deletion |
-| CRM manager | All leads: create, edit, contact, assign, share, archive; donor directory and gifts |
-| Relationship staff | Their own and shared leads: notes, stages, drafts |
-| Content editor | Edit site text, stories and photos; publishing needs a separate permission |
-| Field worker | Record field entries and see their own |
-| Field reviewer | Review all field entries, manage photo consent and sync conflicts |
-| Viewer | Read-only access to what they're granted |
+| Website/student/shared test access | Disable accounts, pending invites/reset links and exceptions; revoke sessions/devices and rotate session secret. Review new access created during shared testing. Keep historical attribution. |
+| Emergency portal | Revoke student/shared-test identities and enrollment links separately; website disabling alone is insufficient. |
+| AWS | Remove student/cross-account trust, including Tanner/Jackson, IAM keys, external identities and recovery contacts. Revoke supported STS/SSM sessions. Review all project roles/CloudTrail, not only the named roles. Verify old assumptions/keys fail. |
+| PostgreSQL/S3/backups | Disable student DB logins/memberships, rotate known DB credentials, close tunnels and remove old sharing/KMS/bucket grants. Retain protected organization backups and check both SQL and AWS access. |
+| GitHub/App | Remove student organization members/collaborators, old keys/tokens/installations and obsolete Actions/recovery trust. Verify the organization release still works and old integration access fails. |
+| Slack | Transfer ownership first, rotate links/webhooks, remove student members/App collaborators and test denial. |
+| Stripe/Resend/Twilio/AI | Transfer or recreate ownership; rotate known keys/webhook secrets, remove members and recovery emails/payment methods; disconnect student sessions. Verify organization delivery/billing. |
+| Registrar/DNS | Remove student users, billing/recovery details after SRCA proves HTTPS, DNS updates and renewal control. |
+| Files/local copies | Disconnect operational sharing and obtain deletion/retention attestations under agreed organization/school rules. Live revocation cannot erase source clones/downloads remotely. |
 
-**Forgotten password:** staff can reset their own on the sign-in page with their email and a current authenticator code. An admin can also issue a one-time reset link from the Team page. A **lost phone** (no authenticator) needs an admin to issue a reset that includes setting up a new authenticator.
+Do not delete historical authorship just to revoke access. Confirmed permanent staff removal and customer-data retention remain separate decisions. Do not delete consent evidence, customer history or backups as a shortcut.
 
-**When someone leaves:** disable their account on the Team page the same day. Their work and history stay; they can't sign in. Accounts are never deleted, so records keep their author.
+After the agreed retention/rollback window, obtain separate approval to remove only the old SRCA course Beanstalk/RDS/S3/secrets/recovery resources and DNS record. Check exact resource identifiers and leave unrelated labs alone. Old snapshots/resources may still accrue charges until removed.
 
-**Good habits**
+## 8. Sign-off and ongoing ownership
 
-- Keep at least two admins so SRCA is never locked out.
-- Give people the smallest role that lets them do their job.
-- Never share a login. Each person has their own, and every important change is recorded in the audit log under their name.
+Record the accepting primary/backup/maintainer, permanent URL, source commit/migrations, private account-register location, data/backup locations, restore/deployment/provider/device evidence, unresolved limitations, incident contact, renewal schedule and date every former-access check failed.
 
-## Everyday staff tasks
+SRCA then owns departures, security/dependency updates, backups/restore rehearsals, outboxes, billing, privacy requests, domains and providers. Any later student support needs separately approved named, time-bounded access; do not retain standing access “just in case.”
 
-Everything staff do happens in the staff workspace at `/admin`, whose menu matches the tasks below. The **Overview** page shows what needs attention first: inquiries waiting for a reply (red after 5 business days), field entries to review, and site edits waiting to be published.
+## Official references
 
-**Answer donors and partners (Donor & Partners)**
+- [GitHub repository transfer](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
+- [GitHub App ownership transfer](https://docs.github.com/en/apps/maintaining-github-apps/transferring-ownership-of-a-github-app)
+- [Slack ownership transfer](https://slack.com/help/articles/204401633-Transfer-ownership-of-a-workspace-or-org)
+- [AWS account ownership](https://repost.aws/knowledge-center/transfer-aws-account): applies to an entire account; do not transfer the shared course account wholesale.
+- [Stripe business-location availability](https://stripe.com/global)
 
-- Every inquiry from the website lands here as a lead, on a board by stage (New, In conversation, and so on) or as a list. A repeat inquiry from the same email joins the existing lead.
-- Open a lead to see its inquiries, notes, giving history and assigned staff member. Add notes, move it to the next stage, or assign it to someone (CRM managers and admins).
-- To reply, use **Contact this lead**: pick a message type, edit the draft, and open it in your own email or text app. Press Send there, then click **Record that staff replied** so the lead stops showing as waiting.
-- Leads with no reply after 5 business days are flagged red; the **Replies: Overdue** filter lists them.
-- **Donor updates** (link at the bottom of Donor & Partners): pick a period and the site drafts an update from approved field results, each figure linked to its report. Someone with publishing access approves it before it goes to donors.
-- Admins can export leads to a spreadsheet (CSV).
-
-**Publish website changes (Site content)**
-
-- Edit page text, page photos, business profiles and stories. Changes are saved as drafts, a second person with publishing access reviews them, and only then do they go live. Every version is kept and can be restored.
-- Turn on **Edit text** (top of the staff workspace) to click and change wording directly on the public pages.
-- Stories and photos of people need recorded consent (a parent or guardian for a child). Withdrawing consent removes them from the public site at once.
-
-**Review field reports (Review)**
-
-- Approve or reject each field entry. Rejecting needs a short note so the field officer knows why. Only approved entries count toward the public results and map.
-- **Sync conflicts** appear when two versions of an entry arrive; choose which to keep.
-
-**Business pitches** and **University projects**
-
-- Ideas sent from the Businesses page wait under Business pitches; they're private and never shown publicly.
-- University projects (link at the bottom of Donor & Partners): post a problem for university teams, score applications on four criteria from 1 to 5, accept or decline, then track funded milestones and progress reports.
-
-## Field app
-
-Field officers record visits and results on their phones, with or without signal; entries wait safely on the phone and upload when a connection returns. Nothing reaches the public site until staff approve it.
-
-**Set up a phone (once, with internet)**
-
-1. Give the field officer a staff account with the **Field worker** role.
-2. On the phone, open the site's `/field/` address and sign in.
-3. Install it: on Android in Chrome, menu → **Install app** (or Add to Home screen); on iPhone in Safari, Share → **Add to Home Screen**.
-4. Open it once while still online so it loads the list of projects and businesses.
-
-**Record an entry**
-
-- Choose the project or business, the type (visit, people served, or business numbers) and the date, then fill in the numbers.
-- Add the GPS location, or say why it isn't available.
-- Add photos if useful. If a photo shows people, record each person's name and who gave consent; a child needs a parent or guardian's consent.
-- Press **Save**. The checklist beside Save shows anything missing. Saved entries stay on the phone, even if the app is closed or the phone restarts.
-
-**Upload (sync)**
-
-- When the phone is online, entries upload by themselves; **Sync saved entries** uploads straight away and shows a progress bar for each entry and photo.
-- An entry leaves the phone only after the server has confirmed it and every photo. Sending twice never creates duplicates.
-- **Don't uninstall the app or clear the browser's data while entries are waiting**, or they are lost.
-
-**After upload,** staff approve or reject each entry under **Review**. Approved entries feed the public counters, the Impact map and donor updates; private notes and exact GPS points are never published.
-
-## Online giving with Stripe
-
-The Give boxes on Home and Get involved take one-time and monthly gifts through Stripe, and today they run in **test mode**: no real money moves, and the page shows the test card to use. SRCA switches to real gifts by connecting its own Stripe account.
-
-**How a gift works:** the donor picks an amount and is sent to Stripe's secure page; card and bank details go to Stripe and never reach SRCA's servers. When Stripe confirms payment, the gift appears in staff **Donation history** and the donor is added to the CRM with a note. Bank transfers (ACH) take a few days to clear and are recorded only once the money arrives.
-
-**Important: Stripe doesn't support businesses in the Solomon Islands.** The Stripe account must belong to an organization in a supported country, such as a US-registered charity or the founders' US giving organization, and gifts are paid to that organization's bank. If that isn't possible, SRCA needs a different payment provider. Decide this before going live.
-
-**Switch to real gifts**
-
-1. Create SRCA's Stripe account under the chosen organization and complete Stripe's business verification and bank details.
-2. In Stripe, turn on the payment methods SRCA wants (cards, Apple Pay, Google Pay, Link, bank account), so they match the logos on the Give box.
-3. In Stripe Workbench → Webhooks, add a destination for `https://<SRCA's domain>/stripe/webhook` listening to `checkout.session.completed` and `checkout.session.async_payment_succeeded`, with the **Snapshot** payload style. Copy its signing secret.
-4. In AWS Secrets Manager, store the live **secret key** (`sk_live_…`, not the publishable `pk_` key) and the webhook signing secret (`whsec_…`). Connect them to the app as the environment secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; the app's server role needs permission to read both.
-5. Make one small real gift, check it in Donation history, then refund it from Stripe.
-
-**Refunds and monthly gifts:** refunds are made in the Stripe dashboard. Donors cancel a monthly gift by contacting SRCA (the Terms page says so), and staff cancel the subscription in Stripe. SRCA still needs to set a refund policy; the Terms page says none is set yet.
-
-## Keeping it running
-
-The site needs little routine care: a monthly check of health and costs, a snapshot before every update, and prompt removal of people who leave. The person maintaining it should be comfortable with AWS and GitHub.
-
-**Backups and restore**
-
-- The database is backed up automatically every day. The course account keeps one day; in SRCA's account, raise retention to **7 days** or more.
-- Photos are stored with versioning, so an overwritten or deleted photo can be recovered.
-- **Take a manual database snapshot before every update.** It is the quickest way back if something goes wrong.
-- To restore, always restore into a **separate, new** database, check it, then switch the app over. Never overwrite the live database. The staff workspace has a step-by-step walkthrough under Guide & settings → **Database backup & restore**.
-- Practise a restore once after the move, so SRCA knows it works before it's ever needed.
-
-**Deploying updates**
-
-1. Changes are made in GitHub on a branch, reviewed in a pull request, and checked automatically (tests run on every pull request).
-2. Take a database snapshot.
-3. Package the merged code with `npm run package:aws`, upload it as a new version in Elastic Beanstalk, and run any new database migrations.
-4. Check the environment is **Green**, the site loads over HTTPS, and one inquiry, field entry and gift go through.
-5. If something breaks, redeploy the previous version from Elastic Beanstalk. Database changes are additive, so the older version still works.
-
-**Monitoring (monthly)**
-
-- Elastic Beanstalk health is **Green**; `/healthz` (the app is running) and `/readyz` (it can reach the database) both load.
-- Server logs are kept for 7 days in CloudWatch.
-- Check AWS Billing against the budget, and delete old snapshots.
-- Run `npm audit` and update dependencies through a reviewed pull request.
-
-**Security**
-
-- Every staff account uses an authenticator app; AWS, GitHub and Stripe admins should too.
-- Passwords and keys live only in AWS Secrets Manager, never in code, chat or email. Replace every one of them during the move to SRCA's accounts.
-- The audit log (Guide & settings) records who changed, published, exported or deleted what. Review it if anything looks wrong.
-- The HTTPS certificate renews by itself as long as its DNS record stays in place.
-
-**Slack alerts (optional)**
-
-The site can post a short alert to a Slack channel when a new lead arrives, a gift is recorded, or a lead is assigned. Alerts carry only the kind of event and a sign-in link, never names, contact details or amounts.
-
-1. SRCA creates its own Slack workspace and a channel such as `#srca-alerts`, with a second workspace owner.
-2. At [Slack app management](https://api.slack.com/apps), create an app in that workspace, turn on **Incoming Webhooks**, and add a webhook for the alert channel.
-3. In the staff workspace, an admin opens Guide & settings → **Messages & alerts**, enters the workspace and channel names, pastes the webhook into the private field, turns alerts on and chooses which events to send.
-4. Watch the delivery list there and the channel for the next real event. Failed alerts retry automatically up to five times.
-
-Treat the webhook like a password: never paste it in chat, email, code or screenshots. To change channels, create a new webhook, save it, and remove the old one in Slack.
-
-## Known limitations and decisions SRCA still needs to make
-
-The site works end to end, but a few decisions belong to SRCA and a few features were deliberately left out or are still being verified. None of these stop the site from running.
-
-**Decisions for SRCA**
-
-- [ ] **Who holds payments.** Choose the organization in a Stripe-supported country that will own the Stripe account, or choose another provider (see Online giving).
-- [ ] **Privacy notice details.** Name the privacy contact, set how long each kind of record is kept, and how privacy requests are handled. The worksheet in `docs/PRIVACY-APPROVAL.md` lists every question. Until then the Privacy, Terms and Cookies pages are labeled "Draft for SRCA approval".
-- [ ] **Giving terms.** Set a refund policy, what happens to a gift for a sponsored need that is already fully funded, and any tax wording for donors outside the Solomon Islands.
-- [ ] **Real content.** Replace the labeled example projects with SRCA's own, confirm the sponsor-a-need prices (today they are estimates), and add named contact people if wanted.
-- [ ] **Account owners.** Name who holds the AWS, domain, GitHub and Stripe accounts (see Accounts and ownership).
-
-**Limitations to know about**
-
-| Area | Limitation | Workaround or next step |
-| --- | --- | --- |
-| Email | The site doesn't send email. Staff invitations, password-reset links and replies to inquiries are sent by staff from their own email. | An optional feature that emails inquiry confirmations and assigned-staff notices is built and parked on the `feature/inquiry-email` branch; it needs Amazon SES and a verified domain. |
-| Email authentication | SPF and DMARC records couldn't be added on the course domain. | Add them on SRCA's own domain if email is turned on. |
-| Field app on real phones | Offline recording and sync were tested in emulated Android and iPhone browsers, not yet on a physical low-cost Android phone. | Test with a real field phone before relying on it in the field. |
-| Backup restore | Daily backups run, but a full restore rehearsal is still in progress. | Practise a restore after the move (see Keeping it running). |
-| Monthly gifts | Donors can't cancel a monthly gift themselves online. | They contact SRCA; staff cancel it in Stripe. |
-| AI features | Optional, and each staff member uses their own paid AI account. | Everything works without AI. |
-| University board | No real problems are posted yet. | Post the first problem before sharing the page with universities. |
-
-## Where to find more
-
-The code repository holds the detailed technical documents; this guide links the ones an SRCA maintainer will need most. The links are relative, so they keep working when the repository is transferred.
-
-| Document | Use it for |
-| --- | --- |
-| [README](../README.md) | Running the site on a laptop, the technology used, and the checks |
-| [AWS setup](AWS.md) | Exact AWS settings, environment variables and deployment sequence |
-| [Runbook](RUNBOOK.md) | Day-to-day operations, diagnosing problems, rollback, backup and restore |
-| [Costs and decisions](COSTS.md) | Detailed monthly costs and why each part was built or bought |
-| [Architecture](ARCHITECTURE.md) | How the parts fit together |
-| [Roles and access](ROLES.md) and [Staff](STAFF.md) | Permissions, invitations and account recovery |
-| [Content publishing](CONTENT.md) | What staff can edit and how review and publishing work |
-| [Donations](DONATIONS.md) | How Stripe giving is wired and how to go live |
-| [Privacy approval worksheet](PRIVACY-APPROVAL.md) | The privacy decisions SRCA needs to make |
-| [Accessibility](ACCESSIBILITY.md) | Accessibility results and how to re-check them |
-
-For the database itself, the [database diagram (ERD)](ERD.md) shows every table and how they connect, and `db/schema.sql` builds an empty database from scratch.
-
-**Questions during the handoff:** contact the INTEX team 3-06 through Jackson McClean (product owner). Nick White led deployment and AWS, Tanner Mayfield the database, and Tye Buckley privacy and branding. The team are students and can't promise support after the course ends, so SRCA's own maintainer (Handoff plan, stage 1) is the long-term contact for the site.
+Recheck provider procedures when executing. Never include secret values in this guide or its evidence.

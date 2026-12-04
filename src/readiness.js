@@ -28,7 +28,7 @@ async function page(db, user, config) {
     db('customer_message_settings').where({ id: 1 }).first(),
     db('communication_settings').where({ id: 1 }).first(),
     db('readiness_reviews').select('*'),
-    db('staff_users').where({ active: true, role: 'admin' }).whereNull('deleted_at').count('* as n').first(),
+    db('staff_users').where({ active: true, role: 'admin' }).whereNull('deleted_at').whereNull('login_name').count('* as n').first(),
   ]);
   const checks = [
     {
@@ -63,7 +63,7 @@ async function page(db, user, config) {
     },
     {
       label: 'Website admin coverage',
-      status: `${admins.n} active Admin accounts. AWS/GitHub ownership is confirmed separately below.`,
+      status: `${admins.n} permanent active Admin accounts (temporary test access excluded). AWS/GitHub ownership is confirmed separately below.`,
       href: '/admin/team',
     },
   ];

@@ -40,6 +40,9 @@ function mountAdmin(app, { db, config, external, storage }) {
       readiness: req.user.role === 'admin' ? await require('../readiness').page(db, req.user, config) : null,
     }),
   );
+  app.get('/admin/handoff', requireRole('admin'), (req, res) => res.render('admin/handoff', { title: 'Handoff to SRCA' }));
+  app.get('/admin/handoff/guide', requireRole('admin'), (req, res) =>
+    res.type('text/markdown').attachment('SRCA-Handoff.md').sendFile(require('node:path').join(__dirname, '../../docs/HANDOFF.md')));
   app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) =>
     res.render('admin/review', await pages.reviewPage(db, req.user, req.query)),
   );

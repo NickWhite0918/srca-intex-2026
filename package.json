@@ -13,6 +13,7 @@
     "db:seed": "node scripts/database.js seed",
     "db:sql": "node scripts/database.js sql",
     "staff:create": "node scripts/create-staff.js",
+    "staff:test-login": "node scripts/test-login.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "check": "node scripts/check.js",
     "package:aws": "node scripts/package-aws.js",

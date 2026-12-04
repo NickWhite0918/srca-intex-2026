@@ -132,8 +132,9 @@ function createApp({ config, db, editorAi = createEditorAi(), siteGithub, emerge
   app.use(express.json({ limit: '96kb' }));
   app.use(async (req, res, next) => {
     try {
-      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version', 'permission_override').where({ id: req.session.userId, active: true }).first() : null;
+      req.user = req.session.userId ? await db('staff_users').select('id', 'display_name', 'email', 'role', 'auth_version', 'permission_override', 'login_name', 'test_login_until').where({ id: req.session.userId, active: true }).first() : null;
       if (req.user && req.user.auth_version !== (req.session.authVersion || 1)) req.user = null;
+      if (require('./test-login').isTestAccount(req.user) && !require('./test-login').available(req.user)) req.user = null;
       if (!req.user) delete req.session.userId;
       if (!req.user) req.user = await fieldDevices.resolve(db,req,res,config);
       req.session.csrf ||= crypto.randomBytes(32).toString('hex');
