@@ -1,5 +1,4 @@
 <%- include('partials/header') %>
-<%- include('partials/public-sections', {group:'about',selected:0}) %>
 <section class="page-intro compact about-intro"<%- edit('page:about-intro', 'About introduction') %>><div class="about-intro-text"><p class="eyebrow"><%- ui('about.about-srca', 'ABOUT SRCA') %></p><h1><%- inlineField("page:about-intro", "heading", copy['about-intro'].heading) %></h1><p class="lead"><%- inlineField("page:about-intro", "lead", copy['about-intro'].lead) %></p></div><img class="about-mark" src="/assets/images/logo-mark-large.webp" width="396" height="410" alt="<%= t('ui-about.s-69179f0f8251', "Solomon Rise & Care Association (SRCA)") %>"></section>
 <% if (aboutImages.founders) { %>
 <section class="about-founders" aria-labelledby="founders-heading">
