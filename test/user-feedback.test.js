@@ -27,7 +27,9 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 test('About is only about SRCA, with the simple logo on the right and no full logo above', async () => {
   const html = (await request(app).get('/about').expect(200)).text;
   assert.match(html, /<section class="page-intro compact about-intro"[^>]*><div class="about-intro-text">[\s\S]*?<\/div><img class="about-mark" src="\/assets\/images\/logo-mark-large\.webp"/);
-  assert.doesNotMatch(html, /logo-full\.webp" width="760"/, 'the full logo is no longer above the heading');
+  const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+  assert.ok(main, 'the About page renders main content');
+  assert.doesNotMatch(main[0], /logo-full\.webp/, 'the About content has no full logo');
   assert.doesNotMatch(html, /Why this work matters|A brief history/, 'Solomon Islands context moved to Impact');
   await request(app).get('/assets/images/logo-mark-large.webp').expect(200).expect('Content-Type', /image\/webp/);
 });
