@@ -132,7 +132,8 @@ small,
   gap: 27px;
   font-size: 14px;
 }
-.site-header nav > a:not(.button) {
+.site-header nav > a:not(.button),
+.site-header nav > .nav-group > a {
   text-decoration: none;
 }
 .button {
@@ -1241,15 +1242,24 @@ body:has(.home-hero) {
   margin: 0 0 36px calc(50% - 50vw);
   border-radius: 0;
   min-height: max(560px, calc(100svh - 100px));
-  background: transparent;
+}
+/* A blurred copy of the same photo sits behind it, so the faded edges blend into the photo's own colors. */
+.home-hero-blur {
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  object-fit: cover;
+  object-position: 35% 60%;
+  filter: blur(40px) saturate(1.05);
+  z-index: -3;
 }
 .home-hero.has-photo .home-hero-inner {
   width: 100%;
   max-width: 1360px;
   margin: 0 auto;
 }
-.home-hero.has-photo .home-hero-photo,
-.home-hero.has-photo:after {
+.home-hero.has-photo .home-hero-photo {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
@@ -4081,7 +4091,8 @@ fieldset:has(.field-error) {
   margin: -6px 0;
 }
 
-.site-header nav > a:not(.button) {
+.site-header nav > a:not(.button),
+.site-header nav > .nav-group > a {
   position: relative;
   padding: 4px 0;
   display: inline-flex;
@@ -4089,18 +4100,21 @@ fieldset:has(.field-error) {
   align-items: center;
 }
 
-.site-header nav > a:not(.button):before {
+.site-header nav > a:not(.button):before,
+.site-header nav > .nav-group > a:before {
   content: attr(data-label);
   font-weight: 700;
   height: 0;
   overflow: hidden;
   visibility: hidden;
 }
-.site-header nav > a:not(.button)[aria-current="page"] {
+.site-header nav > a:not(.button)[aria-current="page"],
+.site-header nav > .nav-group > a[aria-current="page"] {
   font-weight: 700;
   color: #0b2a5b;
 }
-.site-header nav > a:not(.button)[aria-current="page"]:after {
+.site-header nav > a:not(.button)[aria-current="page"]:after,
+.site-header nav > .nav-group > a[aria-current="page"]:after {
   content: "";
   position: absolute;
   left: 0;
@@ -4109,6 +4123,79 @@ fieldset:has(.field-error) {
   height: 2px;
   border-radius: 2px;
   background: #1e7b34;
+}
+/* Our work, Impact and About open a small menu of their two pages on hover or keyboard focus. The main link still
+   goes to the first page, and each page keeps its own tabs. Hidden on phones, where those tabs do the same job. */
+.nav-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+.nav-caret {
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.nav-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 60;
+  min-width: 210px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(11, 42, 91, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+.nav-menu a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-menu a:hover,
+.nav-menu a:focus-visible {
+  background: #eef3fa;
+  color: #0b2a5b;
+}
+.nav-group:hover .nav-menu,
+.nav-group:focus-within .nav-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.nav-group:hover .nav-caret,
+.nav-group:focus-within .nav-caret {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+@media (max-width: 700px) {
+  .nav-caret,
+  .nav-menu {
+    display: none;
+  }
+  .nav-group {
+    padding: 0;
+    margin: 0;
+  }
 }
 .site-header nav > a.button[aria-current="page"] {
   box-shadow:

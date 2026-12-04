@@ -8,7 +8,7 @@
   };
 %>
 <section class="home-hero<%= heroImage ? ' has-photo' : '' %>" aria-labelledby="hero-heading">
-  <% if (heroImage) { const hp = content.photos.hero; %><img<%- edit('photo:home-hero', 'Home banner photo') %> class="home-hero-photo" src="<%= heroImage %>" <% if (heroImage.startsWith('/assets/')) { %>srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
+  <% if (heroImage) { const hp = content.photos.hero; %><img class="home-hero-blur" src="<%= heroImage %>" alt="" aria-hidden="true" width="1600" height="900"><img<%- edit('photo:home-hero', 'Home banner photo') %> class="home-hero-photo" src="<%= heroImage %>" <% if (heroImage.startsWith('/assets/')) { %>srcset="/assets/images/home-hero-800.webp 800w, <%= heroImage %> 1600w" sizes="(max-width: 900px) 100vw, 1300px"<% } %> alt="<%= hp.alt %>" width="1600" height="1067" fetchpriority="high"><% } else { %><div class="home-hero-art" aria-hidden="true"><div class="sun"></div><div class="island island-one"></div><div class="island island-two"></div></div><% } %>
   <div class="home-hero-inner">
     <div class="home-hero-copy"<%- edit('page:home-hero', 'Home opening') %>>
       <p class="eyebrow"><%- ui('home.solomon-islands-community-first', 'SOLOMON ISLANDS · COMMUNITY FIRST') %></p>
