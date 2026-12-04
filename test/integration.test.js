@@ -135,7 +135,7 @@ test('public page shells render, escape content, and stay under the first-load b
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
-  assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
+  assert.doesNotMatch(home.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'projects without approved field entries stay off the public map (labeled examples aside)');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
   // Real projects without approved entries stay off the map; only labeled examples (is-example) may show, with no results.
   assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'projects without approved field entries stay off the impact map');
@@ -1028,7 +1028,7 @@ test('ten replayed queued entries with photos arrive once, approval gates result
   assert.doesNotMatch(impact.text, /Private testing note/);
   assert.doesNotMatch(impact.text, new RegExp(firstBody.photos[0].id), 'withdrawn-consent photos leave the impact page');
   assert.match(impact.text, /\/media\/[a-f0-9-]{36}/, 'consented photos still show');
-  assert.match(home.text, new RegExp('class="teaser-dot pillar-dot-'), 'the home preview shows approved sites');
+  assert.match(home.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'the home preview shows approved sites');
   assert.ok(await db('audit_events').where({ actor_id: user.id, action: 'consent.withdrawn' }).first());
 });
 test('bad metrics, future dates, missing guardian consent details, and malformed uploads are rejected', async () => {
