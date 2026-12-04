@@ -631,14 +631,6 @@
   margin-bottom: 8px;
   padding: 0;
 }
-.give-choose .give-frequency {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.give-choose .give-frequency legend {
-  float: left;
-  grid-column: 1 / -1;
-}
 .give-choose .amounts {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
