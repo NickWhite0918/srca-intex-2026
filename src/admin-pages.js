@@ -17,7 +17,7 @@ async function giving(db, user, query, filters) {
   const page = crm.pageFrom(query.gift_page), size = 25;
   const base = () => relationships.donationQuery(db, user).whereIn('d.contact_id', crm.filtered(db, filters, user).select('c.id'));
   const [gifts, totals, count] = await Promise.all([
-    base().leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.display_name as contact_name').orderBy('d.received_at', 'desc').orderBy('d.id').limit(size).offset((page - 1) * size),
+    base().leftJoin('contacts as c', 'c.id', 'd.contact_id').select('d.*', 'c.display_name as contact_name').orderByRaw("CASE WHEN d.frequency = 'monthly' THEN 1 ELSE 0 END").orderBy('d.received_at', 'desc').orderBy('d.id').limit(size).offset((page - 1) * size),
     base().groupBy('livemode').select('livemode', db.raw('count(*)::int as count'), db.raw('coalesce(sum(amount_cents),0)::bigint as cents')),
     base().count('* as n').first(),
   ]);
@@ -47,7 +47,7 @@ async function teamPage(db, user) {
 }
 async function guidePage(db, user) {
   const isAdmin = user.role === 'admin';
-  return { title: 'Guide & settings', isAdmin, ...(isAdmin ? await communications.settingsPage(db) : { settings: null, notifications: [] }),
+  return { title: 'Help', isAdmin, ...(isAdmin ? await communications.settingsPage(db) : { settings: null, notifications: [] }),
     events: isAdmin ? await db('audit_events as a').leftJoin('staff_users as u', 'u.id', 'a.actor_id').select('a.*', 'u.display_name as actor').orderBy('a.created_at', 'desc').limit(50) : [], error: '', notice: '' };
 }
 async function reviewPage(db, user, query = {}) {

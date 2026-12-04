@@ -15,4 +15,4 @@
 <% if(!projects.length){ %><tr><td colspan="7"><%- ui('ui-admin-projects.none', "No projects or businesses yet.") %></td></tr><% } %>
 </tbody></table></div>
 <p class="compact-meta"><%- ui('ui-admin-projects.help', "Only an Admin can delete, and only records with no field reports or other history. To retire one with history, edit it and untick \"Show on the site\".") %></p>
-<script src="<%= asset('admin-workspace.js') %>" defer></script><%- include('../partials/footer') %>
+<%- include('../partials/footer') %>

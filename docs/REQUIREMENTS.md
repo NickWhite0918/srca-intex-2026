@@ -90,3 +90,7 @@ December 3 selected review update: versioned atomic triage with append-only hist
 ## December 3 public-page integration
 
 Merged teammate work #106, #107, #108 and #110: remove duplicate companion tabs, move the full wordmark to the public header and compact mark to the footer, switch Our work focus areas without scrolling through every chapter, fit the desktop Home banner, autofill editable one-time sponsorship amounts from the chosen focus area, and make map filters hide excluded pins with a result count and reset. A Businesses footer link preserves phone navigation alongside the existing Accountability and Stories links. Each teammate PR passed Foundation and site validation before integration. No schema, permission or recovery setting changes.
+
+## December 3 staff-workspace integration
+
+Nick authorized Tye’s feature/staff-workspace-ui for integration. Help and Settings split the guide while preserving administrator-only configuration, existing role capabilities and legacy guide links. Content and pitch search, explicit Apply/Clear filters, loaded-row table sorting, compact role controls, footer spacing and phone layout improvements retain current main’s table-first CRM/server sorting, compact footer mark, Businesses link and recovery safeguards. No migration, role assignment or permission change. Focused validation is recorded in the integration PR; physical-device acceptance remains team review.

@@ -36,6 +36,8 @@
   cursor: pointer;
   padding: 12px 0;
 }
+#saved > h2 { font-size: 1.35rem; }
+#saved > .muted { font-size: 13px; line-height: 1.45; }
 .saved-entry-details {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
@@ -236,6 +238,18 @@
   padding-block: 10px;
 }
 .field-shell > h1 {
-  font-size: 1.7rem;
+  font-size: clamp(1.25rem, 5vw, 1.7rem);
   margin: 14px 0 8px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.field-header { min-width: 0; flex-wrap: wrap; }
+.field-header .brand { min-width: 0; overflow-wrap: anywhere; }
+.field-header > a:last-child { max-width: 45%; overflow-wrap: anywhere; text-align: right; }
+@media (max-width: 480px) {
+  .field-shell { padding: 16px; }
+  .field-header { align-items: flex-start; gap: 8px; }
+  .field-header > a:last-child { max-width: 52%; }
+  .field-tabs { gap: 6px; }
+  .field-tabs a { min-width: 0; overflow-wrap: anywhere; padding-inline: 6px; font-size: 13px; }
 }

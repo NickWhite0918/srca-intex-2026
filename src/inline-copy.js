@@ -27,7 +27,7 @@ function install(locals){
   return render(locals,definition?{target,field,section,definition}:null,value);
  };
  locals.inlineValue=(expression,value)=>render(locals,paths.get(expression.replace(/\[(\d+)\]/g,'.$1')),value);
- const nav={ '/admin':'overview','/admin/contacts':'relationships','/admin/review':'review','/field/':'field','/admin/pitches':'pitches','/admin/content':'content','/admin/team':'team','/admin/guide':'guide' };
+ const nav={ '/admin':'overview','/admin/contacts':'relationships','/admin/review':'review','/field/':'field','/admin/pitches':'pitches','/admin/content':'content','/admin/team':'team','/admin/help':'help','/admin/guide':'help','/admin/settings':'settings' };
  locals.navWord=group=>locals.ui('workspace.'+nav[group.href],group.label);
 }
 module.exports={install,resolve,escape};
