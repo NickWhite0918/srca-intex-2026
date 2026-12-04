@@ -4655,6 +4655,7 @@ body:has(.ow){overflow-x:clip}
 .ow-card{border-top:6px solid var(--accent)}
 .motion .ow-what .ow-card{opacity:0;translate:0 36px;transition:opacity .6s calc(var(--k) * .12s),translate .7s cubic-bezier(.2,.7,.2,1) calc(var(--k) * .12s)}
 .motion .ow-what.is-in .ow-card{opacity:1;translate:0 0}
+.motion [data-static] .ow-what .ow-card{transition:none}
 .motion .ow-chapter-foot{padding:34px 0 12vh}.ow-chapter-foot .pillar-note{font-size:18px;margin:0 0 12px}
 /* Closing call to action wipes open */
 .ow-cta{position:relative;isolation:isolate;color:#fff;border-radius:24px;padding:70px 56px;margin:20px 0 40px;text-align:center}

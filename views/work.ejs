@@ -29,7 +29,7 @@
     </div>
   </section>
 
-  <div class="ow-chapters">
+  <div class="ow-chapters" data-static>
     <nav class="ow-chapter-nav" aria-label="<%= t('ui-work.s-90d751f47c81', "Focus areas on this page") %>" data-chapters>
       <% order.forEach(id => { %><a href="#<%= id %>" class="nav-<%= id %>"><span><%= content.pillars[id].number %></span> <%= shortName[id] || content.pillars[id].name %><i aria-hidden="true"></i></a><% }) %>
     </nav>

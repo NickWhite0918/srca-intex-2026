@@ -15,6 +15,7 @@
  *   [data-tally]    A number inside a pin, scrub or play block that counts up with that block's progress.
  *   [data-chapters] Nav of #links; each link gets --p for its section and aria-current when active.
  *   [data-appear]   Gets .is-in once, when it first comes into view (so do the Home page's .reveal sections).
+ *   [data-static]   Everything inside shows finished, with no animation (the Our work tabs).
  *   [data-compare]  Before/after photo pair; its [data-compare-range] slider moves the divider.
  */
 (() => {
@@ -114,8 +115,14 @@
   }
 
   // Read each player's target numbers once, before resetting them to zero.
-  const players = all('[data-play],[data-pin],[data-scrub]').map(element => ({ element, counts: tallies(element), p: -1 }));
-  const appear = all('[data-appear],.reveal,.pillar-panel-copy,.pillar-panel-media');
+  // Anything inside [data-static] (the Our work tabs) shows its finished state at once, with no animation.
+  const still = element => element.closest('[data-static]');
+  const allPlayers = all('[data-play],[data-pin],[data-scrub]').map(element => ({ element, counts: tallies(element), p: -1 }));
+  allPlayers.filter(item => still(item.element)).forEach(item => setProgress(item, 1));
+  const players = allPlayers.filter(item => !still(item.element));
+  const allAppear = all('[data-appear],.reveal,.pillar-panel-copy,.pillar-panel-media');
+  allAppear.filter(still).forEach(element => element.classList.add('is-in'));
+  const appear = allAppear.filter(element => !still(element));
   if ('IntersectionObserver' in window) {
     // Reset players to their start state now, then play each one once it is well inside the viewport, so the reader
     // sees it happen. Each plays once per visit and then stays finished, so scrolling back never makes anyone wait.

@@ -486,6 +486,7 @@ test('admins edit more page text and page photos, can publish directly, and phot
   // Our work's 01/02/03 bar switches focus areas as tabs; each chapter also links to the next one.
   const ourWork = (await request(app).get('/our-work').expect(200)).text;
   assert.match(ourWork, /src="\/assets\/work-tabs\.js\?v=/);
+  assert.match(ourWork, /<div class="ow-chapters" data-static>/);
   assert.match(ourWork, /href="#basic-needs" data-next-chapter>Next focus area: Water &amp; shelter →/);
   assert.doesNotMatch(ourWork, /href="#education" data-next-chapter/);
   const directAudit = await db('audit_events').where({ entity_id: focusId, action: 'content.published' }).first();
