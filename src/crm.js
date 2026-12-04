@@ -234,7 +234,7 @@ function contactRows(db, query, order) {
 function sortOrder(filters, actor) {
   const sort = SORTS[filters.sort];
   if (!sort) return null;
-  if (filters.sort === 'giving' && !(actor && (access.can(actor, 'donors.view') || access.can(actor, 'donations.view')))) return null;
+  if (filters.sort === 'giving' && !(actor && access.can(actor, 'donations.view'))) return null;
   return { sql: sort.sql, dir: filters.dir || sort.first };
 }
 async function contactPage(db, filters, page = 1, actor) {
