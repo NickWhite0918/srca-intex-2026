@@ -2,17 +2,21 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Independent MFA recovery entry for enrolled SRCA website administrators
 Parameters:
   WebRoleName: {Type: String, Default: srca-eb-app}
+  DirectoryName: {Type: String, Default: ''}
   RecoveryFunctionArn: {Type: String}
   SigningKeyArn: {Type: String, NoEcho: true}
   GitHubAppId: {Type: String, Default: '6031484'}
   GitHubInstallationId: {Type: String, Default: '188394429'}
   LiveEnabled: {Type: String, Default: 'false', AllowedValues: ['false', 'true']}
+Conditions:
+  NamedDirectory: !Not [!Equals [!Ref DirectoryName, '']]
 Resources:
   Directory:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      TableName: !If [NamedDirectory, !Ref DirectoryName, !Ref 'AWS::NoValue']
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
       KeySchema: [{AttributeName: id, KeyType: HASH}]
@@ -92,7 +96,6 @@ Resources:
       Handler: index.handler
       Role: !GetAtt PortalRole.Arn
       Timeout: 60
-      ReservedConcurrentExecutions: 3
       MemorySize: 256
       Environment:
         Variables:
