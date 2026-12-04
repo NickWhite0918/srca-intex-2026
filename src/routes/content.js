@@ -18,7 +18,7 @@ function mountContent(app, { db, storage }) {
   // Keeps the compact layout used inside the on-page edit panel (edit mode) across redirects.
   const keep = (res, url) => res.locals.embed ? `${url}${url.includes('?') ? '&' : '?'}embed=1` : url;
 
-  // Edit mode: editors and admins switch it in Settings, then edit parts of public pages in place.
+  // Edit mode: editors and admins switch it in Site content, then edit parts of public pages in place.
   app.post('/admin/edit-mode', editors, (req, res) => {
     req.session.editMode = !req.session.editMode;
     const back = typeof req.body.return_to === 'string' && /^\/(?!\/)[^\s]*$/.test(req.body.return_to) ? req.body.return_to : '/';
@@ -74,7 +74,9 @@ function mountContent(app, { db, storage }) {
   }
 
   app.get('/admin/content', allStaff, async (req, res) => {
-    res.render('admin/content', { title: 'Site content', contentSection: contentSection(req.query.section), q: v.text(req.query.q || '', 'search', 200, false), ...(await publishing.listContent(db,req.user)), states: publishing.STATE_LABELS });
+    const data = await publishing.listContent(db, req.user);
+    const section = contentSection(req.query.section);
+    res.render('admin/content', { title: 'Site content', contentSection: section, ...data, ...require('../content-list').contentList(data, section, req.query), states: publishing.STATE_LABELS });
   });
   app.get('/admin/content/page/:key/edit', allStaff, async (req, res) => {
     const section = publishing.PAGE_SECTIONS[req.params.key];

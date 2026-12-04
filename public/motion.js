@@ -35,7 +35,8 @@
   if (reduceMotion) return;
   document.documentElement.classList.add('motion');
 
-  all('[data-words]').forEach(element => {
+  const still = element => element.closest('[data-static],.give-card,.ac-results,.ac-ledger,.ow-ring,.ow-gap') || element.matches('[data-scrub]') || element.querySelector('[data-tally],form.give-card');
+  all('[data-words]').filter(element => !still(element)).forEach(element => {
     const words = element.textContent.trim().split(/\s+/);
     const readable = document.createElement('span');
     readable.className = 'visually-hidden';
@@ -116,7 +117,6 @@
 
   // Read each player's target numbers once, before resetting them to zero.
   // [data-static] and anything inside it (the Our work chapter photos) shows its finished state at once, with no animation.
-  const still = element => element.closest('[data-static]');
   const allPlayers = all('[data-play],[data-pin],[data-scrub]').map(element => ({ element, counts: tallies(element), p: -1 }));
   allPlayers.filter(item => still(item.element)).forEach(item => setProgress(item, 1));
   const players = allPlayers.filter(item => !still(item.element));

@@ -166,7 +166,7 @@ function mountAdmin(app, { db, config, external, storage }) {
     res.redirect(303, `/admin/pitches/${req.params.id}`);
   });
   // Online gifts recorded from Stripe (src/donations.js). Staff see amounts and donors, never card details.
-  app.get('/admin/donations', access.requirePermission('donations.view'), async (req, res) =>
+  app.get('/admin/donations', pages.anyPermission('donors.view', 'donations.view'), async (req, res) =>
     res.render('admin/contacts', await pages.donorPage(db, req.user, req.query)),
   );
   app.get('/admin/roadmap', access.requirePermission('roadmap.view'), async (req, res) =>

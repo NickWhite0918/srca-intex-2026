@@ -6,7 +6,7 @@ function communicationSection(value) { return ['templates', 'delivery', 'setting
 function navigation(user, path, query = {}) {
   const admin = user?.role === 'admin', any = (...keys) => keys.some(key => can(user, key));
   const pages = [
-    ['Donor & Partners', '/admin/contacts', any('crm.view', 'donors.view', 'donations.view'), ['/admin/contacts', '/admin/donors', '/admin/donations', '/admin/updates', '/admin/university', '/admin/triage']],
+    ['Donors & Partners', '/admin/contacts', any('crm.view', 'donors.view', 'donations.view'), ['/admin/contacts', '/admin/donors', '/admin/donations', '/admin/updates', '/admin/university', '/admin/triage']],
     ['Review', '/admin/review', any('field.view', 'field.conflicts'), ['/admin/review', '/admin/entries', '/admin/conflicts']],
     ['Field app ↗', '/field/', can(user, 'field.view'), ['/field']],
     ['Business pitches', '/admin/pitches', can(user, 'pitches.view'), ['/admin/pitches']],

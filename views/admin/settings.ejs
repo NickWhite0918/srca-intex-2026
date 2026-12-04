@@ -1,16 +1,14 @@
 <%- include('../partials/header') %><div class="compact-heading"><div><p class="eyebrow"><%- ui('ui-admin-settings.workspace', 'STAFF WORKSPACE') %></p><h1><%- ui('ui-admin-settings.heading', 'Settings') %></h1><p><%- ui('ui-admin-settings.intro', 'Workspace preferences and administrator configuration.') %></p></div></div>
-<% if(can('content.edit') && !rolePreview){ %><section class="compact-panel"><h2><%- ui('ui-admin-settings.s-eb25bd7c6059', "Edit Text") %></h2><p><%- ui('ui-admin-settings.s-08fe571ef1e0', "Turn on wording and AI editing for pages within your permissions.") %></p><form method="post" action="/admin/edit-mode"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="return_to" value="/admin/settings"><button class="button small"><%= editMode ? 'Turn Edit Text off' : 'Turn Edit Text on' %></button><span class="compact-meta"><%- ui('ui-admin-settings.s-7188838c37b5', "Currently") %> <%= editMode ? 'on' : 'off' %></span></form></section><% } %>
 <% if(error){ %><p class="error" role="alert"><%= error %></p><% } %><% if(notice){ %><p class="notice" role="status"><%= notice %></p><% } %>
-<%- include('partials/readiness') %>
-<% if(isAdmin){ %>
-<h2><%- ui('ui-admin-guide.s-4b42c6690ebe', "Administration") %></h2><section class="compact-panel guide-card">
+<% if(isAdmin){ %><section class="settings-group" aria-labelledby="settings-readiness"><h2 id="settings-readiness"><%- ui('ui-admin-settings.s-95a3fb05b0db', "Launch readiness") %></h2><p><%- ui('ui-admin-settings.s-314cc9ab1552', "Review evidence and the remaining organization approvals.") %></p><%- include('partials/readiness') %></section>
+<section class="settings-group" aria-labelledby="settings-continuity"><h2 id="settings-continuity"><%- ui('ui-admin-settings.s-6d0941d09326', "Recovery and handoff") %></h2><section class="compact-panel guide-card">
   <h3><%- ui('ui-admin-guide.s-ebb8372d29b3', "Database backup & restore") %></h3>
   <p><%- ui('ui-admin-settings.s-dcd354ea379b', "View recent backups and restore a private recovery copy.") %></p>
   <a href="/admin/database-recovery"><%- ui('ui-admin-guide.s-b20c2024de3d', "Open database recovery") %></a>
 </section>
-<%- include('partials/connection-settings') %>
+<%- include('partials/handoff') %></section><section class="settings-group" aria-labelledby="settings-connections"><h2 id="settings-connections"><%- ui('ui-admin-settings.s-fdae9b207b56', "Connections and notifications") %></h2><%- include('partials/connection-settings') %></section><details class="compact-panel"><summary><%- ui('ui-admin-settings.s-6588b8aec2cb', "Technical troubleshooting") %></summary>
 <details class="compact-panel"><summary><%- ui('ui-admin-guide.s-db783dc508c4', "What are Slack delivery attempts?") %></summary><p><%- ui('ui-admin-guide.s-8557193cd4b6', "When a new lead or donation arrives, the website queues a small notification for the staff Slack channel. Delivery attempts show whether Slack accepted that notification, whether it is waiting to retry, or whether it failed. This is troubleshooting history, not messages to donors. Temporary failures retry automatically; use Retry only for a failed staff alert.") %></p></details>
-<%- include('partials/slack-delivery') %><%- include('partials/handoff') %>
+<%- include('partials/slack-delivery') %>
 <details class="compact-panel" id="audit"><summary><%- ui('ui-admin-guide.s-1b1eeca0d504', "Recent audit activity") %></summary><div class="table-wrap"><table><caption><%- ui('ui-admin-guide.s-5ce02ede41b1', "Latest 50 system events") %></caption><thead><tr><th><%- ui('ui-admin-guide.s-cf9c7aa24a26', "When") %></th><th><%- ui('ui-admin-guide.s-c17b94b8c939', "Who") %></th><th><%- ui('ui-admin-guide.s-64cff1319d2f', "Action") %></th><th><%- ui('ui-admin-guide.s-91cf117b1d70', "Record type") %></th></tr></thead><tbody><% for(const event of events){ %><tr><td><%= formatDate(event.occurred_at||event.created_at) %></td><td><%= event.actor||'System' %></td><td><%= event.action %></td><td><%= event.entity_type %></td></tr><% } %></tbody></table></div></details>
-<% } %>
+</details><% } %>
 <% if(can("roadmap.view")){ %><p class="workspace-utilities"><a href="/admin/help"><%- ui('ui-admin-settings.s-2f84c7d8479e', "Open Help →") %></a></p><% } %><%- include('../partials/footer') %>

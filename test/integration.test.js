@@ -91,7 +91,7 @@ test('inline wording saves versioned public drafts, preserves sibling fields, an
 test('inline wording keeps admin interfaces Admin-only and business records outside copy editing',async()=>{
  await db.raw('TRUNCATE content_items, content_revisions CASCADE');
  const admin=await login('admin'),editor=await login('editor'),viewer=await login('viewer');
- const publishing=require('../src/publishing'),section=publishing.PAGE_SECTIONS['copy-ui-admin-contacts'],field=section.fields.find(f=>f.default==='Donor & Partners');assert.ok(field);
+ const publishing=require('../src/publishing'),section=publishing.PAGE_SECTIONS['copy-ui-admin-contacts'],field=section.fields.find(f=>f.default==='Donors & Partners');assert.ok(field);
  const query={target:'page:'+section.key,field:field.name};
  await editor.agent.get('/api/content/inline').query(query).expect(403);await viewer.agent.get('/api/content/inline').query({target:'page:home-hero',field:'heading'}).expect(403);
  await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({...query,version:1,value:'Forbidden'}).expect(403);
@@ -602,7 +602,7 @@ test('all fixed page wording and content figures are editable, and unedited word
   await admin.post('/admin/content/page/copy-home').type('form').send({ _csrf: token, version: '1', [heading.name]: 'Choose how you’d like to help.', publish_now: 'yes' }).expect(303);
   const after = (await request(app).get('/').expect(200)).text;
   assert.match(after, /Choose how you’d like to help\./); assert.doesNotMatch(after, /Find your way to help\./);
-  assert.match(after, /Give to SRCA/);
+  assert.match(after, /Donate to SRCA/);
   // Figures from SRCA's records are editable too, with their source.
   await admin.post('/admin/content/page/glance-figures').type('form').send({ _csrf: token, version: '1', stat0_value: '1,024', source: 'SR&C program data, December 2026', publish_now: 'yes' }).expect(303);
   const glance = (await request(app).get('/').expect(200)).text;
@@ -1779,7 +1779,7 @@ test('text responses are compressed for clients that accept it, and served plain
   const admin=await login('admin');
   const home=(await admin.agent.get('/').expect(200)).text;
   const menu=home.match(/<nav aria-label="Staff navigation">([\s\S]*?)<\/nav>/)[1];
-  assert.match(menu,/Donor &amp; Partners|Donor & Partners/);assert.match(menu,/href="\/admin\/review"/);assert.doesNotMatch(menu,/href="\/admin\/(roles|donors|staff|communications|conflicts)"/);
+  assert.match(menu,/Donors &amp; Partners|Donors & Partners/);assert.match(menu,/href="\/admin\/review"/);assert.doesNotMatch(menu,/href="\/admin\/(roles|donors|staff|communications|conflicts)"/);
   for(const [url,heading] of [['/our-work?view=businesses','Businesses'],['/impact-map?view=accountability','Trust grows'],['/about?view=stories','Stories']])assert.match((await request(app).get(url).expect(200)).text,new RegExp(heading));
   for(const url of ['/businesses','/accountability','/stories'])await request(app).get(url).expect(200);
   const body=entry();await submitEntry(db,users.admin,body);

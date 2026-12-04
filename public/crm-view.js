@@ -1,4 +1,4 @@
-// Donor & Partners without full page reloads: switching Table/Board, changing a filter, typing a search, sorting a
+// Donors & Partners without full page reloads: switching Table/Board, changing a filter, typing a search, sorting a
 // column, paging and My leads/All leads all fetch the new results, swap only the results area, update the address
 // bar (Back still works) and re-run the board script. Any problem falls back to a normal page load, so every
 // control always works, with or without this file.
@@ -32,10 +32,16 @@
       const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!response.ok || response.redirected) throw new Error('fallback');
       // The fetched page is this site's own server-rendered HTML.
-      const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('crm-results');
-      if (!next) throw new Error('fallback');
+      const documentNext = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = documentNext.getElementById('crm-results');
+      const giving = document.getElementById('crm-giving');
+      const nextGiving = documentNext.getElementById('crm-giving');
+      if (!next || !giving || !nextGiving) throw new Error('fallback');
       if (request !== latest) return; // a newer filter change already started
+      const givingOpen = giving.querySelector('details')?.open;
       results.replaceChildren(...next.childNodes);
+      giving.replaceChildren(...nextGiving.childNodes);
+      if (givingOpen && giving.querySelector('details')) giving.querySelector('details').open = true;
       syncForm(url);
       if (push) history.pushState({ crmView: viewOf(url) }, '', url);
       window.srcaInitCrmBoard?.();
@@ -49,23 +55,23 @@
   const fromForm = () => {
     const params = new URLSearchParams(new FormData(form));
     params.delete('page');
+    params.delete('gift_page');
     for (const [key, value] of [...params]) if (!value) params.delete(key);
     return `${base}?${params}`;
   };
 
   // Capture phase, so the page-wide "submit on change" handler doesn't reload the page first.
   window.addEventListener('change', event => {
-    if (!form.contains(event.target) || event.target.type === 'search') return;
+    if (!form.contains(event.target)) return;
     event.stopImmediatePropagation();
-    show(fromForm(), true);
+    if (event.target.name === 'view') {
+      const params = new URLSearchParams(location.search);
+      params.set('view', event.target.value);
+      show(`${base}?${params}`, true);
+    }
   }, true);
   form.addEventListener('submit', event => { event.preventDefault(); show(fromForm(), true); });
-  // Search updates a moment after typing stops.
-  let typing;
-  form.querySelector('input[type="search"]')?.addEventListener('input', () => {
-    clearTimeout(typing);
-    typing = setTimeout(() => show(fromForm(), true), 350);
-  });
+  // Filters, including search, apply together only after Apply filters or Enter.
 
   // Column sorting, paging and My leads / All leads.
   document.addEventListener('click', event => {

@@ -23,7 +23,7 @@ const BUSINESS_DAYS_SQL =
 function withReplyAge(rows, now = new Date()) {
   return rows.map((r) => {
     const days = r.oldest_unanswered_at ? businessDaysSince(r.oldest_unanswered_at, now) : null;
-    return { ...r, reply_business_days: days, reply_overdue: days !== null && days >= OVERDUE_BUSINESS_DAYS };
+    return { ...r, reply_business_days: days, reply_overdue: !r.archived_at && r.status !== 'Closed' && days !== null && days >= OVERDUE_BUSINESS_DAYS };
   });
 }
 async function authorize(tx, actor, id, key = 'crm.edit', write = true) {
@@ -41,7 +41,7 @@ async function decorate(db, rows, actor) {
       rows.map((r) => r.id),
     )
     .pluck('contact_id');
-  const showGiving = access.can(actor, 'donors.view') || access.can(actor, 'donations.view');
+  const showGiving = access.canSeeGiving(actor);
   const gifts =
     showGiving && rows.length
       ? await db('donations')
@@ -88,7 +88,7 @@ async function decorate(db, rows, actor) {
       giving: showGiving
         ? {
             count: Number(gift?.count || 0),
-            cents: access.can(actor, 'donations.view') ? Number(gift?.cents || 0) : null,
+            cents: access.canSeeGiving(actor) ? Number(gift?.cents || 0) : null,
             latest: gift?.latest || null,
           }
         : null,
@@ -175,16 +175,16 @@ function filtered(db, filters, actor) {
   if (filters.relationship === 'supporters')
     query.where(function () {
       this.whereIn('c.type', ['donor', 'funder']).orWhere('c.status', 'Partner/Donor');
-      if (actor && (access.can(actor, 'donors.view') || access.can(actor, 'donations.view')))
+      if (actor && access.canSeeGiving(actor))
         this.orWhereExists(db('donations as d').select(db.raw('1')).whereRaw('d.contact_id=c.id'));
     });
   if (filters.relationship === 'repeat') {
-    if (actor && !access.can(actor, 'donors.view') && !access.can(actor, 'donations.view'))
+    if (actor && !access.canSeeGiving(actor))
       throw fail('Your role cannot view giving history.', 403);
     query.whereRaw('(SELECT count(*) FROM donations d WHERE d.contact_id=c.id AND d.livemode=true)>=2');
   }
   if (filters.reply === 'overdue')
-    query.whereExists(
+    query.whereNot('c.status', 'Closed').whereNull('c.archived_at').whereExists(
       db('inquiries as iq')
         .select(db.raw('1'))
         .whereRaw('iq.contact_id = c.id')
@@ -234,7 +234,7 @@ function contactRows(db, query, order) {
 function sortOrder(filters, actor) {
   const sort = SORTS[filters.sort];
   if (!sort) return null;
-  if (filters.sort === 'giving' && !(actor && access.can(actor, 'donations.view'))) return null;
+  if (filters.sort === 'giving' && !(actor && access.canSeeGiving(actor))) return null;
   return { sql: sort.sql, dir: filters.dir || sort.first };
 }
 async function contactPage(db, filters, page = 1, actor) {

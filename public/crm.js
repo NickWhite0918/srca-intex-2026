@@ -77,7 +77,7 @@ function initCrmBoard() {
   });
   region.addEventListener('dragstart', event => {
     const card = event.target.closest('.crm-card');
-    if (busy || !card?.querySelector('.crm-move-form') || event.target.closest('input,select,button,.crm-contact-info a')) return event.preventDefault();
+    if (busy || !card?.querySelector('.crm-move-form') || event.target.closest('input,select,button,summary,.crm-contact-info a')) return event.preventDefault();
     dragged = card;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', card.dataset.contactId);

@@ -13,7 +13,7 @@ function anyPermission(...keys) {
   };
 }
 async function giving(db, user, query, filters) {
-  if (!access.can(user, 'donations.view')) return null;
+  if (!access.canSeeGiving(user)) return null;
   const page = crm.pageFrom(query.gift_page), size = 25;
   const base = () => relationships.donationQuery(db, user).whereIn('d.contact_id', crm.filtered(db, filters, user).select('c.id'));
   const [gifts, totals, count] = await Promise.all([
@@ -33,7 +33,7 @@ async function donorPage(db, user, query = {}) {
     user.role === 'admin' ? db('message_templates').orderBy('type') : [],
   ]);
   const assignStaff = canCRM && access.can(user,'crm.assign') ? await relationships.eligibleStaff(db) : [];
-  return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
+  return { title: 'Donors & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
     stages: crm.STAGES, types: require('./validation').types, autoMessages:await customerMessages.page(db,user), pageSize: crm.PAGE_SIZE, error: '', notice: '',
     sortFirst: Object.fromEntries(Object.entries(crm.SORTS).map(([key, sort]) => [key, sort.first])), queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }

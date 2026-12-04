@@ -14,7 +14,7 @@ const url=process.env.TEST_DATABASE_URL;if(!url||!new URL(url).pathname.endsWith
   const browser=await engine.launch();try{
    const context=await browser.newContext({...options,baseURL:origin}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Continue',exact:false}).click();await page.getByLabel('Authenticator code').fill(totp(email,secret).generate());await page.getByRole('button',{name:'Verify & sign in',exact:false}).click();
-   await page.getByRole('button',{name:'Edit text: Off',exact:true}).click();await page.locator('.edit-mode-banner').waitFor();await page.goto('/');
+   await page.goto('/admin/content');await page.getByRole('button',{name:'Turn Edit Text on',exact:true}).click();await page.locator('.edit-mode-banner').waitFor();await page.goto('/');
    let heading=page.locator('h1 [data-inline-target]');await heading.focus();await heading.press('Enter');await page.locator('[contenteditable="plaintext-only"]').waitFor();await heading.fill('Browser draft '+name);
    await page.screenshot({path:'artifacts/inline-qa/'+name+'-editing.png',fullPage:false});await page.evaluate(()=>{window.inlineDocumentMarker='same document';});
    await page.locator('[data-inline-save]').click();await page.getByText('Draft saved. Visitors still see the published version. Open the draft to send it for review.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.inlineDocumentMarker),'same document','save does not reload');

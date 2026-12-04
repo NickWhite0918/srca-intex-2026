@@ -20,6 +20,7 @@ async function overview(db, user, now = new Date()) {
       ? crm
           .filtered(db, { archive: 'active' }, user)
           .join('inquiries as i', 'i.contact_id', 'c.id')
+          .whereNot('c.status', 'Closed')
           .whereNull('i.staff_responded_at')
           .select(
             db.raw('count(*)::int as count'),
@@ -77,7 +78,7 @@ async function overview(db, user, now = new Date()) {
 
   // Last 30 days.
   tasks.push(
-    can('donations.view')
+    access.canSeeGiving(user)
       ? donationQuery(db, user)
           .where('received_at', '>=', since)
           .select(
@@ -131,6 +132,7 @@ async function myLeads(db, user, now) {
   const waitingQuery = () =>
     own()
       .join('inquiries as i', 'i.contact_id', 'c.id')
+      .whereNot('c.status', 'Closed')
       .whereNull('i.staff_responded_at')
       .groupBy('c.id', 'c.display_name', 'c.organization', 'c.type')
       .select('c.id', 'c.display_name', 'c.organization', 'c.type', db.raw('min(i.created_at) as oldest'));

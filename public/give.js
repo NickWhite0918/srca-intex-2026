@@ -13,7 +13,7 @@ document.querySelectorAll('form.give-card').forEach(form => {
     other.required = isOther;
     const amount = isOther ? Number.parseInt(other.value, 10) : Number(choice?.value);
     const valid = Number.isFinite(amount) && amount > 0;
-    label.textContent = valid ? `Give $${amount.toLocaleString('en-US')}${monthly ? ' monthly' : ''}` : 'Choose an amount';
+    label.textContent = form.method.toLowerCase() === 'get' ? 'Discuss funding' : valid ? `Donate ${amount.toLocaleString('en-US')}${monthly ? ' monthly' : ''}` : 'Choose an amount';
     // Get involved also shows "Your donation: $50 once · Greatest need" (views/partials/give-choose.ejs).
     const summary = form.querySelector('[data-give-summary]');
     if (summary) {

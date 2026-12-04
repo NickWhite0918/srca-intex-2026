@@ -167,7 +167,7 @@ const involvement = [
       { title: 'Fund a focus area', text: 'Choose education, clean water and shelter, or job creation.' },
       { title: 'Institutional funding', text: 'Send a proposal and we’ll share program details, governance and reporting.' },
     ],
-    cta: { label: 'Start a donor inquiry', href: '/contact?type=donor&support=funding' },
+    cta: { label: 'Discuss funding', href: '/contact?type=donor&support=funding' },
     secondary: { label: 'Send a funding proposal', href: '/contact?type=funder&support=funding' },
   },
   {

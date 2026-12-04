@@ -24,12 +24,12 @@
     <legend><span class="eyebrow"><%- ui('involved.what-a-gift-can-do', 'WHAT A GIFT CAN DO') %></span><span class="give-choose-title" id="give-heading"><%- ui('involved.choose-where-it-goes', 'Choose where it goes') %></span></legend>
     <% focusCards.forEach((card, i) => { %><label class="focus-card"><input type="radio" name="<%= donate.enabled ? 'focus' : 'pillar' %>" value="<%= card.value %>" data-focus-name="<%= card.name %>"<% const cost = costs[card.value]; if (cost) { %> data-cost="<%= cost.amount %>"<% } %> <%= i === 0 ? 'checked' : '' %>>
       <span class="focus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><%- card.icon %></svg></span>
-      <span class="focus-text"><strong><%= card.name %></strong><span><%= card.text %></span><% if (cost) { %><span class="focus-cost">$<%= cost.amount.toLocaleString('en-US') %> · <%= cost.title.charAt(0).toLowerCase() + cost.title.slice(1) %><% if (cost.estimate) { %> <em>(estimate)</em><% } %></span><% } %></span>
+      <span class="focus-text"><strong><%= card.name %></strong><span><%= card.text %></span><% if (cost) { %><span class="focus-cost">$<%= cost.amount.toLocaleString('en-US') %> · <%= cost.title.charAt(0).toLowerCase() + cost.title.slice(1) %><% if (cost.estimate) { %> <em><%- ui('ui-partials-give-choose.s-db31b2eba4b5', "(estimate)") %></em><% } %></span><% } %></span>
       <span class="focus-check" aria-hidden="true"></span></label><% }) %>
     <a class="quiet-link" href="/our-work"><%- ui('involved.read-about-programs', 'Read about each program') %> →</a>
   </fieldset>
   <div class="give-choose-box">
-    <h2><%- ui('involved.make-a-donation', 'Make a donation') %></h2>
+    <h2><% if(donate.enabled){ %><%- ui('involved.make-a-donation', 'Make a donation') %><% }else{ %><%- ui('home.funding-title', 'Discuss funding') %><% } %></h2>
     <fieldset class="give-frequency"><legend><%- ui('involved.frequency', 'Frequency') %></legend>
       <div class="segmented">
       <label><input type="radio" name="frequency" value="once" checked><span><%- ui('involved.one-time-short', 'One-time') %></span></label><label><input type="radio" name="frequency" value="monthly"><span><%- ui('involved.monthly', 'Monthly') %></span></label></div>
@@ -41,11 +41,11 @@
       </div>
     </fieldset>
     <label class="other-input"><%- ui('home.other-amount-usd', 'Other amount (USD)') %><input name="other_amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="75"></label>
-    <p class="give-summary" data-give-summary aria-live="polite"><%- ui('involved.your-donation', 'Your donation:') %> <strong>$50 once</strong> · Greatest need</p>
-    <button class="button give-button" type="submit"><span data-give-label><%- ui('ui-partials-give-fixed.s-72218225cd75', "Give $") %>50</span> <span aria-hidden="true">→</span></button>
+    <p class="give-summary" data-give-summary aria-live="polite"><%- ui('involved.your-donation', 'Your donation:') %> <strong><%- ui('ui-partials-give-choose.s-15172ceed81c', "$50 once") %></strong> <%- ui('ui-partials-give-choose.s-7404f89307a3', "· Greatest need") %></p>
+    <button class="button give-button" type="submit"><span data-give-label><% if(donate.enabled){ %><%- ui('home.donate-50', 'Donate $50') %><% }else{ %><%- ui('home.funding-title', 'Discuss funding') %><% } %></span> <span aria-hidden="true">→</span></button>
     <% if (donate.enabled) { %>
-    <p class="gi-pay-line"><span aria-hidden="true">🔒</span> <%- ui('involved.pay-securely-short', 'Paid securely through Stripe. Card details never reach SRCA. Stripe emails your receipt; monthly gifts can be cancelled anytime.') %></p>
-    <ul class="pay-badges" aria-label="<%= t('ui-involved.s-577dfc209b41', "Accepted payment methods") %>"><%- include('pay-logos') %><li class="pay-link"><%- ui('ui-involved.s-a6a32dbc5618', "Link") %></li><li class="pay-bank"><%- ui('ui-involved.s-1b4271352e44', "Bank account") %></li></ul>
+    <p class="gi-pay-line"><span aria-hidden="true">🔒</span> <%- ui('involved.pay-securely-short', 'Paid securely through Stripe. Card details never reach SRCA. Stripe emails your receipt. Cancel a monthly gift by contacting our team; we will confirm cancellation.') %></p>
+    <p class="give-note"><a href="/contact?type=other"><%- ui('ui-partials-give-choose.s-7c0da71fcd20', "Ask to cancel a monthly gift") %></a></p><ul class="pay-badges" aria-label="<%= t('ui-involved.s-577dfc209b41', "Accepted payment methods") %>"><%- include('pay-logos') %><li class="pay-link"><%- ui('ui-involved.s-a6a32dbc5618', "Link") %></li><li class="pay-bank"><%- ui('ui-involved.s-1b4271352e44', "Bank account") %></li></ul>
     <% if (donate.testMode) { %><p class="give-test"><%- ui('home.test-mode-no-real-money', 'Test mode: no real money is charged. Use card 4242 4242 4242 4242, any future date and any CVC.') %></p><% } %>
     <% } else { %><p class="give-note"><%- ui('home.online-payment-is-coming-soon', 'Online payment is coming soon. For now, our team will contact you personally to complete your gift.') %></p><% } %>
   </div>
