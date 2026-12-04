@@ -64,7 +64,7 @@ test('staff lists say "1 inquiry" and "1 matching record", not "1 inquiries"', a
     const html = (await agent.get(url).expect(200)).text;
     assert.match(html, /1<\/strong> matching active lead\./, url);
     // The board card shows the last inquiry date (and a total only above one); the list view shows the count.
-    if (url.endsWith('list')) assert.match(html, /\b1 [^<]*inquiry\b/, url);
+    if (url.endsWith('list')) assert.match(html, /<th scope="col" class="num"><a class="sort-link" href="[^"]*sort=inquiries[^"]*">Inquiries<span[\s\S]*<td class="num">1<\/td>/, url);
     assert.doesNotMatch(html, /\b1 [^<]*inquiries\b/, url);
   }
   await db('field_entries').insert({ id: crypto.randomUUID(), initiative_id: examples[0].id, recorded_by: admin.id, occurred_on: '2026-11-20', entry_type: 'visit', location_unavailable_reason: 'Office', status: 'pending', submission_hash: crypto.randomBytes(16).toString('hex') });
@@ -77,7 +77,7 @@ test('without a Stripe key, Get involved does not promise Stripe receipts or mon
   assert.match(html, /Online payment is coming soon/);
   assert.doesNotMatch(html, /Stripe emails your receipt right away/);
   assert.doesNotMatch(html, /Charged once a month/);
-  assert.match(html, /A year of school is about \$150/);
+  assert.match(html, /Choose where it goes/); assert.match(html, /action="\/contact"/);
 });
 
 test('Team says "1 person" and an entry without photos says so instead of an empty Photos heading', async () => {

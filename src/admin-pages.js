@@ -24,7 +24,7 @@ async function giving(db, user, query, filters) {
   return { gifts, totals, page, total: Number(count.n), hasMore: page * size < Number(count.n) };
 }
 async function donorPage(db, user, query = {}) {
-  const filters = crm.filtersFrom(query), view = query.view === 'list' ? 'list' : 'board', canCRM = access.can(user, 'crm.view');
+  const filters = crm.filtersFrom(query), view = query.view === 'board' ? 'board' : 'list', canCRM = access.can(user, 'crm.view');
   const [data, staffList, gifts, templates] = await Promise.all([
     canCRM ? (view === 'list' ? crm.contactPage(db, filters, crm.pageFrom(query.page), user) : crm.boardData(db, filters, user)) :
       access.can(user, 'donors.view') ? relationships.donors(db, user, query) : null,
@@ -35,7 +35,7 @@ async function donorPage(db, user, query = {}) {
   const assignStaff = canCRM && access.can(user,'crm.assign') ? await relationships.eligibleStaff(db) : [];
   return { title: 'Donor & Partners', filters, view, canCRM, data, staff: staffList, assignStaff, giving: gifts, templates,
     stages: crm.STAGES, types: require('./validation').types, autoMessages:await customerMessages.page(db,user), pageSize: crm.PAGE_SIZE, error: '', notice: '',
-    queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
+    sortFirst: Object.fromEntries(Object.entries(crm.SORTS).map(([key, sort]) => [key, sort.first])), queryLink: changes => '/admin/contacts?' + new URLSearchParams({ ...filters, view, ...changes }), ...data };
 }
 async function teamPage(db, user) {
   const isAdmin = user.role === 'admin';

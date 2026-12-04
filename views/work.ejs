@@ -41,8 +41,8 @@
           <span class="ow-bignum" aria-hidden="true"><%= p.number %></span>
           <% if (photo) { %><div class="ow-window"><img<%- edit(`photo:work-${id}`, `${p.name} opener photo`) %> src="<%= pillarImages[id] %>" alt="<%= photo.alt %>" loading="lazy" width="1600" height="1000"<% if (photo.focus) { %> style="object-position:<%= photo.focus %>"<% } %>></div><% } %>
           <div class="ow-open-title"<%- edit(`page:focus-${id}`, `${p.name} text`) %>>
-            <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
-            <h2 id="heading-<%= id %>"><%= p.heading %></h2>
+            <span class="card-number"><%= p.number %> / <%= p.heading %></span>
+            <h2 id="heading-<%= id %>"><%= p.name %></h2>
             <p><%= p.summary %></p>
           </div>
         </div>

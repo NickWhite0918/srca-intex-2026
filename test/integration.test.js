@@ -98,12 +98,12 @@ test('inline wording keeps admin interfaces Admin-only and business records outs
  await editor.agent.post('/admin/content/page/'+section.key).type('form').send({_csrf:editor.token,version:1,[field.name]:'Forbidden'}).expect(403);
  const initial=(await admin.agent.get('/api/content/inline').query(query).expect(200)).body;
  const saved=(await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:initial.version,value:'Relationships desk'}).expect(200)).body;
- assert.doesNotMatch((await admin.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ assert.doesNotMatch((await admin.agent.get('/admin/contacts?view=board').expect(200)).text,/Relationships desk/);
  assert.match((await admin.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
  assert.doesNotMatch((await viewer.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
  await editor.agent.get('/admin/content/'+saved.itemId).expect(403);
  await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:saved.version,value:'Relationships desk',publish:true}).expect(200);
- assert.match((await viewer.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ assert.match((await viewer.agent.get('/admin/contacts?view=board').expect(200)).text,/Relationships desk/);
  for(const target of ['contacts:any','donation:any','staff:any'])await admin.agent.get('/api/content/inline').query({target,field:'name'}).expect(404);
  await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({target:'page:home-hero',field:'heading',version:1,value:'Editor direct publish',publish:true}).expect(403);
  await admin.agent.post('/admin/edit-mode').type('form').send({_csrf:admin.token,return_to:'/admin/team'}).expect(303);
@@ -135,7 +135,7 @@ test('public page shells render, escape content, and stay under the first-load b
   await request(app).get('/assets/srca-icon.png').expect(200);
   const home = await request(app).get('/').expect(200);
   assert.match(home.text, /id="where-we-work"/);
-  assert.doesNotMatch(home.text, /class="teaser-dot pillar-dot-/, 'projects without approved field entries stay off the public map');
+  assert.doesNotMatch(home.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'projects without approved field entries stay off the public map (labeled examples aside)');
   const impactEmpty = await request(app).get('/impact-map').expect(200);
   // Real projects without approved entries stay off the map; only labeled examples (is-example) may show, with no results.
   assert.doesNotMatch(impactEmpty.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'projects without approved field entries stay off the impact map');
@@ -916,7 +916,7 @@ test('usability fixes: staff-only preview banner, jump links, waiting times olde
   assert.doesNotMatch(visitor, /class="preview-banner"/); assert.match(visitor, /class="site-header"/);
   const { agent: admin } = await login('admin');
   assert.match((await admin.get('/about').expect(200)).text, /class="preview-banner"/);
-  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#sponsor"/);
+  assert.match((await request(app).get('/get-involved').expect(200)).text, /class="gi-jump"[\s\S]*href="#give"/);
 
   // Open work comes first, oldest first, with how long it has waited.
   const initiative = await db('initiatives').first();
@@ -1028,7 +1028,7 @@ test('ten replayed queued entries with photos arrive once, approval gates result
   assert.doesNotMatch(impact.text, /Private testing note/);
   assert.doesNotMatch(impact.text, new RegExp(firstBody.photos[0].id), 'withdrawn-consent photos leave the impact page');
   assert.match(impact.text, /\/media\/[a-f0-9-]{36}/, 'consented photos still show');
-  assert.match(home.text, new RegExp('class="teaser-dot pillar-dot-'), 'the home preview shows approved sites');
+  assert.match(home.text, /class="map-marker pillar-dot-(?![^"]*is-example)[^"]*"/, 'the home preview shows approved sites');
   assert.ok(await db('audit_events').where({ actor_id: user.id, action: 'consent.withdrawn' }).first());
 });
 test('bad metrics, future dates, missing guardian consent details, and malformed uploads are rejected', async () => {
@@ -1105,7 +1105,7 @@ test('CRM automation: My leads, Your leads on the Overview, quick assign, and re
   const list = (await admin.get('/admin/contacts?view=list&owner=me').expect(200)).text;
   assert.match(list, /Mine Waiting Long/); assert.doesNotMatch(list, /Editor Owned Lead/); assert.match(list, /aria-current="page"[^>]*>My leads<\/a>|>My leads<\/a>/);
   await admin.get('/admin/contacts?view=list&owner=nobody').expect(400);
-  const board = (await admin.get('/admin/contacts').expect(200)).text;
+  const board = (await admin.get('/admin/contacts?view=board').expect(200)).text;
   assert.match(board, /class="tag mine">Yours<\/span>/); assert.match(board, new RegExp(`action="/admin/contacts/${theirs}/owner"`));
   // Overview: Your leads, oldest waiting first, overdue flagged.
   let overview = (await admin.get('/admin').expect(200)).text;
@@ -1163,7 +1163,7 @@ test('CRM stage saves are versioned, preserve ownership and enforce permissions 
     .send({ _csrf: editor.token, status: 'Partner/Donor', version: saved.version }).expect(303);
   await editor.agent.get('/admin/contacts/export').expect(403);
   await editor.agent.get('/admin/contacts/'+contact.id+'/delete').expect(403);
-  const viewerBoard = await viewer.agent.get('/admin/contacts').expect(200);
+  const viewerBoard = await viewer.agent.get('/admin/contacts?view=board').expect(200);
   assert.doesNotMatch(viewerBoard.text, /class="crm-move-form"/);
   assert.match(viewerBoard.text, /draggable="false"/);
 });
@@ -1183,9 +1183,9 @@ test('CRM archive and repeat inquiries retain history and owner, then reopen arc
     .send({ version: contact.version, _csrf: editor.token }).expect(303);
   let archived = await db('contacts').where({ id: contact.id }).first();
   assert.ok(archived.archived_at);
-  const active = await editor.agent.get('/admin/contacts').expect(200);
+  const active = await editor.agent.get('/admin/contacts?view=board').expect(200);
   assert.doesNotMatch(active.text, new RegExp('data-contact-id="'+contact.id+'"'));
-  const archiveBoard = await editor.agent.get('/admin/contacts?archive=archived').expect(200);
+  const archiveBoard = await editor.agent.get('/admin/contacts?view=board&archive=archived').expect(200);
   assert.match(archiveBoard.text, new RegExp('data-contact-id="'+contact.id+'"'));
   assert.doesNotMatch(archiveBoard.text, /class="crm-move-form"/);
   await editor.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', editor.token)
@@ -1303,7 +1303,7 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
     display_name: i===0?'100% _ <script>synthetic</script>':'Page Person '+i, country: 'Solomon Islands',
     type: 'business', status: 'New', owner_id: users.admin.id }));
   await db('contacts').insert(rows);
-  const board = await admin.agent.get('/admin/contacts').expect(200);
+  const board = await admin.agent.get('/admin/contacts?view=board').expect(200);
   assert.match(board.text, /id="crm-total">221<\/strong> matching/);
   assert.equal((board.text.match(/class="crm-card"/g)||[]).length, 50);
   assert.match(board.text, /crm-load-more/);
@@ -1320,10 +1320,24 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
   assert.equal(filtered.body.total, 1);
   assert.match(filtered.body.html, /&lt;script&gt;/); assert.doesNotMatch(filtered.body.html, /<script>synthetic/);
   const list = await admin.agent.get('/admin/contacts?view=list&page=5').expect(200);
-  assert.equal((list.text.match(/<tr><td>/g)||[]).length, 21);
+  assert.equal((list.text.match(/<tr><th scope="row"/g)||[]).length, 21);
   const empty = await admin.agent.get('/api/crm/contacts?owner=unassigned').expect(200); assert.equal(empty.body.total, 0);
   const exportCsv = await admin.agent.get('/admin/contacts/export').expect(200);
   assert.match(exportCsv.text, /archived_at/); assert.ok(exportCsv.text.includes('page-220@example.test'));
+});
+
+test('CRM table sorts by a column across pages, and clicking again reverses it', async () => {
+  const { agent } = await login('admin');
+  const add = (name, organization, status) => db('contacts').insert({ id: crypto.randomUUID(), display_name: name, organization, email: `${name.toLowerCase()}@example.test`, country: 'United States', type: 'donor', status });
+  await add('Zed Sorttest', 'Alpha Org (sample)', 'Closed'); await add('Amy Sorttest', 'Zulu Org (sample)', 'New'); await add('Mia Sorttest', null, 'Contacted');
+  const names = html => [...html.matchAll(/>(\w+) Sorttest</g)].map(m => m[1]);
+  const az = (await agent.get('/admin/contacts?view=list&q=Sorttest&sort=name').expect(200)).text;
+  assert.deepEqual(names(az), ['Amy', 'Mia', 'Zed']); assert.match(az, /aria-sort="ascending"/);
+  assert.match(az, /href="[^"]*sort=name&amp;dir=desc[^"]*"/, 'clicking the active column reverses it');
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=name&dir=desc').expect(200)).text), ['Zed', 'Mia', 'Amy']);
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=organization').expect(200)).text), ['Zed', 'Amy', 'Mia'], 'blank organizations sort last');
+  assert.deepEqual(names((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=status').expect(200)).text), ['Amy', 'Mia', 'Zed'], 'status follows the pipeline order');
+  assert.equal((await agent.get('/admin/contacts?view=list&q=Sorttest&sort=nonsense').expect(200)).status, 200, 'unknown sorts fall back');
 });
 
 test('CRM flags and filters inquiries with no reply after 5 business days', async () => {
@@ -1340,11 +1354,11 @@ test('CRM flags and filters inquiries with no reply after 5 business days', asyn
   };
   await add('Waiting Long', 12, false); await add('Waiting Short', 1, false); await add('Answered Long', 12, true);
   const list = (await admin.get('/admin/contacts?view=list').expect(200)).text;
-  assert.match(list, /Waiting Long<\/a> <span class="tag overdue">No reply · \d+ business days<\/span>/);
+  assert.match(list, /Waiting Long<\/a><span class="crm-tags">(?:<span class="tag[^"]*">[^<]*<\/span>)*<span class="tag overdue">No reply · \d+ business days<\/span>/);
   assert.doesNotMatch(list, /Waiting Short<\/a> <span class="tag overdue">/); assert.doesNotMatch(list, /Answered Long<\/a> <span class="tag overdue">/);
   const filtered = (await admin.get('/admin/contacts?view=list&reply=overdue').expect(200)).text;
   assert.match(filtered, /Waiting Long/); assert.doesNotMatch(filtered, /Waiting Short|Answered Long/);
-  assert.match((await admin.get('/admin/contacts').expect(200)).text, /class="tag overdue">No reply/);
+  assert.match((await admin.get('/admin/contacts?view=board').expect(200)).text, /class="tag overdue">No reply/);
   await admin.get('/admin/contacts?view=list&reply=everything').expect(400);
   assert.match((await admin.get('/admin').expect(200)).text, /href="\/admin\/contacts\?view=list&amp;reply=overdue"/);
 });
@@ -1509,20 +1523,19 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const live = createApp({ config, db, external: offline(), stripe: createStripe({ secretKey: 'sk_test_fake123', webhookSecret: 'whsec_x', fetch: fakeFetch }) });
   const visitor = request.agent(live.app);
   const page = (await visitor.get('/get-involved').expect(200)).text;
-  assert.match(page, /id="sponsor"/); assert.match(page, /A year of school/); assert.match(page, /Sponsor for \$150/); assert.match(page, /A W\.A\.S\.H\. station/);
-  assert.match(page, /Amounts are estimates to be confirmed by SRCA/);
-  // Get involved: the photo, then a one-time and a monthly Give box with accepted payment methods, then sponsorships.
-  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"') && page.indexOf('class="gi-give"') < page.indexOf('id="sponsor"'), 'photo, Give boxes, then sponsorships');
-  assert.match(page, /<form class="give-card give-fixed give-once" id="give-once" method="post" action="\/donate"/);
-  assert.match(page, /<form class="give-card give-fixed give-monthly" id="give-monthly" method="post" action="\/donate"/);
-  assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
+  // Get involved: the photo, then one donation form (focus cards, one-time or monthly) and no sponsorship list; sponsorships live on the focus pages.
+  assert.doesNotMatch(page, /id="sponsor"/);
+  assert.ok(page.indexOf('class="page-banner"') < page.indexOf('class="gi-give"'), 'photo, then the donation form');
+  assert.equal((page.match(/<form class="give-card give-choose" id="give-form" method="post" action="\/donate"/g) || []).length, 1);
+  assert.match(page, /Choose where it goes/); assert.match(page, /data-give-summary/);
+  assert.match(page, /name="frequency" value="once" checked/); assert.match(page, /name="frequency" value="monthly"/); assert.match(page, /name="from" value="get-involved"/);
   for (const method of ['Visa', 'Mastercard', 'American Express', 'Discover', 'Apple Pay', 'Google Pay', 'Cash App Pay', 'Amazon Pay']) assert.ok(page.includes(`aria-label="${method}"`), method);
   assert.ok(page.includes('>Link</li>') && page.includes('>Bank account</li>'));
   assert.doesNotMatch(page, /PayPal/, 'Stripe Checkout does not offer PayPal to US accounts');
   assert.doesNotMatch(page, /class="gi-help-list"/);
   assert.doesNotMatch(page, /Or sponsor something specific, like a year of school/);
   assert.match((await visitor.get('/our-work/education').expect(200)).text, /Sponsor for \$150/);
-  assert.match((await visitor.get('/').expect(200)).text, /get-involved#sponsor/);
+  assert.match((await visitor.get('/').expect(200)).text, /href="\/our-work\/education">Or sponsor something specific/);
   const token = csrf(page);
 
   // The price comes from the server: an amount sent with the form is ignored, and unknown options are refused.
@@ -1532,7 +1545,7 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   assert.equal(created.get('line_items[0][price_data][unit_amount]'), '15000');
   assert.equal(created.get('line_items[0][price_data][product_data][name]'), 'Sponsorship: A year of school (Solomon Rise & Care Association)');
   assert.equal(created.get('metadata[sponsor]'), 'school-year');
-  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#sponsor$/);
+  assert.match(created.get("cancel_url"), /\/get-involved\?gift=sponsor-cancelled#give$/);
   await visitor.post('/donate').type('form').send({ _csrf: token, sponsor: 'a-new-car' }).expect(400);
   // A gift from the Get involved Give box returns there if the visitor cancels at Stripe.
   await visitor.post('/donate').type('form').send({ _csrf: token, amount: '100', frequency: 'once', from: 'get-involved' }).expect(303);
@@ -1556,7 +1569,7 @@ test('sponsorships: fixed published amounts, tamper-proof checkout, recorded des
   const fields = { _csrf: adminToken, version: '1', option0_amount: 'about 150' };
   assert.match((await admin.post('/admin/content/page/sponsorships').type('form').send(fields).expect(400)).text, /whole dollars from 1 to 100,000/);
   await admin.post('/admin/content/page/sponsorships').type('form').send({ ...fields, option0_amount: '$180', note: '', publish_now: 'yes' }).expect(303);
-  const after = (await request(live.app).get('/get-involved').expect(200)).text;
+  const after = (await request(live.app).get('/our-work/education').expect(200)).text;
   assert.match(after, /Sponsor for \$180/); assert.doesNotMatch(after, /Amounts are estimates to be confirmed/);
   const again = request.agent(live.app);
   const againToken = csrf((await again.get('/get-involved').expect(200)).text);
@@ -1791,7 +1804,7 @@ test('automatic email replies require setup, retain sender snapshots and dedupli
  await automated.deliverOne(db,config,async(url,request)=>{calls.push({url,...request});return {ok:true,status:200,json:async()=>({id:'synthetic-provider-id'})};});
  assert.equal(calls[0].body,calls[1].body);assert.equal(calls[0].headers['Idempotency-Key'],calls[1].headers['Idempotency-Key']);const payload=JSON.parse(calls[1].body);assert.deepEqual(payload.to,['after-auto@example.test']);assert.match(payload.text,/Original Sender/);assert.doesNotMatch(payload.text,/Private inquiry details|Edited display name/);
  assert.equal((await db('customer_message_outbox').first()).status,'accepted');assert.equal((await db('inquiries').where({id:result.id}).first()).staff_responded_at,null);
- const html=(await agent.get('/admin/contacts').expect(200)).text;assert.match(html,/Automatic messages/);assert.doesNotMatch(html,new RegExp('re_'+'a'.repeat(32)));
+ const html=(await agent.get('/admin/contacts?view=board').expect(200)).text;assert.match(html,/Automatic messages/);assert.doesNotMatch(html,new RegExp('re_'+'a'.repeat(32)));
  const settings=await automated.page(db,users.admin);assert.equal(settings.emailReady,true);assert.equal(settings.resend_key_encrypted,undefined);
 });
 test('automatic message preferences enforce lead scope, consent, caps and live-only donation events',async()=>{

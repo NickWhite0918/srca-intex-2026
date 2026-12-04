@@ -99,7 +99,7 @@ test('each new inquiry gets a stored suggestion with an owner, and no copy of th
   assert.match(html, /Needs review/);
   assert.match(html, /Morgan Manager/);
   // Board cards carry the High value tag.
-  assert.match((await agent.get('/admin/contacts').expect(200)).text, /High value/);
+  assert.match((await agent.get('/admin/contacts?view=board').expect(200)).text, /High value/);
 });
 
 test('spam is flagged, gets no owner and is tagged on the board', async () => {
@@ -108,7 +108,7 @@ test('spam is flagged, gets no owner and is tagged on the board', async () => {
   assert.equal(row.predicted_spam, true);
   assert.equal(row.suggested_owner_id, null);
   const agent = await login(admin);
-  assert.match((await agent.get('/admin/contacts').expect(200)).text, /Possible spam/);
+  assert.match((await agent.get('/admin/contacts?view=board').expect(200)).text, /Possible spam/);
   assert.match((await agent.get(`/admin/contacts/${inquiry.contact_id}`).expect(200)).text, /Possible spam\./);
 });
 

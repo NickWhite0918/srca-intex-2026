@@ -121,6 +121,18 @@ function version(value) {
     throw fail('Refresh the record before saving.');
   return Number(value);
 }
+// Sortable CRM table columns: SQL to order by, and the direction a first click uses (A–Z for text, biggest or newest
+// first for numbers and dates). Giving only sorts for staff who may see gifts.
+const SORTS = Object.freeze({
+  name: { sql: 'lower(c.display_name)', first: 'asc' },
+  organization: { sql: "nullif(lower(c.organization), '')", first: 'asc' },
+  status: { sql: `array_position(ARRAY[${STAGES.map((s) => `'${s.replace(/'/g, "''")}'`).join(',')}]::text[], c.status)`, first: 'asc' },
+  type: { sql: 'c.type', first: 'asc' },
+  owner: { sql: 'lower(u.display_name)', first: 'asc' },
+  inquiries: { sql: '(SELECT count(*) FROM inquiries iq WHERE iq.contact_id = c.id)', first: 'desc' },
+  giving: { sql: '(SELECT sum(d.amount_cents) FROM donations d WHERE d.contact_id = c.id AND d.livemode)', first: 'desc' },
+  activity: { sql: 'coalesce((SELECT max(iq.created_at) FROM inquiries iq WHERE iq.contact_id = c.id), c.updated_at)', first: 'desc' },
+});
 function filtersFrom(query) {
   const filters = {
     q: v.text(query.q || '', 'search', 200, false),
@@ -131,6 +143,9 @@ function filtersFrom(query) {
     owner: query.owner || '',
     reply: query.reply || '',
     archive: query.archive === 'archived' ? 'archived' : 'active',
+    // Table column sort (views/admin/contacts.ejs). Unknown values fall back to the newest-updated order.
+    sort: Object.hasOwn(SORTS, query.sort) ? query.sort : '',
+    dir: query.dir === 'desc' ? 'desc' : query.dir === 'asc' ? 'asc' : '',
   };
   if (filters.relationship) v.choice(filters.relationship, ['supporters', 'repeat'], 'relationship filter');
   if (filters.reply) v.choice(filters.reply, ['overdue'], 'reply filter');
@@ -198,9 +213,11 @@ function filtered(db, filters, actor) {
   }
   return query;
 }
-function contactRows(db, query) {
+function contactRows(db, query, order) {
+  query.leftJoin('staff_users as u', 'u.id', 'c.owner_id');
+  // A chosen column sorts first (empty values last); ties keep the newest-updated order.
+  if (order) query.orderByRaw(`${order.sql} ${order.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST`);
   return query
-    .leftJoin('staff_users as u', 'u.id', 'c.owner_id')
     .select('c.*', 'u.display_name as owner_name')
     .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').count('*').as('inquiry_count'))
     .select(db('inquiries as iq').whereRaw('iq.contact_id = c.id').max('iq.created_at').as('last_inquiry_at'))
@@ -214,10 +231,16 @@ function contactRows(db, query) {
     .orderBy('c.updated_at', 'desc')
     .orderBy('c.id');
 }
+function sortOrder(filters, actor) {
+  const sort = SORTS[filters.sort];
+  if (!sort) return null;
+  if (filters.sort === 'giving' && !(actor && (access.can(actor, 'donors.view') || access.can(actor, 'donations.view')))) return null;
+  return { sql: sort.sql, dir: filters.dir || sort.first };
+}
 async function contactPage(db, filters, page = 1, actor) {
   const [count, contacts] = await Promise.all([
     filtered(db, filters, actor).count('* as total').first(),
-    contactRows(db, filtered(db, filters, actor))
+    contactRows(db, filtered(db, filters, actor), sortOrder(filters, actor))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
   ]);
@@ -554,6 +577,7 @@ async function deleteContact(db, actor, id, body) {
   });
 }
 module.exports = {
+  SORTS,
   assignOwnerInTransaction,
   assignOwner,
   STAGES,

@@ -46,6 +46,8 @@ async function main() {
         await page.getByLabel('Authenticator code').fill(totp(user.email, secret).generate());
         await page.getByRole('button', { name: 'Verify & sign in' }).click();
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
+        // The table is the default view; the drag-and-drop board is one click away.
+        await page.waitForURL('**/admin/contacts'); await page.goto('/admin/contacts?view=board');
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         await page.getByRole('link', { name: 'New contact', exact: true }).click();
         const leadEmail = crypto.randomUUID() + '@example.test', company = 'Synthetic ' + profile.name + ' partner';
@@ -64,6 +66,8 @@ async function main() {
         await page.getByText('Synthetic browser note', { exact: true }).waitFor();
         await page.screenshot({ path: 'artifacts/crm-qa/' + profile.name + '-detail.png', fullPage: true });
         await page.getByRole('navigation', { name: 'Staff sections', exact: true }).getByRole('link', { name: 'Donor & Partners', exact: true }).click();
+        // The table is the default view; the drag-and-drop board is one click away.
+        await page.waitForURL('**/admin/contacts'); await page.goto('/admin/contacts?view=board');
         await page.locator('#crm-board-region[data-ready="true"]').waitFor();
         const openActions=async locator=>{const details=locator.locator('.crm-card-actions');if(await details.count()&&await details.getAttribute('open')===null)await details.locator('summary').press('Enter');};
         const card = () => page.locator('.crm-card[data-contact-id="' + contact.id + '"]');
@@ -85,7 +89,7 @@ async function main() {
         await page.locator('#crm-error:not([hidden])').waitFor();
         assert.equal(await card().getAttribute('data-status'), movedStatus);
         await context.unroute(routePattern);
-        const second = await context.newPage(); await second.goto('/admin/contacts');
+        const second = await context.newPage(); await second.goto('/admin/contacts?view=board');
         await second.locator('#crm-board-region[data-ready="true"]').waitFor();
         const secondCard = second.locator('.crm-card[data-contact-id="' + contact.id + '"]');
         await openActions(secondCard);await secondCard.getByLabel('Move to').selectOption('Closed'); await secondCard.getByRole('button', { name: 'Move' }).click();
@@ -104,7 +108,7 @@ async function main() {
         if (profile.name === 'desktop') {
           const lighthouse = (await import('lighthouse')).default;
           const cookies = await context.cookies();
-          const result = await lighthouse(origin + '/admin/contacts', { port: 9222, onlyCategories: ['accessibility'],
+          const result = await lighthouse(origin + '/admin/contacts?view=board', { port: 9222, onlyCategories: ['accessibility'],
             output: 'json', logLevel: 'error', disableStorageReset: true,
             extraHeaders: { Cookie: cookies.map(cookie => cookie.name + '=' + cookie.value).join('; ') } });
           const lhr = result.lhr;

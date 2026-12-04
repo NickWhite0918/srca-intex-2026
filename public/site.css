@@ -132,7 +132,8 @@ small,
   gap: 27px;
   font-size: 14px;
 }
-.site-header nav > a:not(.button) {
+.site-header nav > a:not(.button),
+.site-header nav > .nav-group > a {
   text-decoration: none;
 }
 .button {
@@ -667,6 +668,121 @@ td {
 th {
   background: #eaf0f8;
   font-weight: 650;
+}
+/* CRM table (views/admin/contacts.ejs): one lead per row, scrolls inside its frame so the header row stays in view. */
+.crm-table-wrap {
+  max-height: min(72vh, 760px);
+}
+.crm-table {
+  font-size: 13.5px;
+}
+.crm-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3d4b63;
+  box-shadow: inset 0 -1px 0 #d3dce9;
+}
+.crm-table th,
+.crm-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.crm-table tbody th {
+  background: none;
+  font-weight: 650;
+  white-space: normal;
+  min-width: 150px;
+}
+.crm-table td:nth-child(2) {
+  white-space: normal;
+  min-width: 140px;
+}
+.crm-table tbody th a {
+  text-decoration: none;
+}
+.crm-table tbody th a:hover {
+  text-decoration: underline;
+}
+.crm-table tbody tr:nth-child(even) {
+  background: #fafbfd;
+}
+.crm-table tbody tr:hover {
+  background: #eef4fc;
+}
+.crm-table .num {
+  text-align: right;
+}
+@media (max-width: 900px) {
+  .crm-table tbody th,
+  .crm-table thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #fff;
+    box-shadow: inset -1px 0 0 #e1e7f0;
+  }
+  .crm-table thead th:first-child {
+    z-index: 3;
+    background: #eaf0f8;
+  }
+}
+.crm-table td a {
+  color: #1650b0;
+}
+.crm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+.crm-tags:empty {
+  display: none;
+}
+.crm-table .tag {
+  margin: 0;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+/* The table view uses the full window width so every column fits without sideways scrolling. */
+.page:has(.crm-table-wrap) {
+  max-width: none;
+  padding-left: clamp(16px, 2.5vw, 40px);
+  padding-right: clamp(16px, 2.5vw, 40px);
+}
+.crm-table td:nth-child(5) {
+  white-space: normal;
+  min-width: 170px;
+}
+.sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  text-decoration: none;
+}
+.sort-link:hover,
+.sort-link.is-active {
+  color: #0b2a5b;
+}
+.sort-arrow {
+  font-size: 12px;
+  opacity: 0.4;
+}
+.sort-link.is-active .sort-arrow {
+  opacity: 1;
+}
+.crm-table th.num .sort-link {
+  flex-direction: row-reverse;
 }
 td code {
   overflow-wrap: anywhere;
@@ -1232,6 +1348,38 @@ summary {
     rgba(6, 24, 56, 0.15) 100%
   );
 }
+/* The Home banner photo spans the full window width and most of its height, and its edges fade softly into the page. */
+body:has(.home-hero) {
+  overflow-x: clip;
+}
+.home-hero.has-photo {
+  width: 100vw;
+  margin: 0 0 36px calc(50% - 50vw);
+  border-radius: 0;
+  min-height: max(560px, calc(100svh - 100px));
+}
+/* A blurred copy of the same photo sits behind it, so the faded edges blend into the photo's own colors. */
+.home-hero-blur {
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  object-fit: cover;
+  object-position: 35% 60%;
+  filter: blur(40px) saturate(1.05);
+  z-index: -3;
+}
+.home-hero.has-photo .home-hero-inner {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+.home-hero.has-photo .home-hero-photo {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+}
 .home-hero-art {
   position: absolute;
   inset: 0;
@@ -1729,6 +1877,64 @@ summary {
 }
 .map-marker.hq:before {
   border-radius: 9px;
+}
+/* Map points are teardrop pins (tip on the place) in the focus-area color with a white center; businesses have a square
+   center, examples and planned pilots are paler, and the team base is a larger navy pin. Same on Home and the Impact map. */
+.map-marker,
+.map-marker.hq {
+  width: 26px;
+  height: 26px;
+  margin: -31px 0 0 -13px;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: -2px 3px 8px rgba(11, 42, 91, 0.35);
+}
+.map-marker:before {
+  display: none;
+}
+.map-marker:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #fff;
+}
+.map-marker.is-business,
+.map-marker.is-business:before {
+  border-radius: 50% 50% 50% 0;
+}
+.map-marker.is-business:after {
+  border-radius: 2px;
+}
+.map-marker:hover,
+.map-marker:focus-visible,
+.map-marker.is-selected,
+.map-marker.hq:hover,
+.map-marker.hq:focus-visible,
+.map-marker.hq.is-selected {
+  transform: rotate(-45deg) scale(1.2);
+}
+.map-marker.hq {
+  width: 32px;
+  height: 32px;
+  margin: -38px 0 0 -16px;
+}
+.map-marker.hq:after {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+}
+.map-marker.is-example {
+  border: 2px solid #fff;
+  opacity: 0.72;
+}
+.impact-teaser-canvas .map-marker {
+  pointer-events: none;
 }
 .map-marker.is-dimmed {
   opacity: 0.15;
@@ -2241,7 +2447,7 @@ fieldset:has(.field-error) {
   margin-bottom: 6px;
 }
 .map-marker.is-business {
-  border-radius: 5px;
+  border-radius: 50% 50% 50% 0;
 }
 .map-marker.is-business:before {
   border-radius: 8px;
@@ -4000,7 +4206,8 @@ fieldset:has(.field-error) {
   margin: -6px 0;
 }
 
-.site-header nav > a:not(.button) {
+.site-header nav > a:not(.button),
+.site-header nav > .nav-group > a {
   position: relative;
   padding: 4px 0;
   display: inline-flex;
@@ -4008,18 +4215,21 @@ fieldset:has(.field-error) {
   align-items: center;
 }
 
-.site-header nav > a:not(.button):before {
+.site-header nav > a:not(.button):before,
+.site-header nav > .nav-group > a:before {
   content: attr(data-label);
   font-weight: 700;
   height: 0;
   overflow: hidden;
   visibility: hidden;
 }
-.site-header nav > a:not(.button)[aria-current="page"] {
+.site-header nav > a:not(.button)[aria-current="page"],
+.site-header nav > .nav-group > a[aria-current="page"] {
   font-weight: 700;
   color: #0b2a5b;
 }
-.site-header nav > a:not(.button)[aria-current="page"]:after {
+.site-header nav > a:not(.button)[aria-current="page"]:after,
+.site-header nav > .nav-group > a[aria-current="page"]:after {
   content: "";
   position: absolute;
   left: 0;
@@ -4028,6 +4238,79 @@ fieldset:has(.field-error) {
   height: 2px;
   border-radius: 2px;
   background: #1e7b34;
+}
+/* Our work, Impact and About open a small menu of their two pages on hover or keyboard focus. The main link still
+   goes to the first page, and each page keeps its own tabs. Hidden on phones, where those tabs do the same job. */
+.nav-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+.nav-caret {
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.nav-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 60;
+  min-width: 210px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(11, 42, 91, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+.nav-menu a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-menu a:hover,
+.nav-menu a:focus-visible {
+  background: #eef3fa;
+  color: #0b2a5b;
+}
+.nav-group:hover .nav-menu,
+.nav-group:focus-within .nav-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.nav-group:hover .nav-caret,
+.nav-group:focus-within .nav-caret {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+@media (max-width: 700px) {
+  .nav-caret,
+  .nav-menu {
+    display: none;
+  }
+  .nav-group {
+    padding: 0;
+    margin: 0;
+  }
 }
 .site-header nav > a.button[aria-current="page"] {
   box-shadow:
@@ -4455,6 +4738,31 @@ body:has(.ow){overflow-x:clip}
   position: relative;
   height: auto;
   overflow: hidden;
+}
+/* Chapter photos sit inside the page width with rounded corners and a shorter height, so they don't fill the screen. */
+.ow-open.ow-bleed {
+  --gutter: clamp(24px, 4vw, 48px);
+  width: auto;
+  margin-left: 0;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.ow-open-stage {
+  min-height: min(58vh, 520px);
+  padding-top: 64px;
+  padding-bottom: 40px;
+}
+.ow-open .ow-bignum {
+  font-size: min(26vw, 40vh);
+  top: 40px;
+}
+@media (max-width: 800px) {
+  .ow-open.ow-bleed {
+    border-radius: 16px;
+  }
+  .ow-open-stage {
+    min-height: 420px;
+  }
 }
 .motion .ow-cue {
   display: none;
@@ -5457,4 +5765,4 @@ body.embed h1 {
   }
 }
 
-.map-marker.is-example{border:3px dashed #fff;opacity:.8}.map-marker.is-example:hover,.map-marker.is-example.is-selected{opacity:1}.dot-example{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #6b7a93;background:transparent;flex:none}.map-example-note{display:flex;align-items:center;gap:8px;margin:-6px 0 12px;font-size:13px;color:#4e5a6e}
+.map-marker.is-example{opacity:.72}.map-marker.is-example:hover,.map-marker.is-example.is-selected{opacity:1}.dot-example{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #6b7a93;background:transparent;flex:none}.map-example-note{display:flex;align-items:center;gap:8px;margin:-6px 0 12px;font-size:13px;color:#4e5a6e}

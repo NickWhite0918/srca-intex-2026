@@ -445,6 +445,219 @@
   margin: 8px 0 40px;
   scroll-margin-top: 20px;
 }
+/* Get involved: "Choose where it goes" cards beside one "Make a donation" box (views/partials/give-choose.ejs). */
+.give-choose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.give-choose fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.give-choose-focus {
+  display: grid;
+  gap: 12px;
+}
+.give-choose-focus legend {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 0;
+}
+.give-choose-title {
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #0b2a5b;
+}
+.focus-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 22px;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1.5px solid #dde3ec;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.focus-card input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.focus-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eef3fa;
+  color: #0b2a5b;
+}
+.focus-text {
+  display: grid;
+  gap: 2px;
+}
+.focus-text strong {
+  font-size: 1.05rem;
+  color: #0b2a5b;
+}
+.focus-text span {
+  font-size: 14px;
+  color: #4e5a6e;
+}
+.focus-check {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #cdd6e3;
+  border-radius: 50%;
+}
+.focus-card:hover {
+  border-color: #9fb0c9;
+}
+.focus-card:has(input:checked) {
+  border-color: #0b2a5b;
+  box-shadow: 0 10px 26px rgba(11, 42, 91, 0.12);
+}
+.focus-card:has(input:checked) .focus-icon {
+  background: #0b2a5b;
+  color: #fff;
+}
+.focus-card:has(input:checked) .focus-check {
+  border: 7px solid #0b2a5b;
+}
+.focus-card:has(input:focus-visible) {
+  outline: 3px solid #a36700;
+  outline-offset: 2px;
+}
+.give-choose-focus .quiet-link {
+  justify-self: start;
+  margin-top: 4px;
+}
+.give-choose-box {
+  display: grid;
+  gap: 18px;
+  padding: 30px;
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-top: 6px solid #efc04a;
+  border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(11, 42, 91, 0.12);
+}
+.give-choose-box h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+.give-choose-box legend {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #4e5a6e;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.give-choose .give-frequency {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.give-choose .give-frequency legend {
+  float: left;
+  grid-column: 1 / -1;
+}
+.give-choose .amounts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.give-choose .other-input {
+  margin: -6px 0 0;
+}
+.give-summary {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f6f8fb;
+  color: #3d4b63;
+}
+.give-summary strong {
+  color: #0b2a5b;
+}
+.give-choose .give-button {
+  width: 100%;
+}
+.gi-pay-line {
+  margin: 0;
+  font-size: 13px;
+  color: #4e5a6e;
+}
+.give-choose .pay-badges {
+  margin: 0;
+}
+.gi .page-banner,
+.page-banner.gi-banner {
+  aspect-ratio: 16/4;
+  max-height: 280px;
+}
+/* The three inquiry paths (Donors, Universities, Businesses) side by side. */
+.gi-paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+  margin-top: 12px;
+}
+.gi-paths .gi-path {
+  grid-template-columns: 1fr;
+  gap: 22px;
+  padding: 28px 24px;
+  margin: 0;
+  align-content: start;
+}
+.gi-paths .gi-path h2 {
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+}
+.gi-paths .gi-path .lead {
+  font-size: 1rem;
+}
+.gi-paths .gi-path-main {
+  display: flex;
+  flex-direction: column;
+}
+.gi-paths .gi-path .actions {
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+}
+@media (max-width: 1000px) {
+  .give-choose,
+  .gi-paths {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .gi .page-banner {
+    aspect-ratio: 16/7;
+  }
+  .give-choose .amounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .give-choose-box {
+    padding: 22px 18px;
+  }
+}
 .gi-give-head h2 {
   font-size: clamp(1.8rem, 3.4vw, 2.6rem);
   margin: 6px 0 20px;

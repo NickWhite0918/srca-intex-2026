@@ -28,8 +28,9 @@ if (!url || !new URL(url).pathname.endsWith('_test')) throw Error('Use a dedicat
         await sections.getByRole('link', { name: 'Donor & Partners', exact: true }).click();
         await page.getByRole('heading', { name: 'Donor & Partners', exact: true }).waitFor();
         assert.equal(await page.locator('.workspace-tabs').count(),0);
-        await Promise.all([page.waitForURL(url=>url.searchParams.get('view')==='list'),page.getByLabel('List',{exact:true}).check()]);
-        assert.equal(await page.locator('#crm-board-region').count(),0);
+        assert.equal(await page.locator('#crm-board-region').count(),0,'the table is the default view');
+        await Promise.all([page.waitForURL(url=>url.searchParams.get('view')==='board'),page.getByLabel('Board',{exact:true}).check()]);
+        await page.locator('#crm-board-region').waitFor();
         await sections.getByRole('link', { name: 'Site content', exact: true }).click();
         await page.waitForURL('**/admin/content'); await page.waitForLoadState('load');
         await Promise.all([page.waitForURL(url=>url.searchParams.get('section')==='photos'),page.getByLabel('Content type',{exact:true}).selectOption('photos')]);
