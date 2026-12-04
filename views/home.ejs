@@ -27,8 +27,8 @@
   <% Object.entries(content.pillars).forEach(([id, p], index) => { %>
   <article class="pillar-panel pillar-<%= id %>" style="--stack:<%= index %>">
     <div class="pillar-panel-copy"<%- edit(`page:focus-${id}`, `${p.name} text`) %>>
-      <span class="card-number"><%= p.number %> / <%= p.name.toUpperCase() %></span>
-      <h3><%= p.heading %></h3>
+      <span class="card-number"><%= p.number %> / <%= p.heading %></span>
+      <h3><%= p.name %></h3>
       <p><%= p.intro %></p>
       <ul><% p.items.slice(0, 3).forEach(i => { %><li><%= i.title %></li><% }) %></ul>
       <a class="pillar-link" href="/our-work/<%= id %>"><%- ui('ui-home.s-3b73900b8d29', "Explore") %> <%= p.name.toLowerCase() %> <span aria-hidden="true">→</span></a>
