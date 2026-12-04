@@ -26,7 +26,7 @@ function mountDatabaseRecovery(app, { db, config, emergency, recovery, liveRecov
         return render(res);
       }
       const [state, liveStatus] = await Promise.all([
-        recovery.status(), liveRecovery?.status().catch(() => ({ status: 'unavailable' })),
+        recovery.status(), liveRecovery?.status(req.user).catch(() => ({ status: 'unavailable' })),
       ]);
       let confirmation = null;
       if (action === 'restore' || action === 'latest') {
@@ -92,7 +92,7 @@ function mountDatabaseRecovery(app, { db, config, emergency, recovery, liveRecov
             : state.latest && value <= state.latest && value;
           if (!selectedTime || selectedTime !== req.body.confirmed_time) throw recoveryError('snapshot_unavailable');
           await audit(db, req.user.id, 'database_recovery.live_requested', 'database_recovery', value, { recovery_time: selectedTime });
-          await liveRecovery.start(action === 'restore' ? 'snapshot' : 'time', value, selectedTime);
+          await liveRecovery.start(action === 'restore' ? 'snapshot' : 'time', value, selectedTime, req.user);
           return res.redirect(303, `${page}?notice=live`);
         }
         // Record intent before dispatch. A timed-out response can still have started the AWS operation.

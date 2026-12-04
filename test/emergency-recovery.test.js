@@ -54,3 +54,12 @@ test('the independent static page loads without database or identity calls and r
   const f=fixture();const page=await f.handler({rawPath:'/',headers:{},requestContext:{http:{method:'GET'}}});assert.equal(page.statusCode,200);assert.equal(page.body,'Independent recovery');
   const denied=await f.handler({rawPath:'/api/start',headers:{origin:'https://other.example','content-type':'application/json'},body:'{}',requestContext:{domainName:'portal.lambda-url.us-east-2.on.aws',http:{method:'POST'}}});assert.equal(denied.statusCode,403);assert.equal(f.dispatches(),0);
 });
+
+test('website and independent entry points share one atomic request lock',async()=>{
+ const f=fixture();const base={action:'website-start',staffId:id,mode:'snapshot',point:'srca-pre-demo',time:'2026-12-03T04:22:00Z',host:'srca-original.test.us-east-2.rds.amazonaws.com'};
+ const results=await Promise.all([f.handler({...base,request:'12345678-1234-4123-8123-123456789abc'}),f.handler({...base,request:'12345678-1234-4123-8123-123456789abd'})]);
+ assert.equal(results.filter(r=>r.ok).length,1);assert.equal(results.find(r=>!r.ok).status,409);assert.equal(f.dispatches(),1);
+ assert.match((await f.handler({action:'website-status',staffId:id})).progress.status,/uncertain/);
+ const publicCall=await f.handler({rawPath:'/api/website-start',headers:{origin:'https://portal.lambda-url.us-east-2.on.aws','content-type':'application/json'},body:JSON.stringify(base),requestContext:{domainName:'portal.lambda-url.us-east-2.on.aws',http:{method:'POST'}}});
+ assert.equal(publicCall.statusCode,401);assert.equal(f.dispatches(),1);
+});

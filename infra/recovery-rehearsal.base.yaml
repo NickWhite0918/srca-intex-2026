@@ -1,0 +1,260 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable synthetic source and website for the bounded SRCA recovery rehearsal
+Parameters:
+  ExpiresAt: {Type: String}
+  PlatformArn: {Type: String}
+  ApplicationVersion: {Type: String}
+  SigningKeyArn: {Type: String, Default: 'arn:aws:secretsmanager:us-east-2:024505387065:secret:srca-intex/site-github-app-key-0l7Lcs'}
+  Vpc: {Type: AWS::EC2::VPC::Id, Default: vpc-0ea3e11df804c0c1a}
+  PublicSubnet: {Type: AWS::EC2::Subnet::Id, Default: subnet-0d95618e140850919}
+  DbSubnetGroup: {Type: String, Default: srca-intex-core-dbsubnets-xpyc1sruozul}
+Resources:
+  OwnerPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 32, ExcludePunctuation: true}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  RuntimePassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 32, ExcludePunctuation: true}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  SessionSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  PhotoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  WebGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Synthetic rehearsal website only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}]
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Private rehearsal databases accept only the rehearsal website
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WebGroup}]
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  BlockedDatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: No incoming connections for the synthetic source-unreachable rehearsal
+      VpcId: !Ref Vpc
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  Source:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: srca-rehearsal-source
+      DBName: srca_recovery_test
+      Engine: postgres
+      EngineVersion: '18.3'
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: srca_owner
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${OwnerPassword}:SecretString}}'
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DatabaseGroup]
+      PubliclyAccessible: false
+      MultiAZ: false
+      DeletionProtection: false
+      BackupRetentionPeriod: 1
+      CopyTagsToSnapshot: true
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}, {Key: ExpiresAt, Value: !Ref ExpiresAt}]
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SyntheticWebsiteOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ssm:UpdateInstanceInformation, ssmmessages:CreateControlChannel, ssmmessages:CreateDataChannel, ssmmessages:OpenControlChannel, ssmmessages:OpenDataChannel]
+                Resource: '*'
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: [!GetAtt MetadataFunction.Arn, !GetAtt CoordinatorFunction.Arn]
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref RuntimePassword, !Ref SessionSecret]
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/srca/*
+                  - !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/_runtime/_embedded_extensions/srca-intex/*
+              - Effect: Allow
+                Action: [s3:GetBucketLocation, s3:ListBucket]
+                Resource: !Sub arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub ${PhotoBucket.Arn}/*
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/elasticbeanstalk/srca-recovery-rehearsal/*
+              - Effect: Allow
+                Action: [elasticbeanstalk:PutInstanceStatistics, elasticbeanstalk:DescribeEnvironmentHealth, elasticbeanstalk:DescribeInstancesHealth, health:DescribeEvents, cloudwatch:PutMetricData]
+                Resource: '*'
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref WebRole]}
+  Website:
+    Type: AWS::ElasticBeanstalk::Environment
+    Properties:
+      ApplicationName: srca-intex
+      EnvironmentName: srca-recovery-rehearsal
+      CNAMEPrefix: srca-recovery-rehearsal
+      PlatformArn: !Ref PlatformArn
+      VersionLabel: !Ref ApplicationVersion
+      OptionSettings:
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: EnvironmentType, Value: SingleInstance}
+        - {Namespace: 'aws:elasticbeanstalk:environment', OptionName: ServiceRole, Value: srca-eb-service}
+        - {Namespace: 'aws:ec2:vpc', OptionName: VPCId, Value: !Ref Vpc}
+        - {Namespace: 'aws:ec2:vpc', OptionName: Subnets, Value: !Ref PublicSubnet}
+        - {Namespace: 'aws:ec2:vpc', OptionName: AssociatePublicIpAddress, Value: 'true'}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: IamInstanceProfile, Value: !Ref Profile}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: SecurityGroups, Value: !Ref WebGroup}
+        - {Namespace: 'aws:ec2:instances', OptionName: InstanceTypes, Value: t3.micro}
+        - {Namespace: 'aws:ec2:instances', OptionName: EnableSpot, Value: 'false'}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: RootVolumeType, Value: gp3}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: RootVolumeSize, Value: '10'}
+        - {Namespace: 'aws:autoscaling:launchconfiguration', OptionName: DisableIMDSv1, Value: 'true'}
+        - {Namespace: 'aws:elasticbeanstalk:healthreporting:system', OptionName: SystemType, Value: enhanced}
+        - {Namespace: 'aws:elasticbeanstalk:application', OptionName: Application Healthcheck URL, Value: /readyz}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: NODE_ENV, Value: development}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: PUBLIC_ORIGIN, Value: 'http://localhost:3000'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DATABASE_RECOVERY_FUNCTION, Value: !GetAtt MetadataFunction.Arn}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: EMERGENCY_RECOVERY_FUNCTION, Value: !GetAtt CoordinatorFunction.Arn}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DB_HOST, Value: !GetAtt Source.Endpoint.Address}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DB_NAME, Value: srca_recovery_test}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DB_USER, Value: srca_app}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DB_SSL, Value: 'true'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DATABASE_RECOVERY_LIVE_ENABLED, Value: 'true'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: DATABASE_RECOVERY_MAINTENANCE, Value: 'false'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: STORAGE_DRIVER, Value: s3}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: S3_BUCKET, Value: !Ref PhotoBucket}
+        - {Namespace: 'aws:elasticbeanstalk:application:environment', OptionName: MFA_ENCRYPTION_KEY, Value: '6666666666666666666666666666666666666666666666666666666666666666'}
+        - {Namespace: 'aws:elasticbeanstalk:application:environmentsecrets', OptionName: DB_PASSWORD, Value: !Ref RuntimePassword}
+        - {Namespace: 'aws:elasticbeanstalk:application:environmentsecrets', OptionName: SESSION_SECRET, Value: !Ref SessionSecret}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}, {Key: ExpiresAt, Value: !Ref ExpiresAt}]
+  Directory:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+      Tags: [{Key: Project, Value: srca-intex}, {Key: Purpose, Value: RecoveryRehearsal}]
+  MetadataLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/srca-rehearsal-metadata, RetentionInDays: 1}
+  CoordinatorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/srca-rehearsal-coordinator, RetentionInDays: 1}
+  MetadataRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SyntheticMetadataOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt MetadataLogs.Arn}
+              - Effect: Allow
+                Action: [rds:DescribeDBInstances, rds:DescribeDBSnapshots, rds:DescribeDBInstanceAutomatedBackups, rds:DescribeEvents]
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+  MetadataFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: srca-rehearsal-metadata
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Role: !GetAtt MetadataRole.Arn
+      Timeout: 29
+      Environment:
+        Variables:
+          SOURCE: srca-rehearsal-source
+          TARGET: srca-portal-recovery-rehearsal
+          SUBNET: !Ref DbSubnetGroup
+          SECURITY_GROUP: !Ref DatabaseGroup
+      Code:
+        ZipFile: |
+          // GENERATED_METADATA_SOURCE
+  CoordinatorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: SyntheticCoordinationOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !GetAtt CoordinatorLogs.Arn}
+              - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem], Resource: !GetAtt Directory.Arn}
+              - {Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt MetadataFunction.Arn}
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SigningKeyArn
+                Condition: {DateLessThan: {'aws:CurrentTime': !Ref ExpiresAt}}
+              - Effect: Allow
+                Action: elasticbeanstalk:DescribeConfigurationSettings
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+              - Effect: Allow
+                Action: ec2:DescribeSubnets
+                Resource: '*'
+                Condition: {StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}}
+  CoordinatorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: srca-rehearsal-coordinator
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Role: !GetAtt CoordinatorRole.Arn
+      Timeout: 29
+      Environment:
+        Variables:
+          TABLE: !Ref Directory
+          RECOVERY_FUNCTION: !GetAtt MetadataFunction.Arn
+          SIGNING_KEY: !Ref SigningKeyArn
+          APP_ID: '6031484'
+          INSTALLATION_ID: '188394429'
+          REHEARSAL: 'true'
+          REHEARSAL_FAULT: lost-reopen
+          LIVE_ENABLED: 'true'
+      Code:
+        ZipFile: |
+          // GENERATED_COORDINATOR_SOURCE
+Outputs:
+  PhotoBucketName: {Value: !Ref PhotoBucket}
+  DirectoryName: {Value: !Ref Directory}
+  CoordinatorFunctionArn: {Value: !GetAtt CoordinatorFunction.Arn}
+  DatabaseHost: {Value: !GetAtt Source.Endpoint.Address}
+  OwnerPasswordArn: {Value: !Ref OwnerPassword}
+  RuntimePasswordArn: {Value: !Ref RuntimePassword}
+  RehearsalUrl: {Value: !GetAtt Website.EndpointURL}
+  DatabaseGroupId: {Value: !Ref DatabaseGroup}
+  BlockedDatabaseGroupId: {Value: !Ref BlockedDatabaseGroup}

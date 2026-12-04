@@ -19,6 +19,15 @@ const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const timestamp = value => new Date(value).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const tags = instance => Object.fromEntries((instance.TagList || []).map(tag => [tag.Key, tag.Value]));
+async function probeReadiness(url, fetcher = fetch) {
+  try {
+    const response = await fetcher(url, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+    const body = await response.json();
+    if (response.ok && body.status === 'ready') return 'ready';
+    if ([200, 503].includes(response.status) && body.status === 'maintenance') return 'maintenance';
+  } catch { /* Unreachable or malformed responses are never healthy. */ }
+  return null;
+}
 
 function readInputs(env) {
   const { RECOVERY_REQUEST_ID: request, RECOVERY_MODE: mode, RECOVERY_POINT: point,
@@ -193,12 +202,7 @@ async function recoverLive(env = process.env, overrides = {}) {
   const connect = (...args) => (overrides.connect || privateConnection)(...args, database);
   const log = overrides.log || console.log;
   let readinessUrl = target.readiness;
-  const readyStatus = overrides.readiness || (async () => {
-    try {
-      const result = await fetch(readinessUrl, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
-      return result.ok ? (await result.json()).status : null;
-    } catch { return null; }
-  });
+  const readyStatus = overrides.readiness || (() => probeReadiness(readinessUrl));
   const stack = await call('cloudformation', 'describe-stacks', '--stack-name', target.stack);
   if (target === rehearsalTarget) {
     const labels = Object.fromEntries((stack.Stacks[0].Tags || []).map(row => [row.Key, row.Value]));
@@ -258,6 +262,7 @@ async function recoverLive(env = process.env, overrides = {}) {
     const { SecretString: owner } = await call('secretsmanager', 'get-secret-value', '--secret-id', outputs.OwnerPasswordArn);
     const { SecretString: runtime } = await call('secretsmanager', 'get-secret-value', '--secret-id', outputs.RuntimePasswordArn);
     assert(owner && runtime, 'Private database authentication was unavailable.');
+    log('Verifying protected source state over the private connection.');
     await connect(instance, input.host, 'srca_owner', owner, async sourceClient => {
     await sourceClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
@@ -282,7 +287,9 @@ async function recoverLive(env = process.env, overrides = {}) {
     log('Live recovery completed. The previous database was retained.');
     } finally { await sourceClient.query('ROLLBACK'); }
     }, call);
-  } catch {
+  } catch (error) {
+    // Phase names are safe evidence; never print pg errors or protected comparison values.
+    if (error.message === 'Restored permissions, consent, publication or communications settings need reconciliation.') log('Recovery validation stopped: protected state differs.');
     if (frozen && !opening) {
       const state = await describe();
       if (state.Status === 'Ready' && state.VersionLabel === initial.VersionLabel) {
@@ -294,9 +301,22 @@ async function recoverLive(env = process.env, overrides = {}) {
   }
 }
 
-if (require.main === module) recoverLive().catch(error => {
+async function runRecovery(env = process.env) {
+  const fault = env.RECOVERY_REHEARSAL_FAULT || 'none';
+  assert(['none', 'lost-reopen'].includes(fault), 'Invalid rehearsal fault.');
+  assert(fault === 'none' || env.RECOVERY_REHEARSAL === 'true', 'Fault injection is restricted to the synthetic rehearsal.');
+  return recoverLive(env, fault === 'none' ? {} : { aws: async (service, operation, ...args) => {
+    const result = await aws(service, operation, ...args);
+    if (service === 'elasticbeanstalk' && operation === 'update-environment') {
+      const options = JSON.parse(args.at(-1));
+      if (options.some(o => o.OptionName === 'DB_HOST' && /^srca-rehearsal-live-/.test(o.Value)) && options.some(o => o.OptionName === maintenance && o.Value === 'false')) throw Error('Synthetic response loss after AWS accepted reopening.');
+    }
+    return result;
+  } });
+}
+if (require.main === module) runRecovery().catch(error => {
   // Assertions and pg errors may hold protected comparison values or connection information.
   console.error(error.code ? 'A recovery check failed before completion. Review the operator runbook.' : error.message);
   process.exitCode = 1;
 });
-module.exports = { recoverLive, readInputs, databaseFingerprint, prepareCandidate, privateConnection };
+module.exports = { recoverLive, readInputs, databaseFingerprint, prepareCandidate, privateConnection, probeReadiness, runRecovery };

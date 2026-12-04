@@ -151,7 +151,10 @@ Resources:
               let identifier = source;
               let origin = await instance(source);
               if (host && origin?.Endpoint?.Address !== host) {
-                if (typeof host !== 'string' || !/^srca-portal-live-[a-f0-9]{24}\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/.test(host))
+                const recoveredHost = source === 'srca-rehearsal-source'
+                  ? /^srca-rehearsal-live-[a-f0-9]{24}\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/
+                  : /^srca-portal-live-[a-f0-9]{24}\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/;
+                if (typeof host !== 'string' || !recoveredHost.test(host))
                   return denied('invalid');
                 identifier = host.split('.')[0];
                 origin = await instance(identifier);
@@ -310,6 +313,7 @@ Resources:
                     'InsufficientDBInstanceCapacity',
                     'StorageQuotaExceeded',
                     'FreeTierRestrictionException',
+                    'ServiceLimitExceeded',
                   ].includes(code)
                 )
                   return denied('capacity');

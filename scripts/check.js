@@ -22,5 +22,9 @@ if (fs.existsSync(path.join(root, 'infra/emergency-recovery.yaml'))) {
   const result = spawnSync(process.execPath, [path.join(__dirname, 'build-emergency-template.js'), '--check'], {encoding:'utf8'});
   if(result.status!==0){errors++;console.error(result.stderr);}
 }
+if (fs.existsSync(path.join(root, 'infra/recovery-rehearsal.base.yaml'))) {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'build-rehearsal-template.js'), '--check'], { encoding: 'utf8' });
+  if (result.status !== 0) { errors++; console.error(result.stderr); }
+}
 console.log(`JavaScript syntax and generated recovery source: ${errors ? `${errors} failure(s)` : 'passed'}`);
 process.exitCode = errors ? 1 : 0;
