@@ -1,0 +1,14 @@
+<% if(user.role==='admin'&&!user.login_name){ %>
+<details class="compact-panel" id="shared-test-login" <%= locals.testLoginOpen?'open':'' %>>
+  <summary><%- ui('ui-admin-partials-test-login.s-719def7299ee', "Enable or renew temporary live test login") %></summary>
+  <p><strong><%- ui('ui-admin-partials-test-login.s-e3ef59ab14a1', "Full Admin on the real website, without MFA, for seven days.") %></strong> <%- ui('ui-admin-partials-test-login.s-b3e9fe6e3925', "Anyone with this password can access real records, export data, manage people and settings, publish content and approve available deployments. It is not an isolated demo. Normal staff keep MFA. Do not share the password publicly.") %></p>
+  <form method="post" action="/admin/test-login/enable">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <p><%- ui('ui-admin-partials-test-login.s-3806d61c3406', "Username:") %> <strong><%- ui('ui-admin-partials-test-login.s-9f86d081884c', "test") %></strong><%- ui('ui-admin-partials-test-login.s-56889b0a0b8b', ". Choose a memorable password privately; it is never shown again. Renewing replaces the password and revokes previous test sessions.") %></p>
+    <label><%- ui('ui-admin-partials-test-login.s-db1bc48640c0', "Test password") %><input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+    <label><%- ui('ui-admin-partials-test-login.s-59a0fd9c182e', "Confirm test password") %><input type="password" name="confirm_password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required><%- ui('ui-admin-partials-test-login.s-02bdf7d19a65', "I approve full LIVE Admin access without MFA for this seven-day test window.") %></label>
+    <button class="button small secondary"><%- ui('ui-admin-partials-test-login.s-8563726c9dd8', "Enable seven-day test login") %></button>
+  </form>
+</details>
+<% } %>

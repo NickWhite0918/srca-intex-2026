@@ -61,6 +61,8 @@ async function staffList(db) {
         'created_at',
         'permission_override',
         'deleted_at',
+        'login_name',
+        'test_login_until',
       )
       .select(db.raw('mfa_secret IS NOT NULL AS mfa_ready'))
       .orderBy('display_name')
@@ -154,7 +156,7 @@ async function deletionTarget(db, actor, id) {
   const target = await db('staff_users')
     .where({ id: v.uuid(id) })
     .whereNull('purged_at')
-    .select('id', 'display_name', 'email', 'version', 'deleted_at')
+    .select('id', 'display_name', 'email', 'version', 'deleted_at', 'active', 'role', 'login_name')
     .first();
   if (!target) throw fail('Staff account not found.', 404);
   if (target.id === actor.id) throw fail('Ask another administrator to manage your account.');
@@ -168,6 +170,10 @@ async function changeDeletion(db, actor, id, input, deleting, emergency = null) 
     const target = await deletionTarget(tx, actor, id);
     if (target.version !== version(input.version) || Boolean(target.deleted_at) === deleting) {
       throw fail('Another administrator changed this account. Refresh Team before trying again.', 409);
+    }
+    if (deleting && target.active && target.role === 'admin' && !target.login_name) {
+      const { total } = await tx('staff_users').where({ active: true, role: 'admin' }).whereNull('login_name').count('* as total').first();
+      if (Number(total) <= 1) throw fail('Keep at least one permanent administrator. The shared test login does not count.');
     }
     if (deleting) await emergency?.revoke(target.id);
     await tx('staff_users')
@@ -228,9 +234,10 @@ async function changeAccess(db, actor, id, input, emergency = null) {
     )
       return;
     if (target.id === actor.id) throw fail('Ask another administrator to change your own access.');
-    if (target.active && target.role === 'admin' && (!values.active || values.role !== 'admin')) {
+    if (target.active && target.role === 'admin' && !target.login_name && (!values.active || values.role !== 'admin')) {
       const { total } = await tx('staff_users')
         .where({ active: true, role: 'admin' })
+        .whereNull('login_name')
         .count('* as total')
         .first();
       if (Number(total) <= 1) throw fail('Keep at least one active administrator.');

@@ -13,7 +13,7 @@ function navigation(user, path, query = {}) {
     ['Site content', '/admin/content', can(user, 'content.view'), ['/admin/content', '/admin/projects']],
     ['Team', '/admin/team', admin || can(user, 'crm.contact'), ['/admin/team', '/admin/staff', '/admin/roles', '/admin/team-chat']],
     ['Help', '/admin/help', admin || can(user, 'roadmap.view'), ['/admin/help', '/admin/guide', '/admin/roadmap']],
-    ['Settings', '/admin/settings', any('content.edit', 'roadmap.view'), ['/admin/settings', '/admin/audit', '/admin/communications']],
+    ['Settings', '/admin/settings', any('content.edit', 'roadmap.view'), ['/admin/settings', '/admin/handoff', '/admin/audit', '/admin/communications']],
   ].filter(([, , visible]) => visible).map(([label, href, , prefixes]) => ({ label, href, tabs: [], active: prefixes.some(prefix => within(path, prefix)) }));
   if (within(path, '/admin/communications/templates') || (path === '/admin/communications' && communicationSection(query.section) === 'templates')) {
     for (const page of pages) page.active = page.href === '/admin/contacts';

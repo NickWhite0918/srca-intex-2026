@@ -929,3 +929,7 @@ erDiagram
     bigint story_key FK "optional"
   }
 ```
+
+## Temporary test account metadata — migration 202612030016
+
+`staff_users.login_name` is a nullable unique alias, constrained to `test` when present. `staff_users.test_login_until` is its mandatory expiry. Normal rows retain NULL/NULL and mandatory MFA. Only an active Admin with an unexpired test window takes the password-only exception; request values cannot set it. No credential is seeded or exported.

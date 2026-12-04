@@ -35,3 +35,7 @@ The official brief lists the final project deadline as Thursday December 3, 2026
 ## Shared AWS operator access
 
 Tanner and Jackson have separate cross-account SRCA roles, using their own AWS accounts with MFA and one-hour sessions. Jackson's December 2 grant matches Tanner's expanded project policy. Each source account must also allow the exact role switch; see [OPERATORS.md](OPERATORS.md) for identifiers, links, scope and acceptance status. The mistakenly created direct IAM users remain blocked; do not enable their console passwords. Jackson's and Tye's direct database logins remain disabled. Normal web runtime remains separate from owner/migration access. Never share Nick's login.
+
+## Organization ownership
+
+The canonical transition plan is [HANDOFF-README.md](../HANDOFF-README.md) and [docs/HANDOFF.md](HANDOFF.md), also summarized under Admin Settings → Handoff. Transfer account ownership, migrate and verify the application before rotating credentials and removing student access across the website, emergency portal, AWS, database, GitHub/App, Slack, DNS and providers. Temporary shared test access is not a permanent MFA owner and must be disabled before handoff.

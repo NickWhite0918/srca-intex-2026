@@ -1027,6 +1027,13 @@ RESET lock_timeout;
     SELECT id,contact_id,id,'other','Historical staff response; channel was not recorded.',staff_responded_at
     FROM inquiries WHERE staff_responded_at IS NOT NULL;
 
+    ALTER TABLE staff_users ADD COLUMN login_name text UNIQUE;
+    ALTER TABLE staff_users ADD COLUMN test_login_until timestamptz;
+    ALTER TABLE staff_users ADD CONSTRAINT staff_test_login_shape CHECK (
+      (login_name IS NULL AND test_login_until IS NULL) OR
+      (login_name = 'test' AND test_login_until IS NOT NULL)
+    );
+
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000001','example-learning-project','Example learning project','education','project','Honiara','-9.43','159.95','Example project showing how approved school-support results appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000002','example-water-project','Example water project','basic-needs','project','Guadalcanal','-9.5','160.1','Example project showing how approved water and shelter visits appear on the site.') ON CONFLICT(id) DO NOTHING;
 INSERT INTO initiatives (id,slug,name,pillar_id,kind,locality,public_latitude,public_longitude,summary) VALUES ('10000000-0000-4000-8000-000000000003','example-community-business','Example community business','job-creation','business','Honiara','-9.43','159.96','Example business showing how approved employment and revenue reports appear on the site.') ON CONFLICT(id) DO NOTHING;

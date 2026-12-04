@@ -15,7 +15,7 @@ This repository is the team's technical source of truth. Read this file, README.
 - Only approved field data contributes to public results. People-served reports are service encounters, not unique beneficiaries. Employee/revenue reports are snapshots, not additive totals.
 - Private notes, raw field GPS, contact details, consent names, credentials and MFA secrets must not be exposed publicly or sent to AI providers.
 - Enforce admin/editor/viewer permissions on the server. Viewers never mutate records. CSV export is admin-only and audited.
-- Every state-changing request requires a session CSRF token. MFA cannot be skipped in production or by adding an undocumented development login.
+- Every state-changing request requires a session CSRF token. Normal staff MFA cannot be skipped. The owner explicitly authorized one documented, operator-provisioned LIVE test Admin (login_name=test), password-only for at most seven days; see docs/TEST-LOGIN.md. Never broaden that exception or seed its password.
 - Preserve submitted UUIDs across sync retries. An acknowledgement is the only reason to remove a device queue entry. New conflicting content must not overwrite the existing server record silently.
 - Uploads remain private; publication always checks entry approval and all applicable consent. A withdrawn consent revokes public access. Do not expose permanent S3 object URLs.
 - Production uses database TLS verification, secure HTTP-only cookies, scoped IAM roles, and Secrets Manager. Never commit `.env`, tokens, seed passwords, real beneficiary data, uploads, or database dumps.

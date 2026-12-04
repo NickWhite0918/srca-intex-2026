@@ -11,6 +11,7 @@ const {
 } = require('../security');
 const staff = require('../staff');
 const fieldDevices = require('../field-devices');
+const testLogin = require('../test-login');
 const regenerate = (req) =>
   new Promise((resolve, reject) => req.session.regenerate((error) => (error ? reject(error) : resolve())));
 function mountAuth(app, { db, config }) {
@@ -29,9 +30,10 @@ function mountAuth(app, { db, config }) {
       .trim()
       .toLowerCase();
     const password = String(req.body.password || '').slice(0, 200);
-    const user = await db('staff_users').where({ email, active: true }).first();
+    const user = await db('staff_users').where({ active: true }).where(q =>
+      q.where({ email }).orWhere({ login_name: email })).first();
     const valid = await checkPassword(password, user?.password_hash || (await dummyHash));
-    if (!valid || !user || (user.locked_until && new Date(user.locked_until) > new Date())) {
+    if (!valid || !user || (testLogin.isTestAccount(user) && !testLogin.available(user)) || (user.locked_until && new Date(user.locked_until) > new Date())) {
       // Do not extend an existing lock each time someone retries. Expired locks start a fresh attempt window.
       if (user)
         await db('staff_users')
@@ -52,6 +54,22 @@ function mountAuth(app, { db, config }) {
         });
     }
     await regenerate(req);
+    if (testLogin.available(user)) {
+      // Only the operator-provisioned, unexpired test account takes this path.
+      // A request parameter cannot enable it. Never issue 30-day field credentials here.
+      await db.transaction(async tx => {
+        const current = await tx('staff_users').where({ id: user.id }).forUpdate().first();
+        if (!testLogin.available(current) || current.auth_version !== user.auth_version)
+          throw Object.assign(Error('Test access changed. Sign in again.'), { status: 401 });
+        await tx('staff_users').where({ id: user.id }).update({ failed_attempts: 0, locked_until: null });
+        await audit(tx, user.id, 'staff.test_password_login', 'staff', user.id);
+      });
+      req.session.userId = user.id;
+      req.session.authVersion = user.auth_version;
+      req.session.cookie.maxAge = Math.min(8 * 3600000, new Date(user.test_login_until).getTime() - Date.now());
+      await fieldDevices.forget(db, req, res, config);
+      return res.redirect(req.body.next === 'field' ? '/field/' : '/admin');
+    }
     req.session.pendingUserId = user.id;
     req.session.pendingAuthVersion = user.auth_version;
     req.session.pendingSince = Date.now();

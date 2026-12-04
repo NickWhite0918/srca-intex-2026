@@ -6,6 +6,21 @@ const pages=require('../admin-pages');
 const admin = requireRole('admin');
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function mountStaff(app, { db, config, emergency }) {
+  app.post('/admin/test-login/enable', admin, rateLimit(db, config, 'test-login-enable', 5), async (req, res) => {
+    try {
+      if (req.body.confirm !== 'yes') throw Object.assign(Error('Confirm full live Admin access without MFA.'), { status: 400 });
+      if (req.body.password !== req.body.confirm_password) throw Object.assign(Error('The test passwords do not match.'), { status: 400 });
+      await require('../test-login').enable(db, { password: req.body.password }, req.user);
+      res.redirect(303, '/admin/team?test=enabled#shared-test-login');
+    } catch (error) {
+      if (![400, 403].includes(error.status) && !/12–200|permanent MFA administrator/.test(error.message)) throw error;
+      await manage(res, { error: error.message, testLoginOpen: true }, error.status || 400);
+    }
+  });
+  app.post('/admin/test-login/disable', admin, async (req, res) => {
+    await require('../test-login').disable(db, req.user);
+    res.redirect(303, req.user.login_name === 'test' ? '/login' : '/admin/team');
+  });
   async function manage(res, values = {}, status = 200) {
     res.set('Referrer-Policy','no-referrer').status(status).render('admin/team', { ...await pages.teamPage(db,res.locals.user), inviteOpen: status>=400 && res.locals.path.startsWith('/admin/staff/invitations'), ...values });
   }

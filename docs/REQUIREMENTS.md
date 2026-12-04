@@ -94,3 +94,9 @@ Merged teammate work #106, #107, #108 and #110: remove duplicate companion tabs,
 ## December 3 staff-workspace integration
 
 Nick authorized Tye’s feature/staff-workspace-ui for integration. Help and Settings split the guide while preserving administrator-only configuration, existing role capabilities and legacy guide links. Content and pitch search, explicit Apply/Clear filters, loaded-row table sorting, compact role controls, footer spacing and phone layout improvements retain current main’s table-first CRM/server sorting, compact footer mark, Businesses link and recovery safeguards. No migration, role assignment or permission change. Focused validation is recorded in the integration PR; physical-device acceptance remains team review.
+
+## December 3 live test-login and organization handoff
+
+At Nick's explicit request, one separately enabled shared LIVE Admin test account may sign in without MFA for at most seven days. This is an intentional exception to requirement 12, not an isolated sandbox or a claim that every staff login uses MFA. Normal users retain MFA, roles, CSRF and session revocation. Migration 202612030016 adds nullable alias/expiry metadata without creating an account/password. Shared access cannot obtain 30-day field credentials, renew itself or satisfy the permanent-Admin safeguard. See TEST-LOGIN.md.
+
+HANDOFF-README.md, the rewritten canonical HANDOFF.md and Admin Settings → Handoff cover organization accounts, data/encryption migration, App/OIDC/provider reconnection, acceptance, credential rotation and removing former student access. This documents the work; ownership transfer, real provider/device acceptance and the blocked recovery rehearsal remain incomplete.

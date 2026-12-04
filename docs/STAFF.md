@@ -2,10 +2,10 @@
 
 Only an authenticated **admin** can open `/admin/staff` (Manage staff in the staff navigation). Website roles are separate from AWS or GitHub access.
 
-1. Enter a teammate's name and email, then choose viewer, editor or admin. Viewer is the default. Create an invitation link.
-2. Copy the private link and send it directly to that person. **No email is sent automatically**: a verified mail provider/domain is still pending. The link appears only in this response; replacing it creates a new one and invalidates the previous link.
+1. Enter a teammate's name and email, then choose one of the four main roles or an existing/custom role. There is no preselected role. Create an invitation link.
+2. Copy the private link and send it directly to that person. With a connected, verified Resend sender, invitation notices can be emailed; otherwise open the prepared email draft or share the private link yourself. The link appears only in this response; replacing it creates a new one and invalidates the previous link.
 3. The recipient opens the link while signed out (or in a private window), chooses and confirms a 12–200-character password, then enrolls their own authenticator. An existing authenticated admin cannot accept an invitation for someone else.
-4. The authenticator's six-digit code must verify before any staff access is granted. Abandoned MFA enrollment can be resumed by signing in with the new password.
+4. For normal staff, the authenticator's six-digit code must verify before access is granted. Abandoned MFA enrollment can be resumed by signing in with the new password.
 
 Links expire after **48 hours**, are single use, and can be revoked or replaced by an admin. Only a SHA-256 digest of a 256-bit random token is stored. Tokens travel in the URL fragment, then a CSRF-protected POST body; the browser removes the fragment immediately. They never belong in logs, screenshots, tickets, GitHub or Notion. Treat the link like a temporary password. Without JavaScript, paste the code after `#` into the invitation code form.
 
@@ -15,7 +15,7 @@ Links expire after **48 hours**, are single use, and can be revoked or replaced 
 - Editor can also work on CRM records, field submissions and reviews. Staff administration remains admin-only.
 - Admin can also manage staff, export CSV and use guarded CRM deletion. Grant this only when needed.
 
-Role/status changes show a confirmation page and require its checkbox. Stale account versions fail with 409. Changes invalidate password-pending, MFA-pending and authenticated sessions. Every request loads the current role and status. Another admin must change your own role/status, and at least one active admin must remain. Staff mutations serialize access changes and recheck the acting administrator inside their transaction.
+Role/status changes show a confirmation page and require its checkbox. Stale account versions fail with 409. Changes invalidate password-pending, MFA-pending and authenticated sessions. Every request loads the current role and status. Another admin must change your own role/status, and at least one permanent active Admin must remain; temporary test access does not count. Staff mutations serialize access changes and recheck the acting administrator inside their transaction.
 
 In **Team → Manage account → Delete account**, an admin can remove another account from the roster after reviewing and confirming the action. The account stops signing in, its existing sessions become invalid, and unused password reset links are revoked. The database retains the staff row, email, ownership and history so reports, consent and audit trails keep their attribution. The email stays reserved. **Deleted accounts → Restore account** brings the account back as disabled. Review its role and MFA before enabling access. Restoration does not revive old sessions or reset links.
 
@@ -92,3 +92,7 @@ Current December 3 review changes, ownership rules, migration ordering and accep
 ## Permanent removal after archive
 
 Admin can permanently remove an already archived staff account after typing its email. This destroys the login profile, password/MFA, remembered phones and reset links, hides the account and prevents restoration. Existing work and audits keep an inert Former staff member attribution row for referential integrity; this is not deletion of the person's historical work. Owned leads become unassigned and versioned. It cannot target the acting Admin or an unarchived account. No existing accounts are automatically removed.
+
+## Owner-authorized temporary live test account
+
+The separately provisioned username test is a maximum seven-day full website Admin exception to MFA, explicitly requested by Nick. Normal staff accounts remain unchanged. Read [TEST-LOGIN.md](TEST-LOGIN.md) for its real-data access, expiry, private activation and disable controls. Do not use it as an organization owner. Read [HANDOFF.md](HANDOFF.md) before removing the school team's access.

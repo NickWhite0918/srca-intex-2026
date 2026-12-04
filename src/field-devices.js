@@ -29,6 +29,7 @@ async function forget(db, req, res, config) {
 }
 async function issue(db, req, res, config, user) {
   await forget(db, req, res, config);
+  if (require('./test-login').isTestAccount(user)) return false;
   return db.transaction(async (tx) => {
     const current = await access.current(tx, user);
     if (!access.can(current, 'field.submit')) return false;
