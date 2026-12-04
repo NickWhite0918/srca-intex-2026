@@ -6,7 +6,9 @@ const { communicationSection } = require('../admin-navigation');
 function mountCommunications(app, { db, config }) {
   const render = async (res, extra = {}, status = 200) => {
     const donor=res.locals.adminQuery?.section==='templates';
-    res.set('Referrer-Policy','no-referrer').status(status).render(donor?'admin/contacts':'admin/guide',{...await (donor?pages.donorPage(db,res.locals.user):pages.guidePage(db,res.locals.user)),...extra});
+    const page = await (donor ? pages.donorPage(db,res.locals.user) : pages.guidePage(db,res.locals.user));
+    if (!donor && res.locals.user.role === 'admin') page.readiness = await require('../readiness').page(db, res.locals.user, config);
+    res.set('Referrer-Policy','no-referrer').status(status).render(donor?'admin/contacts':'admin/settings',{...page,...extra});
   };
   const action = (operation, notice) => async (req, res) => {
     const section = req.path.endsWith('/settings') ? 'settings' : req.path.includes('/notifications/') ? 'delivery' : 'templates';

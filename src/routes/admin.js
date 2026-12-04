@@ -23,18 +23,21 @@ function mountAdmin(app, { db, config, external, storage }) {
   });
   app.post('/admin/readiness', requireRole('admin'), async (req, res) => {
     await require('../readiness').save(db, req.user, req.body);
-    res.redirect(303, '/admin/guide#readiness');
+    res.redirect(303, '/admin/settings#readiness');
   });
   app.get('/admin/review', pages.anyPermission('field.view', 'field.conflicts'), async (req, res) =>
     res.render('admin/review', await pages.reviewPage(db, req.user, req.query)),
   );
-  app.get('/admin/guide', pages.anyPermission('roadmap.view'), async (req, res) =>
+  app.get(['/admin/help', '/admin/guide'], pages.anyPermission('roadmap.view'), async (req, res) =>
     res
       .set('Referrer-Policy', 'no-referrer')
-      .render('admin/guide', {
-        ...(await pages.guidePage(db, req.user)),
-        readiness: await require('../readiness').page(db, req.user, config),
-      }),
+      .render('admin/help', { title: 'Help', ...await pages.guidePage(db, req.user) }),
+  );
+  app.get('/admin/settings', pages.anyPermission('content.edit', 'roadmap.view'), async (req, res) =>
+    res.set('Referrer-Policy', 'no-referrer').render('admin/settings', {
+      ...await pages.guidePage(db, req.user), title: 'Settings',
+      readiness: req.user.role === 'admin' ? await require('../readiness').page(db, req.user, config) : null,
+    }),
   );
   app.get('/admin/entries', access.requirePermission('field.view'), async (req, res) =>
     res.render('admin/review', await pages.reviewPage(db, req.user, req.query)),
@@ -100,7 +103,7 @@ function mountAdmin(app, { db, config, external, storage }) {
     res.redirect(303, `/admin/entries/${consent.entry_id}`);
   });
   app.get('/admin/audit', requireRole('admin'), async (req, res) =>
-    res.set('Referrer-Policy', 'no-referrer').render('admin/guide', await pages.guidePage(db, req.user)),
+    res.redirect(303, '/admin/settings#audit'),
   );
   // Sync conflicts (src/conflicts.js): compare the server's and the field's versions and choose one.
   app.get('/admin/conflicts', access.requirePermission('field.conflicts'), async (req, res) =>
@@ -123,13 +126,14 @@ function mountAdmin(app, { db, config, external, storage }) {
   });
   app.get('/admin/pitches', access.requirePermission('pitches.view'), async (req, res) => {
     const status = pitches.STATUSES.includes(req.query.status) ? req.query.status : null;
+    const search = v.text(req.query.q || '', 'search', 200, false);
     res.render('admin/pitches', {
       title: 'Business pitches',
       status,
       statuses: pitches.STATUSES,
       stages: pitches.STAGES,
       counts: await pitches.pitchCounts(db),
-      pitches: await pitches.listPitches(db, status),
+      q: search, pitches: await pitches.listPitches(db, status, search),
     });
   });
   app.get('/admin/pitches/:id', access.requirePermission('pitches.view'), async (req, res) => {
@@ -162,7 +166,7 @@ function mountAdmin(app, { db, config, external, storage }) {
     res.render('admin/contacts', await pages.donorPage(db, req.user, req.query)),
   );
   app.get('/admin/roadmap', access.requirePermission('roadmap.view'), async (req, res) =>
-    res.set('Referrer-Policy', 'no-referrer').render('admin/guide', await pages.guidePage(db, req.user)),
+    res.redirect(303, '/admin/help'),
   );
 }
 module.exports = { mountAdmin, csvCell };

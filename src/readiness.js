@@ -59,7 +59,7 @@ async function page(db, user, config) {
       label: 'Slack alerts',
       status:
         slack?.webhook_encrypted && slack.slack_enabled ? 'Enabled; check delivery history' : 'Not enabled',
-      href: '/admin/guide#delivery',
+      href: '/admin/settings#delivery',
     },
     {
       label: 'Website admin coverage',
