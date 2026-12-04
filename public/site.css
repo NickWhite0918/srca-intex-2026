@@ -1232,6 +1232,29 @@ summary {
     rgba(6, 24, 56, 0.15) 100%
   );
 }
+/* The Home banner photo spans the full window width and most of its height, and its edges fade softly into the page. */
+body:has(.home-hero) {
+  overflow-x: clip;
+}
+.home-hero.has-photo {
+  width: 100vw;
+  margin: 0 0 36px calc(50% - 50vw);
+  border-radius: 0;
+  min-height: max(560px, calc(100svh - 100px));
+  background: transparent;
+}
+.home-hero.has-photo .home-hero-inner {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+.home-hero.has-photo .home-hero-photo,
+.home-hero.has-photo:after {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 5%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+}
 .home-hero-art {
   position: absolute;
   inset: 0;
