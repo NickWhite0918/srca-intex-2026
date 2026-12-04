@@ -46,3 +46,10 @@ The approved isolated rehearsal is capped at $2 extra and three hours: one priva
 Release note: #99 migration 015 and its CRM/demo source were deployed through the existing owner session after a pre-migration snapshot. The Actions role needed ec2:DescribeSubnets as a dependent read for Beanstalk DescribeConfigurationSettings; CloudTrail identified the denial. Keep that read limited to Ohio. The website GitHub client uses the 2022-11-28 response contract expected by the merge-commit verification.
 
 AWS quota note: the account must retain ten unreserved Lambda executions, so the independent portal uses the existing account limit rather than reserving capacity. If its initial stack rolls back, retain and import the directory/identity pool using DirectoryName instead of deleting identities or creating duplicate stores.
+
+
+## December 3 setup outcome
+
+The isolated rehearsal could not start: RDS returned ServiceLimitExceeded because this AWS Free plan has reached its database-instance limit. The synthetic source was never created, so no restore, verification or cutover result is claimed. The failed temporary stack was removed; verify no srca-rehearsal-* RDS instances or srca-recovery-rehearsal website remain before retrying. Production live recovery stays disabled. The account owner must resolve the account-plan limit before a new bounded rehearsal; do not replace production or upgrade the billing plan automatically.
+
+The independent directory and Cognito pool were retained and imported after the initial Lambda quota rollback. Each website Admin must enroll their own emergency password and TOTP from /admin/database-recovery/emergency before an outage. Setup alone does not enable restores. Tanner's draft #102 has not been integrated; it requires a separate rehearsal of preparation and promotion.
