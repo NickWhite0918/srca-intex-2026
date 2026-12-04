@@ -114,7 +114,7 @@ test('public page shells render, escape content, and stay under the first-load b
   const pages = ['/', '/about', '/our-work', '/our-work/education', '/impact-map', '/businesses', '/businesses/pitch', '/businesses/pitch/thank-you', `/initiatives/${examples[0].slug}`, '/accountability', '/get-involved', '/university-projects', '/contact', '/privacy', '/terms', '/cookies', '/login'];
   // Budget: bytes as sent. Public pages carry the stylesheet inline and are sent compressed (src/compression.js).
   for (const page of pages) { const result = await request(app).get(page).expect(200); assert.match(result.text, /<html lang="en">/); const sent = require('node:zlib').brotliCompressSync(result.text).length; assert.ok(sent < 60000, `${page} sends ${sent} bytes`); }
-  assert.match((await request(app).get('/privacy').expect(200)).text, new RegExp(PRIVACY_NOTICE_VERSION));
+  const publicNotice=(await request(app).get('/privacy').expect(200)).text;assert.match(publicNotice,/Current website notice/);assert.doesNotMatch(publicNotice,new RegExp(PRIVACY_NOTICE_VERSION));
   await request(app).get('/favicon.ico').expect(200).expect('Content-Type', /image\/png/);
   // Public pages inline the stylesheet (no extra round trip on slow networks); scripts are linked with a content
   // version, and staff pages link the versioned stylesheet, so browsers fetch new files right after a deploy.
