@@ -483,6 +483,12 @@ test('admins edit more page text and page photos, can publish directly, and phot
   const focusId = direct.headers.location.match(/content\/([a-f0-9-]{36})/)[1];
   assert.match((await request(app).get('/').expect(200)).text, /Room to learn and grow\./);
   assert.match((await request(app).get('/our-work').expect(200)).text, /Tuition help/);
+  // Our work's 01/02/03 bar switches focus areas as tabs; each chapter also links to the next one.
+  const ourWork = (await request(app).get('/our-work').expect(200)).text;
+  assert.match(ourWork, /src="\/assets\/work-tabs\.js\?v=/);
+  assert.match(ourWork, /<div class="ow-open ow-bleed" data-pin data-static>/);
+  assert.match(ourWork, /href="#basic-needs" data-next-chapter>Next focus area: Water &amp; shelter →/);
+  assert.doesNotMatch(ourWork, /href="#education" data-next-chapter/);
   const directAudit = await db('audit_events').where({ entity_id: focusId, action: 'content.published' }).first();
   assert.equal(directAudit.detail.without_review, true);
   // Editors can save but not publish without review.

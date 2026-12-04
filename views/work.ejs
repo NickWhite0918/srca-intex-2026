@@ -33,9 +33,9 @@
       <% order.forEach(id => { %><a href="#<%= id %>" class="nav-<%= id %>"><span><%= content.pillars[id].number %></span> <%= shortName[id] || content.pillars[id].name %><i aria-hidden="true"></i></a><% }) %>
     </nav>
 
-    <% order.forEach(id => { const p = content.pillars[id]; const photo = pillarImages[id] ? (content.photos[`work-${id}`] || content.photos[id]) : null; %>
+    <% order.forEach((id, chapterIndex) => { const p = content.pillars[id]; const nextId = order[chapterIndex + 1]; const photo = pillarImages[id] ? (content.photos[`work-${id}`] || content.photos[id]) : null; %>
     <article class="ow-chapter ow-<%= id %>" id="<%= id %>" aria-labelledby="heading-<%= id %>">
-      <div class="ow-open ow-bleed" data-pin>
+      <div class="ow-open ow-bleed" data-pin data-static>
         <div class="ow-stage ow-open-stage card-<%= (photo && photo.card) || 'bottom-left' %>">
           <span class="ow-bignum" aria-hidden="true"><%= p.number %></span>
           <% if (photo) { %><div class="ow-window"><img<%- edit(`photo:work-${id}`, `${p.name} opener photo`) %> src="<%= pillarImages[id] %>" alt="<%= photo.alt %>" loading="lazy" width="1600" height="1000"<% if (photo.focus) { %> style="object-position:<%= photo.focus %>"<% } %>></div><% } %>
@@ -119,6 +119,7 @@
         <% if (p.note) { %><p class="pillar-note"><%= p.note %></p><% } %>
         <p class="source-note"><%- ui('ui-work.s-c707ee4ecc24', "Source:") %> <%= p.source %>.</p>
         <a class="quiet-link" href="/our-work/<%= id %>"><%- ui('ui-work.s-3570e949799b', "Projects and approved results for") %> <%= p.name.toLowerCase() %> →</a>
+        <% if (nextId) { %><a class="button secondary ow-next-chapter" href="#<%= nextId %>" data-next-chapter><%- ui('work.next-focus-area', 'Next focus area:') %> <%= shortName[nextId] || content.pillars[nextId].name %> →</a><% } %>
       </footer>
     </article>
     <% }) %>
@@ -130,5 +131,6 @@
     <div class="actions"><a class="button ow-cta-give" href="/contact?type=donor"><%- ui('work.give-to-srca', 'Give to SRCA') %></a><a class="button secondary" href="/impact-map"><%- ui('work.see-where-we-work', 'See where we work') %></a></div>
   </section>
 </div>
+<script src="<%= asset('work-tabs.js') %>"></script>
 <script src="<%= asset('motion.js') %>"></script>
 <%- include('partials/footer') %>
