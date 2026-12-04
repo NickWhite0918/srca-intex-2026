@@ -764,7 +764,7 @@ test('field app canonical URL redirects once and serves the signed-in field work
 test('database recovery is visible only to signed-in administrators', async () => {
   await request(app).get('/admin/database-recovery').expect(302);
   const viewer = await login('viewer');
-  const guide = await viewer.agent.get('/admin/guide').expect(200);
+  const guide = await viewer.agent.get('/admin/help').expect(200);
   assert.doesNotMatch(guide.text, /href="\/admin\/database-recovery"/);
   await viewer.agent.get('/admin/database-recovery').expect(403);
   const editor = await login('editor');
@@ -772,7 +772,7 @@ test('database recovery is visible only to signed-in administrators', async () =
   const admin = await login('admin');
   // The test reset cascades from staff_users to communication_settings.
   await db('communication_settings').insert({ id: 1 }).onConflict('id').ignore();
-  const adminGuide = await admin.agent.get('/admin/guide').expect(200);
+  const adminGuide = await admin.agent.get('/admin/settings').expect(200);
   assert.match(adminGuide.text, /href="\/admin\/database-recovery"/);
   const recovery = await admin.agent.get('/admin/database-recovery').expect(200).expect('Cache-Control', 'no-store');
   assert.match(recovery.text, /Recovery is awaiting setup/);

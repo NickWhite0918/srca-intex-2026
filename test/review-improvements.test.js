@@ -313,7 +313,7 @@ test('proposal outcome survives another engine instance without retaining API cr
 
 test('readiness panel is Admin-only and acceptance requires evidence', async () => {
   const agent = await login(admin),
-    page = await agent.get('/admin/guide').expect(200);
+    page = await agent.get('/admin/settings').expect(200);
   assert.match(page.text, /Launch &amp; handoff readiness|Launch & handoff readiness/);
   await agent.post('/admin/readiness').type('form').send({ topic: 'handoff', confirmed: 'yes' }).expect(403);
   await assert.rejects(
@@ -322,7 +322,7 @@ test('readiness panel is Admin-only and acceptance requires evidence', async () 
   );
   const limited = await login(viewer);
   assert.doesNotMatch(
-    (await limited.get('/admin/guide').expect(200)).text,
+    (await limited.get('/admin/help').expect(200)).text,
     /Launch &amp; handoff readiness|Launch & handoff readiness/,
   );
 });

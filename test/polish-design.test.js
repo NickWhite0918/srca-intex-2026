@@ -46,11 +46,11 @@ after(async () => { await sessionStore?.close(); await db?.destroy(); await fs.r
 
 test('the public footer offers the staff workspace, not sign-in, to signed-in staff', async () => {
   const visitor = (await request(app).get('/about').expect(200)).text;
-  assert.match(visitor, /<a href="\/login">Staff sign in<\/a>/);
+  assert.match(visitor, /<a href="\/login">Staff Sign-in<\/a>/);
   const agent = await login();
   const staff = (await agent.get('/about').expect(200)).text;
-  assert.match(staff, /<footer[\s\S]*<a href="\/admin">Staff workspace<\/a>/);
-  assert.doesNotMatch(staff, /<footer[\s\S]*Staff sign in/);
+  assert.match(staff, /<footer[\s\S]*<a href="\/admin">Staff Workspace<\/a>/);
+  assert.doesNotMatch(staff, /<footer[\s\S]*Staff Sign-in/);
 });
 
 test('public prose names the organization SRCA consistently (SR&C stays only in source citations)', async () => {
