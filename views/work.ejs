@@ -1,5 +1,4 @@
 <%- include('partials/header') %>
-<%- include('partials/public-sections', {group:'work',selected:0}) %>
 <%
   const order = pillars.map(row => row.id).filter(id => content.pillars[id]);
   const shortName = { education: 'Education', 'basic-needs': 'Water & shelter', 'job-creation': 'Jobs' };
