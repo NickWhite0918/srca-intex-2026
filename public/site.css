@@ -1672,9 +1672,13 @@ body:has(.home-hero) {
   width: 48px;
   height: auto;
 }
+.site-header .brand .header-logo {
+  display: block;
+  width: clamp(170px, 39vw, 228px);
+}
 .footer-logo {
   display: block;
-  width: min(320px, 100%);
+  width: min(84px, 100%);
   height: auto;
   background: #fff;
   border-radius: 12px;
