@@ -8,7 +8,7 @@ Admin usability: [compact work pages](ADMIN-NAVIGATION.md) replace the tab group
 
 | # | Feature | Foundation status / next work |
 |---|---|---|
-| 1 | Logo variants | Team logo in use: compact mark (header, favicon, app icons) and full logo (footer, About), built by scripts/build-logos.js; one-color black/white versions, editable source files and client approval still needed |
+| 1 | Logo variants | Team logo in use: full wordmark (public header) and compact mark (footer, favicon, app icons), with the larger compact mark on About, built by scripts/build-logos.js; one-color black/white versions, editable source files and client approval still needed |
 | 2 | Brand guide | Site palette taken from the logo (navy #0b2a5b, royal blue #1650b0, island green #1e7b34, sun yellow #f6bd16), text pairs checked at 4.5:1+; written guide, typography choice and photo direction needed |
 | 3 | Home | Hero with donate box (one-time/monthly online gifts through Stripe Checkout, confirmed by the server and a signed webhook, recorded once with a CRM donor note; falls back to a prefilled donor inquiry without a key; tested in Stripe test mode, live keys need SRCA's own Stripe account — see docs/DONATIONS.md), sourced program figures, stacking pillar panels with CSS scroll transitions, approved-data counters, get-involved paths; photos are SRCA’s own, shared by SRCA for this site (Home, Our work with a home-repair before/after slider, About founders and team, Impact and Get involved banners), built from the originals by scripts/build-photos.js with alt text in src/content.js; originals stay outside the repository |
 | 4 | About | Mission, who we serve, how needs are found, how it's run, Solomon Islands context/history, pilots; board/leadership and client review pending |
