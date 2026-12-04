@@ -445,6 +445,55 @@
   margin: 8px 0 40px;
   scroll-margin-top: 20px;
 }
+/* Home: the landing photo, its heading and the give box all fit on the first screen of a laptop or desktop,
+   so nothing needs scrolling to see. The give box keeps every control, just with tighter spacing. */
+@media (min-width: 901px) {
+  .home-hero.has-photo {
+    min-height: calc(100svh - 101px);
+  }
+  .home-hero.has-photo .home-hero-inner {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+  .home-hero .give-card {
+    padding: 20px 24px;
+  }
+  .home-hero .give-card h2 {
+    font-size: 1.4rem;
+    margin-bottom: 10px;
+  }
+  .home-hero .give-card fieldset,
+  .home-hero .give-focus,
+  .home-hero .other-input {
+    margin-bottom: 10px;
+  }
+  .home-hero .segmented span {
+    padding: 7px;
+  }
+  .home-hero .amounts {
+    gap: 6px;
+  }
+  .home-hero .amounts span {
+    padding: 8px 6px;
+  }
+  .home-hero .give-focus select {
+    padding: 8px 11px;
+  }
+  .home-hero .give-button {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .home-hero .give-note {
+    margin-top: 8px;
+  }
+  .home-hero .give-test {
+    margin-top: 6px;
+    padding: 6px 10px;
+  }
+  .home-hero .give-sponsor {
+    margin-top: 8px;
+  }
+}
 /* Get involved: "Choose where it goes" cards beside one "Make a donation" box (views/partials/give-choose.ejs). */
 .give-choose {
   display: grid;
