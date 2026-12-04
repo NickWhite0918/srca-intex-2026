@@ -30,8 +30,9 @@
   </fieldset>
   <div class="give-choose-box">
     <h2><%- ui('involved.make-a-donation', 'Make a donation') %></h2>
-    <fieldset class="give-frequency segmented"><legend><%- ui('involved.frequency', 'Frequency') %></legend>
-      <label><input type="radio" name="frequency" value="once" checked><span><%- ui('involved.one-time-short', 'One-time') %></span></label><label><input type="radio" name="frequency" value="monthly"><span><%- ui('involved.monthly', 'Monthly') %></span></label>
+    <fieldset class="give-frequency"><legend><%- ui('involved.frequency', 'Frequency') %></legend>
+      <div class="segmented">
+      <label><input type="radio" name="frequency" value="once" checked><span><%- ui('involved.one-time-short', 'One-time') %></span></label><label><input type="radio" name="frequency" value="monthly"><span><%- ui('involved.monthly', 'Monthly') %></span></label></div>
     </fieldset>
     <fieldset class="give-amounts"><legend><%- ui('involved.amount-usd', 'Amount (USD)') %></legend>
       <div class="amounts">
