@@ -1940,9 +1940,35 @@ body:has(.home-hero) {
 .impact-teaser-canvas .map-marker {
   pointer-events: none;
 }
-.map-marker.is-dimmed {
-  opacity: 0.15;
+.map-marker.is-dimmed,
+.island-map .map-marker.is-example.is-dimmed {
+  /* Filtered out (public/island-map.js): hidden, not just faded, so the map shows only what was chosen. */
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+}
+.map-marker {
+  transition: opacity 0.2s, visibility 0.2s;
+}
+.map-filter-status {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #3d4b63;
+}
+.map-list-empty {
+  padding: 14px 4px;
+  font-size: 14px;
+  color: #3d4b63;
+}
+.map-list-empty button {
+  margin-left: 4px;
+}
+/* On wide screens the map sets the height and the site list scrolls inside its panel, so there is no empty space under the map. */
+@media (min-width: 901px) {
+  .map-panel {
+    contain: size;
+    overflow-y: auto;
+  }
 }
 @keyframes srca-ping {
   0% {
