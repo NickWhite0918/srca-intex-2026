@@ -57,10 +57,11 @@ async function submitPitch(db, body) {
   return { accepted: true, id, reference };
 }
 
-async function listPitches(db, status) {
+async function listPitches(db, status, search = '') {
   const query = db('business_pitches').orderBy('created_at', 'desc').limit(200)
     .select('id', 'reference', 'title', 'submitter_name', 'province', 'stage', 'status', 'created_at');
   if (STATUSES.includes(status)) query.where({ status });
+  if (search) query.where(builder => builder.whereILike('title', `%${search}%`).orWhereILike('submitter_name', `%${search}%`).orWhereILike('province', `%${search}%`).orWhereILike('reference', `%${search}%`));
   return query;
 }
 

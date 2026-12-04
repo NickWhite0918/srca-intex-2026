@@ -33,7 +33,7 @@ if (!url || !new URL(url).pathname.endsWith('_test')) throw Error('Use a dedicat
         await page.locator('#crm-board-region').waitFor();
         await sections.getByRole('link', { name: 'Site content', exact: true }).click();
         await page.waitForURL('**/admin/content'); await page.waitForLoadState('load');
-        await Promise.all([page.waitForURL(url=>url.searchParams.get('section')==='photos'),page.getByLabel('Content type',{exact:true}).selectOption('photos')]);
+        await Promise.all([page.waitForURL(url=>url.searchParams.get('section')==='photos'),(async()=>{await page.getByLabel('Content type',{exact:true}).selectOption('photos');await page.getByRole('button',{name:'Apply filters',exact:true}).click();})()]);
         assert.equal(await page.locator('main table').count(),1);
         await page.getByRole('link',{name:'Home · Banner',exact:true}).waitFor();
         await sections.getByRole('link', { name: 'Team', exact: true }).click();
@@ -43,12 +43,12 @@ if (!url || !new URL(url).pathname.endsWith('_test')) throw Error('Use a dedicat
         assert.ok(await page.locator('.team-person').count()>0);
         await page.screenshot({path:'artifacts/navigation-qa/'+name+'-compact-team.png',fullPage:true});
         const role=page.locator('details.compact-role').filter({hasText:'Field worker'});await role.locator('summary').first().click();
-        await page.getByRole('button', { name: 'Preview as Field worker', exact: true }).click();
+        await page.getByRole('button', { name: 'Preview site as Field worker', exact: true }).click();
         await page.getByRole('button', { name: 'Exit role preview', exact: true }).waitFor();
         assert.equal(await sections.getByRole('link', { name: 'Donor & Partners', exact: true }).count(), 0);
         assert.equal(await sections.getByRole('link', { name: 'Team', exact: true }).count(), 0);
         await sections.getByRole('link', { name: 'Review', exact: true }).click();
-        await Promise.all([page.waitForURL('**status=pending'),page.getByLabel('Show',{exact:true}).selectOption('pending')]);
+        await Promise.all([page.waitForURL('**status=pending'),(async()=>{await page.getByLabel('Show',{exact:true}).selectOption('pending');await page.getByRole('button',{name:'Apply filters',exact:true}).click();})()]);
         assert.equal(await page.getByLabel('Show',{exact:true}).locator('option[value="conflict"]').count(),0);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         assert.equal(overflow, false, name + ' horizontal overflow');

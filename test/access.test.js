@@ -22,7 +22,11 @@ after(async()=>{await store?.close();await db?.destroy();});
 
 test('compact work pages combine tools without expanding role visibility',async()=>{
  const admin=await login('admin'),field=await login('field'),alice=await login('alice'),content=await login('content');
- const guide=await admin.agent.get('/admin/guide').expect(200);assert.match(guide.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(guide.text,/class="template-editor"/);
+ await admin.agent.get('/admin/guide').expect(303).expect('Location','/admin/settings');
+ const guide=await admin.agent.get('/admin/settings').expect(200);assert.match(guide.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(guide.text,/class="template-editor"/);
+ const help=await admin.agent.get('/admin/help').expect(200);assert.doesNotMatch(help.text,/Private Slack incoming webhook URL/);
+ const contentSettings=await content.agent.get('/admin/settings').expect(200);assert.match(contentSettings.text,/Turn Edit Text on/);assert.doesNotMatch(contentSettings.text,/Private Slack incoming webhook URL/);
+ await field.agent.get('/admin/settings').expect(403);
  const donor=await admin.agent.get('/admin/contacts?view=board').expect(200);assert.match(donor.text,/class="template-editor"/);assert.doesNotMatch(donor.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(donor.text,/workspace-tabs/);
  const team=await admin.agent.get('/admin/team').expect(200);assert.match(team.text,/id="invite-dialog"/);assert.match(team.text,/class="team-columns"/);assert.match(team.text,/class="compact-role"/);await admin.agent.get('/admin/review').expect(200);
  const leadTeam=await alice.agent.get('/admin/team').expect(200);assert.match(leadTeam.text,/Lead team Slack/);assert.doesNotMatch(leadTeam.text,/id="invite-dialog"|class="team-columns"|id="roles"/);
