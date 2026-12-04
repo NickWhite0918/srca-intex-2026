@@ -1,7 +1,6 @@
 const { LambdaClient, InvokeCommand } = require('@aws-sdk/client-lambda');
 const { Client } = require('pg');
 const crypto = require('node:crypto');
-const { createSiteGithub } = require('./site-github');
 
 const snapshotId = /^(?:rds:)?[a-z0-9][a-z0-9-]{0,254}$/;
 const resourceId = /^db-[A-Z0-9]+$/;
@@ -77,31 +76,12 @@ function createRecovery(config, client = config.databaseRecoveryFunction
   };
 }
 
-function createLiveRecovery(config, github = createSiteGithub(config)) {
-  if (!config.databaseRecoveryLiveEnabled || !github.configured || !config.connection.host) return null;
-  const workflow = '/actions/workflows/database-recovery.yml';
-  async function runs(client) {
-    const { workflow_runs: recent } = await client(`${workflow}/runs?event=workflow_dispatch&branch=main&per_page=10`);
-    return recent;
-  }
-  async function withGithub(action) {
-    try { return await action(await github.client()); }
-    catch (error) { throw error.recoveryError ? error : recoveryError('live_unavailable'); }
-  }
+function createLiveRecovery(config, _github = null, coordinator = require('./emergency-recovery').createEmergencyRecovery(config)) {
+  if (!config.databaseRecoveryLiveEnabled || !config.connection.host || !coordinator?.startRecovery) return null;
   return {
-    status: () => withGithub(async client => {
-      const [latest] = await runs(client);
-      return latest ? { status: latest.status, conclusion: latest.conclusion } : null;
-    }),
-    start: (mode, point, time) => withGithub(async client => {
-      if ((await runs(client)).some(run => run.status !== 'completed')) throw recoveryError('live_busy');
-      await client(`${workflow}/dispatches`, {
-        method: 'POST', body: {
-          ref: 'main', inputs: {
-            request_id: crypto.randomUUID(), mode, point, recovery_time: time, source_host: config.connection.host,
-          },
-        },
-      });
+    status: async actor => (await coordinator.recoveryStatus(actor.id)).progress,
+    start: (mode, point, time, actor) => coordinator.startRecovery(actor.id, {
+      request: crypto.randomUUID(), mode, point, time, host: config.connection.host,
     }),
   };
 }

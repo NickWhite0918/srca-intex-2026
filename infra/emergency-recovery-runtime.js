@@ -53,7 +53,7 @@ module.exports.handler = async event => {
     runtime = createHandler({
       cognito: (operation, input) => cognito.send(new c[operation + 'Command'](input)), store, github,
       configuration: async () => {
-        const result = await beanstalk.send(new b.DescribeConfigurationSettingsCommand({ ApplicationName: 'srca-intex', EnvironmentName: 'srca-intex-web' }));
+        const result = await beanstalk.send(new b.DescribeConfigurationSettingsCommand({ ApplicationName: 'srca-intex', EnvironmentName: process.env.REHEARSAL === 'true' ? 'srca-recovery-rehearsal' : 'srca-intex-web' }));
         const deployed = result.ConfigurationSettings.find(item => item.DeploymentStatus === 'deployed');
         if (!deployed) throw Error('No deployed configuration');
         return Object.fromEntries(deployed.OptionSettings.filter(row => row.Namespace === 'aws:elasticbeanstalk:application:environment').map(row => [row.OptionName, row.Value]));
@@ -63,7 +63,7 @@ module.exports.handler = async event => {
         if (response.FunctionError) throw Error('Recovery metadata unavailable');
         return JSON.parse(Buffer.from(response.Payload).toString());
       },
-      env: { region: process.env.AWS_REGION, pool: process.env.POOL, client: process.env.CLIENT, enabled: process.env.LIVE_ENABLED === 'true' },
+      env: { region: process.env.AWS_REGION, pool: process.env.POOL, client: process.env.CLIENT, enabled: process.env.LIVE_ENABLED === 'true', rehearsal: process.env.REHEARSAL === 'true', lostReopen: process.env.REHEARSAL_FAULT === 'lost-reopen' },
       page: RECOVERY_PAGE,
     });
   }

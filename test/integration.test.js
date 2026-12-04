@@ -854,7 +854,10 @@ test('live restore dispatch requires the exact confirmed recovery time and a cur
     await admin.agent.post(`${page}/restore`).type('form').send({
       _csrf: admin.token, confirm: 'yes', snapshot, confirmed_time: time,
     }).expect(303).expect('Location', `${page}?notice=live`);
-    assert.deepEqual(calls, [['snapshot', snapshot, time]]);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].slice(0, 3), ['snapshot', snapshot, time]);
+    assert.equal(calls[0][3].role, 'admin');
+    assert(calls[0][3].id);
   } finally { await runtime.sessionStore.close(); }
 });
 

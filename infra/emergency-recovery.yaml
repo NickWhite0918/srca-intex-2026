@@ -145,6 +145,10 @@ Resources:
             }
             async function internal(event) {
               if (!uuid.test(event.staffId || '')) throw fail(400, 'Invalid administrator identity.');
+              // IAM InvokeFunction only: HTTP/Function URL events always use the authenticated HTTP path.
+              // The website has already checked the current Admin role and CSRF token.
+              if (event.action === 'website-status') return { ok: true, progress: await progress() };
+              if (event.action === 'website-start') return coordinatedStart(event);
               const key = 'ADMIN#' + event.staffId;
               if (['revoke','purge'].includes(event.action)) {
                 const entry = await directory(event.staffId);
@@ -190,18 +194,38 @@ Resources:
             async function snapshotState() {
               const config = await configuration();
               if (!/^srca-[a-z0-9-]+\.[a-z0-9-]+\.us-east-2\.rds\.amazonaws\.com$/.test(config.DB_HOST || '')) throw fail(503, 'The active database cannot be verified.');
+              if (env.rehearsal && !/^srca-rehearsal-(?:source|live-[a-f0-9]{24})\./.test(config.DB_HOST)) throw fail(503, 'A rehearsal cannot use the production database.');
               const state = await invoke({ action: 'status', host: config.DB_HOST });
               if (!state.ok) throw fail(503, 'Recovery points are temporarily unavailable.');
               return { config, state };
             }
             async function progress() {
-              const lock = await store.get('RECOVERY#ACTIVE');
+              const lock = await store.get('RECOVERY#ACTIVE') || await store.get('RECOVERY#LAST');
               if (!lock) return null;
               const result = await github('GET', '/actions/workflows/database-recovery.yml/runs?event=workflow_dispatch&branch=main&per_page=30');
               const run = result.workflow_runs.find(item => item.display_title === 'Recover database ' + lock.request);
               if (!run) return { request: lock.request, status: 'Dispatch pending or uncertain; do not start another restore.', conclusion: null };
-              if (run.status === 'completed' && run.conclusion === 'success') await store.remove('RECOVERY#ACTIVE', { request: lock.request });
+              if (run.status === 'completed' && run.conclusion === 'success') {
+                await store.put('RECOVERY#LAST', lock);
+                if ((await store.get('RECOVERY#ACTIVE'))?.request === lock.request) {
+                  try { await store.remove('RECOVERY#ACTIVE', { request: lock.request }); }
+                  catch (error) { if (error.name !== 'ConditionalCheckFailedException' && error.status !== 409) throw error; }
+                }
+              }
               return { request: lock.request, status: run.status, conclusion: run.conclusion, url: run.html_url };
+            }
+            async function coordinatedStart(selected) {
+              if (!uuid.test(selected.request || '') || !['snapshot', 'time'].includes(selected.mode)) throw fail(400, 'Invalid recovery request.');
+              const { config, state } = await snapshotState();
+              const point = selected.mode === 'snapshot'
+                ? state.snapshots.find(s => s.id === selected.point && s.ready && s.createdAt === selected.time)
+                : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(selected.point || '') && selected.time === selected.point && state.latest && selected.time <= state.latest;
+              if (!env.enabled || config.DATABASE_RECOVERY_LIVE_ENABLED !== 'true' || selected.host !== config.DB_HOST || !point) throw fail(409, 'Recovery configuration changed or live recovery is disabled. Review again.');
+              try { await store.put('RECOVERY#ACTIVE', { request: selected.request, started: seconds() }, true); }
+              catch (error) { if (error.name === 'ConditionalCheckFailedException' || error.status === 409) throw fail(409, 'A recovery is active or needs operator review. Check progress before retrying.'); throw error; }
+              // Persist before dispatch. A timeout never clears the lock or starts another restore automatically.
+              await github('POST', '/actions/workflows/database-recovery.yml/dispatches', { ref: 'main', inputs: { request_id: selected.request, mode: selected.mode, point: selected.point, recovery_time: selected.time, source_host: selected.host, rehearsal: String(Boolean(env.rehearsal)), rehearsal_fault: env.rehearsal && env.lostReopen ? 'lost-reopen' : 'none' } });
+              return { ok: true, request: selected.request };
             }
             async function http(event) {
               const method = event.requestContext.http.method, route = event.rawPath;
@@ -271,17 +295,14 @@ Resources:
                 if (!selected || selected.actor !== actor.id || selected.expires < seconds() || selected.time !== body.confirmedTime) throw fail(409, 'Confirmation expired. Review the recovery point again.');
                 const { config, state } = await snapshotState();
                 if (!env.enabled || config.DATABASE_RECOVERY_LIVE_ENABLED !== 'true' || config.DB_HOST !== selected.host || !state.snapshots.some(s => s.id === selected.point && s.ready && s.createdAt === selected.time)) throw fail(409, 'Recovery configuration changed. Review again.');
-                await store.put('RECOVERY#ACTIVE', { request: body.request, started: seconds() }, true);
-                // Persist the lock before dispatch. A timeout must never cause an automatic duplicate restore.
-                await github('POST', '/actions/workflows/database-recovery.yml/dispatches', { ref: 'main', inputs: { request_id: body.request, mode: 'snapshot', point: selected.point, recovery_time: selected.time, source_host: selected.host } });
-                return { ok: true, request: body.request };
+                return coordinatedStart({ request: body.request, mode: 'snapshot', ...selected });
               }
               if (route === '/api/progress') return { progress: await progress() };
               throw fail(404, 'Page not found.');
             }
             return async event => {
               if (!event.requestContext) {
-                try { return await internal(event); } catch { return { ok: false, message: 'Emergency access synchronization failed. No website access change was committed.' }; }
+                try { return await internal(event); } catch (error) { return { ok: false, status: error.status || 503, message: event.action?.startsWith('website-') && error.status ? error.message : 'Emergency access synchronization failed. No website access change was committed.' }; }
               }
               const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
                 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
@@ -352,7 +373,7 @@ Resources:
               runtime = createHandler({
                 cognito: (operation, input) => cognito.send(new c[operation + 'Command'](input)), store, github,
                 configuration: async () => {
-                  const result = await beanstalk.send(new b.DescribeConfigurationSettingsCommand({ ApplicationName: 'srca-intex', EnvironmentName: 'srca-intex-web' }));
+                  const result = await beanstalk.send(new b.DescribeConfigurationSettingsCommand({ ApplicationName: 'srca-intex', EnvironmentName: process.env.REHEARSAL === 'true' ? 'srca-recovery-rehearsal' : 'srca-intex-web' }));
                   const deployed = result.ConfigurationSettings.find(item => item.DeploymentStatus === 'deployed');
                   if (!deployed) throw Error('No deployed configuration');
                   return Object.fromEntries(deployed.OptionSettings.filter(row => row.Namespace === 'aws:elasticbeanstalk:application:environment').map(row => [row.OptionName, row.Value]));
@@ -362,7 +383,7 @@ Resources:
                   if (response.FunctionError) throw Error('Recovery metadata unavailable');
                   return JSON.parse(Buffer.from(response.Payload).toString());
                 },
-                env: { region: process.env.AWS_REGION, pool: process.env.POOL, client: process.env.CLIENT, enabled: process.env.LIVE_ENABLED === 'true' },
+                env: { region: process.env.AWS_REGION, pool: process.env.POOL, client: process.env.CLIENT, enabled: process.env.LIVE_ENABLED === 'true', rehearsal: process.env.REHEARSAL === 'true', lostReopen: process.env.REHEARSAL_FAULT === 'lost-reopen' },
                 page: RECOVERY_PAGE,
               });
             }

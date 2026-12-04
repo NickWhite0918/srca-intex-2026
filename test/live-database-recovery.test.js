@@ -1,6 +1,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { recoverLive, readInputs } = require('../scripts/live-database-recovery');
+test('readiness recognizes only a real ready response or the exact expected maintenance response',async()=>{
+ const {probeReadiness}=require('../scripts/live-database-recovery');
+ const response=(status,body)=>async()=>({ok:status===200,status,json:async()=>body});
+ assert.equal(await probeReadiness('https://synthetic.invalid',response(200,{status:'ready'})),'ready');
+ assert.equal(await probeReadiness('https://synthetic.invalid',response(503,{status:'maintenance'})),'maintenance');
+ assert.equal(await probeReadiness('https://synthetic.invalid',response(200,{status:'maintenance'})),'maintenance');
+ assert.equal(await probeReadiness('https://synthetic.invalid',response(500,{status:'maintenance'})),null);
+ assert.equal(await probeReadiness('https://synthetic.invalid',response(503,{status:'unavailable'})),null);
+ assert.equal(await probeReadiness('https://synthetic.invalid',async()=>{throw Error('unreachable');}),null);
+});
 
 function fixture({ differs = false, failReopen = false, unreachable = false } = {}) {
   const source = 'srca-original';
