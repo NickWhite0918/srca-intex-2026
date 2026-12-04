@@ -23,7 +23,7 @@ after(async()=>{await store?.close();await db?.destroy();});
 test('compact work pages combine tools without expanding role visibility',async()=>{
  const admin=await login('admin'),field=await login('field'),alice=await login('alice'),content=await login('content');
  const guide=await admin.agent.get('/admin/guide').expect(200);assert.match(guide.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(guide.text,/class="template-editor"/);
- const donor=await admin.agent.get('/admin/contacts').expect(200);assert.match(donor.text,/class="template-editor"/);assert.doesNotMatch(donor.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(donor.text,/workspace-tabs/);
+ const donor=await admin.agent.get('/admin/contacts?view=board').expect(200);assert.match(donor.text,/class="template-editor"/);assert.doesNotMatch(donor.text,/Private Slack incoming webhook URL/);assert.doesNotMatch(donor.text,/workspace-tabs/);
  const team=await admin.agent.get('/admin/team').expect(200);assert.match(team.text,/id="invite-dialog"/);assert.match(team.text,/class="team-columns"/);assert.match(team.text,/class="compact-role"/);await admin.agent.get('/admin/review').expect(200);
  const leadTeam=await alice.agent.get('/admin/team').expect(200);assert.match(leadTeam.text,/Lead team Slack/);assert.doesNotMatch(leadTeam.text,/id="invite-dialog"|class="team-columns"|id="roles"/);
  for(const section of ['pages','photos','businesses','stories']){const page=await content.agent.get('/admin/content?section='+section).expect(200);assert.equal((page.text.match(/<table/g)||[]).length,1);assert.match(page.text,/name="section"/);}
@@ -37,11 +37,11 @@ test('compact work pages combine tools without expanding role visibility',async(
 test('single-capability roles keep directory, transaction, CRM and team data separate on shared pages',async()=>{
  const id=crypto.randomUUID();await db('contacts').insert({id,email:'private-directory@example.test',display_name:'DirectoryOnly',country:'Test',type:'donor',status:'New',owner_id:users.field.id});
  await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'donors.view':true})});
- const directory=await login('field');const page=await directory.agent.get('/admin/contacts').expect(200);assert.doesNotMatch(page.text,/DirectoryOnly|private-directory@example.test|id="crm-board-region"|id="templates"/);await directory.agent.get('/admin/contacts/'+id).expect(403);await directory.agent.get('/admin/team').expect(403);
+ const directory=await login('field');const page=await directory.agent.get('/admin/contacts?view=board').expect(200);assert.doesNotMatch(page.text,/DirectoryOnly|private-directory@example.test|id="crm-board-region"|id="templates"/);await directory.agent.get('/admin/contacts/'+id).expect(403);await directory.agent.get('/admin/team').expect(403);
  await db('donations').insert({id:crypto.randomUUID(),stripe_session_id:'cs_test_capability',frequency:'once',amount_cents:1234,currency:'usd',contact_id:id,livemode:true});
  await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'donations.view':true})});
- const gifts=await login('field');const transactions=await gifts.agent.get('/admin/contacts').expect(200);assert.doesNotMatch(transactions.text,/12.34|DirectoryOnly|id="crm-board-region"|id="templates"/);await gifts.agent.get('/api/crm/board').expect(403);
- await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'crm.contact':true})});const slack=await login('field');assert.doesNotMatch((await slack.agent.get('/admin/team').expect(200)).text,/class="team-columns"|Private invitation link|Private Slack incoming webhook/);await slack.agent.get('/admin/contacts').expect(403);
+ const gifts=await login('field');const transactions=await gifts.agent.get('/admin/contacts?view=board').expect(200);assert.doesNotMatch(transactions.text,/12.34|DirectoryOnly|id="crm-board-region"|id="templates"/);await gifts.agent.get('/api/crm/board').expect(403);
+ await db('staff_users').where({id:users.field.id}).update({permission_override:JSON.stringify({'crm.contact':true})});const slack=await login('field');assert.doesNotMatch((await slack.agent.get('/admin/team').expect(200)).text,/class="team-columns"|Private invitation link|Private Slack incoming webhook/);await slack.agent.get('/admin/contacts?view=board').expect(403);
 });
 
 test('confirmed gifts create New leads, select thank-you drafts and preserve repeat ownership/history',async()=>{
@@ -53,7 +53,7 @@ test('confirmed gifts create New leads, select thank-you drafts and preserve rep
  const notes=(await db('contact_notes').where({contact_id:c.id})).length;await recordDonation(db,gift('Two','giftlead@example.test'));assert.equal((await db('contact_notes').where({contact_id:c.id})).length,notes);
  const newGift=await recordDonation(db,gift('New','new-gift@example.test'));assert.equal((await db('contacts').where({id:newGift.contact_id}).first()).status,'New');
  const unidentified=await recordDonation(db,gift('Unknown',null));const unknown=await db('contacts').where({id:unidentified.contact_id}).first();assert.equal(unknown.email,null);assert.equal(unknown.status,'New');assert.equal((await messages.drafts(db,unknown)).emailEnabled,false);
- const alice=await login('alice');const board=await alice.agent.get('/admin/contacts').expect(200);assert.match(board.text,/class="giving-summary"/);assert.match(board.text,/GiftLead/);assert.doesNotMatch(board.text,/new-gift@example.test/);
+ const alice=await login('alice');const board=await alice.agent.get('/admin/contacts?view=board').expect(200);assert.match(board.text,/class="giving-summary"/);assert.match(board.text,/GiftLead/);assert.doesNotMatch(board.text,/new-gift@example.test/);
 });
 
 test('role deletion reviews reassignment, rejects races and protects Admin; restore does not revive invitations',async()=>{
@@ -84,7 +84,7 @@ test('role deletion reviews reassignment, rejects races and protects Admin; rest
 test('assigned/shared CRM scope applies to board/list counts, APIs, direct URLs, writes and donor history',async()=>{
  const a=await crm.saveContact(db,users.admin,null,lead('AliceLead',users.alice.id));const b=await crm.saveContact(db,users.admin,null,lead('BobLead',users.bob.id));
  const alice=await login('alice'),manager=await login('manager');
- const board=await alice.agent.get('/admin/contacts').expect(200);assert.match(board.text,/AliceLead/);assert.doesNotMatch(board.text,/BobLead/);
+ const board=await alice.agent.get('/admin/contacts?view=board').expect(200);assert.match(board.text,/AliceLead/);assert.doesNotMatch(board.text,/BobLead/);
  assert.equal((await alice.agent.get('/api/crm/contacts')).body.total,1);assert.equal((await alice.agent.get('/api/crm/board?q=BobLead')).body.total,0);
  assert.doesNotMatch((await alice.agent.get('/admin/contacts?view=list')).text,/BobLead/);
  await alice.agent.get('/admin/contacts/'+b.id).expect(404);await alice.agent.get('/admin/contacts/'+b.id+'/edit').expect(404);
@@ -112,7 +112,7 @@ test('assigned/shared CRM scope applies to board/list counts, APIs, direct URLs,
 test('only lead-contact roles receive Slack guidance; field, content and viewer access stay separate',async()=>{
  const alice=await login('alice'),field=await login('field'),content=await login('content'),viewer=await login('viewer');
  await alice.agent.get('/admin/team-chat').expect(200);
- for(const s of [field,content,viewer]){await s.agent.get('/admin/team-chat').expect(403);assert.doesNotMatch((await s.agent.get('/admin')).text,/Lead team Slack|Join SRCA Slack/);await s.agent.get('/admin/contacts').expect(403);await s.agent.get('/admin/donors').expect(403);}
+ for(const s of [field,content,viewer]){await s.agent.get('/admin/team-chat').expect(403);assert.doesNotMatch((await s.agent.get('/admin')).text,/Lead team Slack|Join SRCA Slack/);await s.agent.get('/admin/contacts?view=board').expect(403);await s.agent.get('/admin/donors').expect(403);}
  assert.equal((await field.agent.get('/api/field/bootstrap')).body.canSubmit,true);await viewer.agent.get('/api/field/bootstrap').expect(403);
  await content.agent.get('/admin/content').expect(200);await content.agent.post('/admin/content/'+crypto.randomUUID()+'/publish').type('form').send({_csrf:content.token}).expect(403);
  await field.agent.post('/admin/entries/'+crypto.randomUUID()+'/review').type('form').send({_csrf:field.token,status:'approved',version:1}).expect(403);

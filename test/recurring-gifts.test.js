@@ -115,21 +115,21 @@ test('the CRM tags monthly donors on the board and lists the gift on the lead pa
   await send('checkout.session.completed', checkout);
   const contact = await db('contacts').where({ email: 'monthly@example.test' }).first();
   const agent = await login(admin);
-  const board = (await agent.get('/admin/contacts').expect(200)).text;
+  const board = (await agent.get('/admin/contacts?view=board').expect(200)).text;
   assert.match(board, /<span class="tag recurring">Monthly donor \(test\)<\/span>/);
   const lead = (await agent.get(`/admin/contacts/${contact.id}`).expect(200)).text;
   assert.match(lead, /Monthly gifts/); assert.match(lead, /\$25 USD a month/); assert.match(lead, />Active</);
   await send('customer.subscription.updated', { id: 'sub_monthly1', status: 'past_due' });
-  assert.match((await agent.get('/admin/contacts').expect(200)).text, /Monthly gift: payment issue/);
+  assert.match((await agent.get('/admin/contacts?view=board').expect(200)).text, /Monthly gift: payment issue/);
 });
 
 test('board columns explain each stage, and Closed reads as not moving forward', async () => {
   const agent = await login(admin);
-  const board = (await agent.get('/admin/contacts').expect(200)).text;
+  const board = (await agent.get('/admin/contacts?view=board').expect(200)).text;
   assert.match(board, /<p class="crm-column-help">Gave or agreed to partner\. Keep them updated\.<\/p>/);
   assert.match(board, /<p class="crm-column-help">Not moving forward: declined, stopped replying after follow-ups, or not a fit\. History is kept\.<\/p>/);
   await db('contacts').insert({ id: crypto.randomUUID(), email: 'card@example.test', display_name: 'Card Person', country: 'USA', type: 'donor', organization: 'Card Org' });
-  const html = (await agent.get('/admin/contacts').expect(200)).text;
+  const html = (await agent.get('/admin/contacts?view=board').expect(200)).text;
   assert.match(html, /<option value="Closed" >Closed \(not moving forward\)<\/option>/);
   assert.match(html, /class="crm-card-head"[\s\S]*?Card Org[\s\S]*?class="crm-card-person">Card Person/);
   assert.match(html, /<details class="crm-card-actions"><summary>Move or assign/);

@@ -5,7 +5,7 @@
   const form = document.querySelector('form.compact-filters');
   const results = document.getElementById('crm-results');
   if (!form || !results || !window.fetch || !window.DOMParser) return;
-  const viewOf = url => new URL(url, location.href).searchParams.get('view') === 'list' ? 'list' : 'board';
+  const viewOf = url => new URL(url, location.href).searchParams.get('view') === 'board' ? 'board' : 'list';
   async function show(url, push) {
     results.setAttribute('aria-busy', 'true');
     try {

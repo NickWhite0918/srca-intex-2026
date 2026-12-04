@@ -98,12 +98,12 @@ test('inline wording keeps admin interfaces Admin-only and business records outs
  await editor.agent.post('/admin/content/page/'+section.key).type('form').send({_csrf:editor.token,version:1,[field.name]:'Forbidden'}).expect(403);
  const initial=(await admin.agent.get('/api/content/inline').query(query).expect(200)).body;
  const saved=(await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:initial.version,value:'Relationships desk'}).expect(200)).body;
- assert.doesNotMatch((await admin.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ assert.doesNotMatch((await admin.agent.get('/admin/contacts?view=board').expect(200)).text,/Relationships desk/);
  assert.match((await admin.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
  assert.doesNotMatch((await viewer.agent.get('/admin/contacts?preview='+saved.previewId).expect(200)).text,/Relationships desk/);
  await editor.agent.get('/admin/content/'+saved.itemId).expect(403);
  await admin.agent.post('/api/content/inline').set('X-CSRF-Token',admin.token).send({...query,version:saved.version,value:'Relationships desk',publish:true}).expect(200);
- assert.match((await viewer.agent.get('/admin/contacts').expect(200)).text,/Relationships desk/);
+ assert.match((await viewer.agent.get('/admin/contacts?view=board').expect(200)).text,/Relationships desk/);
  for(const target of ['contacts:any','donation:any','staff:any'])await admin.agent.get('/api/content/inline').query({target,field:'name'}).expect(404);
  await editor.agent.post('/api/content/inline').set('X-CSRF-Token',editor.token).send({target:'page:home-hero',field:'heading',version:1,value:'Editor direct publish',publish:true}).expect(403);
  await admin.agent.post('/admin/edit-mode').type('form').send({_csrf:admin.token,return_to:'/admin/team'}).expect(303);
@@ -1105,7 +1105,7 @@ test('CRM automation: My leads, Your leads on the Overview, quick assign, and re
   const list = (await admin.get('/admin/contacts?view=list&owner=me').expect(200)).text;
   assert.match(list, /Mine Waiting Long/); assert.doesNotMatch(list, /Editor Owned Lead/); assert.match(list, /aria-current="page"[^>]*>My leads<\/a>|>My leads<\/a>/);
   await admin.get('/admin/contacts?view=list&owner=nobody').expect(400);
-  const board = (await admin.get('/admin/contacts').expect(200)).text;
+  const board = (await admin.get('/admin/contacts?view=board').expect(200)).text;
   assert.match(board, /class="tag mine">Yours<\/span>/); assert.match(board, new RegExp(`action="/admin/contacts/${theirs}/owner"`));
   // Overview: Your leads, oldest waiting first, overdue flagged.
   let overview = (await admin.get('/admin').expect(200)).text;
@@ -1163,7 +1163,7 @@ test('CRM stage saves are versioned, preserve ownership and enforce permissions 
     .send({ _csrf: editor.token, status: 'Partner/Donor', version: saved.version }).expect(303);
   await editor.agent.get('/admin/contacts/export').expect(403);
   await editor.agent.get('/admin/contacts/'+contact.id+'/delete').expect(403);
-  const viewerBoard = await viewer.agent.get('/admin/contacts').expect(200);
+  const viewerBoard = await viewer.agent.get('/admin/contacts?view=board').expect(200);
   assert.doesNotMatch(viewerBoard.text, /class="crm-move-form"/);
   assert.match(viewerBoard.text, /draggable="false"/);
 });
@@ -1183,9 +1183,9 @@ test('CRM archive and repeat inquiries retain history and owner, then reopen arc
     .send({ version: contact.version, _csrf: editor.token }).expect(303);
   let archived = await db('contacts').where({ id: contact.id }).first();
   assert.ok(archived.archived_at);
-  const active = await editor.agent.get('/admin/contacts').expect(200);
+  const active = await editor.agent.get('/admin/contacts?view=board').expect(200);
   assert.doesNotMatch(active.text, new RegExp('data-contact-id="'+contact.id+'"'));
-  const archiveBoard = await editor.agent.get('/admin/contacts?archive=archived').expect(200);
+  const archiveBoard = await editor.agent.get('/admin/contacts?view=board&archive=archived').expect(200);
   assert.match(archiveBoard.text, new RegExp('data-contact-id="'+contact.id+'"'));
   assert.doesNotMatch(archiveBoard.text, /class="crm-move-form"/);
   await editor.agent.post('/api/crm/contacts/'+contact.id+'/stage').set('X-CSRF-Token', editor.token)
@@ -1303,7 +1303,7 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
     display_name: i===0?'100% _ <script>synthetic</script>':'Page Person '+i, country: 'Solomon Islands',
     type: 'business', status: 'New', owner_id: users.admin.id }));
   await db('contacts').insert(rows);
-  const board = await admin.agent.get('/admin/contacts').expect(200);
+  const board = await admin.agent.get('/admin/contacts?view=board').expect(200);
   assert.match(board.text, /id="crm-total">221<\/strong> matching/);
   assert.equal((board.text.match(/class="crm-card"/g)||[]).length, 50);
   assert.match(board.text, /crm-load-more/);
@@ -1320,7 +1320,7 @@ test('CRM board and list paginate beyond 200 with accurate filters, escaped frag
   assert.equal(filtered.body.total, 1);
   assert.match(filtered.body.html, /&lt;script&gt;/); assert.doesNotMatch(filtered.body.html, /<script>synthetic/);
   const list = await admin.agent.get('/admin/contacts?view=list&page=5').expect(200);
-  assert.equal((list.text.match(/<tr><td>/g)||[]).length, 21);
+  assert.equal((list.text.match(/<tr><th scope="row"/g)||[]).length, 21);
   const empty = await admin.agent.get('/api/crm/contacts?owner=unassigned').expect(200); assert.equal(empty.body.total, 0);
   const exportCsv = await admin.agent.get('/admin/contacts/export').expect(200);
   assert.match(exportCsv.text, /archived_at/); assert.ok(exportCsv.text.includes('page-220@example.test'));
@@ -1340,11 +1340,11 @@ test('CRM flags and filters inquiries with no reply after 5 business days', asyn
   };
   await add('Waiting Long', 12, false); await add('Waiting Short', 1, false); await add('Answered Long', 12, true);
   const list = (await admin.get('/admin/contacts?view=list').expect(200)).text;
-  assert.match(list, /Waiting Long<\/a> <span class="tag overdue">No reply · \d+ business days<\/span>/);
+  assert.match(list, /Waiting Long<\/a><span class="crm-tags">(?:<span class="tag[^"]*">[^<]*<\/span>)*<span class="tag overdue">No reply · \d+ business days<\/span>/);
   assert.doesNotMatch(list, /Waiting Short<\/a> <span class="tag overdue">/); assert.doesNotMatch(list, /Answered Long<\/a> <span class="tag overdue">/);
   const filtered = (await admin.get('/admin/contacts?view=list&reply=overdue').expect(200)).text;
   assert.match(filtered, /Waiting Long/); assert.doesNotMatch(filtered, /Waiting Short|Answered Long/);
-  assert.match((await admin.get('/admin/contacts').expect(200)).text, /class="tag overdue">No reply/);
+  assert.match((await admin.get('/admin/contacts?view=board').expect(200)).text, /class="tag overdue">No reply/);
   await admin.get('/admin/contacts?view=list&reply=everything').expect(400);
   assert.match((await admin.get('/admin').expect(200)).text, /href="\/admin\/contacts\?view=list&amp;reply=overdue"/);
 });
@@ -1790,7 +1790,7 @@ test('automatic email replies require setup, retain sender snapshots and dedupli
  await automated.deliverOne(db,config,async(url,request)=>{calls.push({url,...request});return {ok:true,status:200,json:async()=>({id:'synthetic-provider-id'})};});
  assert.equal(calls[0].body,calls[1].body);assert.equal(calls[0].headers['Idempotency-Key'],calls[1].headers['Idempotency-Key']);const payload=JSON.parse(calls[1].body);assert.deepEqual(payload.to,['after-auto@example.test']);assert.match(payload.text,/Original Sender/);assert.doesNotMatch(payload.text,/Private inquiry details|Edited display name/);
  assert.equal((await db('customer_message_outbox').first()).status,'accepted');assert.equal((await db('inquiries').where({id:result.id}).first()).staff_responded_at,null);
- const html=(await agent.get('/admin/contacts').expect(200)).text;assert.match(html,/Automatic messages/);assert.doesNotMatch(html,new RegExp('re_'+'a'.repeat(32)));
+ const html=(await agent.get('/admin/contacts?view=board').expect(200)).text;assert.match(html,/Automatic messages/);assert.doesNotMatch(html,new RegExp('re_'+'a'.repeat(32)));
  const settings=await automated.page(db,users.admin);assert.equal(settings.emailReady,true);assert.equal(settings.resend_key_encrypted,undefined);
 });
 test('automatic message preferences enforce lead scope, consent, caps and live-only donation events',async()=>{
