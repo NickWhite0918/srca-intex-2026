@@ -1,6 +1,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../infra/emergency-recovery-handler');
+test('generated Lambda artifact exports the configured entry point', () => {
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+  const template = fs.readFileSync(path.join(__dirname, '../infra/emergency-recovery.yaml'), 'utf8');
+  const source = template.split('        ZipFile: |\n')[1].split('\n  PortalUrl:')[0]
+    .split('\n').map(line => line.startsWith('          ') ? line.slice(10) : line).join('\n');
+  const module = { exports: {} };
+  vm.runInNewContext(source, { module, exports: module.exports, require, Buffer });
+  assert.equal(typeof module.exports.handler, 'function');
+});
 const id = '12345678-1234-4123-8123-123456789abc';
 function fixture() {
   const records = new Map([['ADMIN#'+id,{sub:'test-sub',active:true,epoch:'current',authVersion:1}]]);

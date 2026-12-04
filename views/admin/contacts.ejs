@@ -20,6 +20,7 @@
 <%# One lead per row, read left to right; the header row stays visible while scrolling. %>
 <div class="table-wrap crm-table-wrap"><table class="crm-table"><caption><%- ui('ui-admin-contacts.s-2d58d57ab4f4', "Leads · page") %> <%= page %></caption><thead><tr><%
   // Click a column title to sort by it; click again to reverse. Sorting covers every page of results, not only this one.
+  const seeGiving = can('donors.view') || can('donations.view');
   const esc = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const head = (key, rawLabel, cls = '') => {
     const label = esc(rawLabel);
