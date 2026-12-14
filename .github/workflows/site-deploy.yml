@@ -17,6 +17,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    # Portfolio retirement: do not create AWS resources or deployments from this archive.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
