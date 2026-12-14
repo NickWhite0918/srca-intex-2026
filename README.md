@@ -1,5 +1,7 @@
 # SRCA · INTEX 2026
 
+**Portfolio archive (December 14, 2026):** The course project is complete. `npm run build:portfolio` builds a free static portfolio distribution in `artifacts/portfolio`, with the public site and browser-local, fictional CRM/review/field demonstrations. See [portfolio hosting and retirement](docs/PORTFOLIO.md). The original application below remains available as source; AWS deployment and recovery workflows are intentionally disabled. AWS shutdown and Cloudflare publication are still pending verification, so the old environment links below are historical and may eventually stop working.
+
 One shared JavaScript application for Solomon Rise & Care Association: public website, staff administration, and an installable offline field app.
 
 **Live team environment:** https://srca.3-06.is404.net · [Staff sign-in](https://srca.3-06.is404.net/login) · [Deployment record](docs/DEPLOYMENT.md). It is a working foundation with labeled sample projects; the remaining feature and course checks are listed below.

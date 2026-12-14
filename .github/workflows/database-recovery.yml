@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   recover:
-    if: github.ref == 'refs/heads/main'
+    # Portfolio retirement: recovery remains stopped and cannot provision replacement RDS instances.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
