@@ -2,6 +2,17 @@
 
 On December 14, 2026, Nick confirmed that the course project is finished and chose a public website plus interactive sample admin demo. He also included the separate cougarcalc course lab in the AWS retirement scope. Preserve the original source, assignment evidence and private backups; do not resume the unfinished recovery work.
 
+## Live portfolio
+
+- Public site: https://srca-intex-portfolio.nickwhite0918.workers.dev/
+- Interactive sample workspace: https://srca-intex-portfolio.nickwhite0918.workers.dev/demo/
+- Cloudflare service: `srca-intex-portfolio` on Nick's existing account.
+- Published December 14, 2026; initial deployment version `22b7241c`.
+- Asset-only Workers hosting: no Worker script, bindings, database or runtime secrets. Cloudflare's dashboard confirms these requests are served at no charge. See [static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+- Direct ZIP upload, HTML handling `auto-trailing-slash`, assets directory `/`, not-found handling `none`.
+
+Live verification covered public pages, CRM stage changes surviving reload, local field saving and simulated sync to Review. This is a portfolio simulation, with no organization data or real transactions.
+
 ## Build and host
 
 ```sh
@@ -9,7 +20,7 @@ npm ci
 npm run build:portfolio
 ```
 
-Upload only `artifacts/portfolio` to a free Cloudflare Pages project, or connect the repository with build command `npm run build:portfolio` and output directory `artifacts/portfolio`. No Pages Functions, Workers script, R2, database, API keys or environment secrets are required. A free `pages.dev` address is sufficient and can be shared by all four teammates. Do not upload the repository root, private backup files, `.env` or AWS exports. Keep the Cloudflare account on a free plan.
+Run the build, ZIP the **contents** of `artifacts/portfolio` with `index.html` at the ZIP root, then use Cloudflare Workers & Pages → `srca-intex-portfolio` → upload a new deployment. Retain the static-only configuration above. This project uses the free `workers.dev` address and is not connected to Git for automatic publication. A future Cloudflare Pages connection can instead use build command `npm run build:portfolio` and output directory `artifacts/portfolio`. No Pages Functions, R2, database, API keys or environment secrets are required. Share the public URL with all teammates. Upload only the portfolio output, never the repository root, private backup files, `.env` or AWS exports. No new paid plan or service was enabled.
 
 The 21 public pages in `portfolio/pages` are pre-rendered from the repository's real EJS templates using an isolated local synthetic database. They preserve the original styling and assets. They are an archival snapshot, not a public claim of current SRCA results. The admin workspace is a separate, clearly labeled simulation using fictional people and browser-local records. The original authenticated server and data model remain unchanged in source. No password is needed for this demo because it contains no protected organization data.
 
@@ -36,14 +47,16 @@ This optional refresh applies the original migrations and synthetic seed data. N
 
 Focused checks: `npm run check`; `node test/portfolio-browser.js` (installed Playwright Chromium/WebKit required). The latter checks desktop and iPhone-sized browsers without AWS or a database. Physical phone and final Cloudflare URL verification must be reported separately.
 
-## AWS retirement — completion gate
+## Private archives and AWS retirement
 
-At this change, Cloudflare publication, live inventories, database/media backups and AWS deletion have **not** been completed. Do not infer zero AWS charges from this code change. Source ZIP: `SRCA-Completed-Application-e66c849.zip` was created locally from the original completed commit, before portfolio changes. The original Beanstalk saved-configuration assignment files are retained separately.
+The portfolio is live and the private archives passed local restore verification. AWS retirement is currently in progress after Nick's final deletion confirmation; do not assume all AWS charges have stopped until final resource verification is recorded.
 
-Before final deletion approval, inventory both SRCA and the cougarcalc lab across enabled regions. Export each necessary PostgreSQL database to a private off-AWS archive, verify dump contents, download private photo objects and needed versions, preserve application settings/schema/evidence, and record file hashes. Do not commit backups, customer records or credential exports. Preserve required encryption material privately if needed to restore the original application.
+The original completed source was archived locally as `SRCA-Completed-Application-e66c849.zip` before the portfolio changes. Its SHA-256 is `64a9f5a00aef8d14b4f01d0c5b471e6de62dff71179986e2d4aa520ae06adfb4`. Beanstalk saved-configuration assignment evidence remains separate.
 
-After the new portfolio URL and archives are verified, present exact resources and obtain permanent-deletion confirmation. Terminating Beanstalk alone is insufficient: verify RDS production/recovery/lab instances, retained snapshots/backups, S3 versions and incomplete uploads, EC2/ALBs, EBS/EIPs, DynamoDB/PITR, Secrets Manager, CloudWatch and any leftover rehearsal resources. CloudFormation retention policies and RDS deletion protection can leave billable resources behind. Never delete unrelated resources discovered outside the approved projects without checking scope.
+The private `SRCA-and-Course-Lab-Private-Backup.zip` is stored outside this public repository on Nick's Windows computer. It includes database exports, all 19 private photo versions, both current deployment bundles, configuration/templates, recovery directory metadata and necessary credentials. Do not publish or commit it. SHA-256: `ad3d84cae11d326108a157db18e32b9030d3fd976fda843d94c3318fb7ebfbaf`.
 
-The two AWS deployment/recovery GitHub workflows are intentionally disabled in this change; remove stale AWS OIDC/runtime/operator integration access during the final retirement so historical workflow versions or the old site cannot recreate resources. Check subscriptions, support plans, other regions and billing after cleanup. Previously accrued usage and delayed billing may still appear even after ongoing resources are removed.
+All five logical database exports restored successfully in local PostgreSQL verification, including the three application databases and two default `postgres` exports. All 19 photo versions matched hashes. The course lab's one table/eight records were exported as schema plus CSV because its runtime login could not read a sequence's current counter; its verified restore script rebuilds that counter from preserved record IDs. Historical AWS snapshots are not retained as separate off-AWS restore points.
 
-Record the final Cloudflare URL, archive verification, deletion inventory and billing follow-up here after those steps actually complete. No Trello updates are part of this task.
+Nick explicitly confirmed permanent cleanup of both SRCA and cougarcalc: two Beanstalk environments and associated compute/load balancers, all three RDS instances and 27 snapshots, all three S3 buckets and versions, project recovery/login services, secrets, logs, stacks and SRCA AWS deployment/operator access. The prepared manifest was pinned to account `024505387065`, Ohio, SHA-256 `1175001c6e57bd88e562ad5dcc532258fa2976db7bcabef9b7c8ab228a518043`. GitHub access and the Cloudflare portfolio are retained. No Trello changes were made.
+
+The unfinished live-recovery rehearsal was not resumed or activated. The existing AWS deployment and recovery workflows remain disabled. Previously accrued usage may appear later in AWS billing. The account itself remains open; this task retires the two course projects.
