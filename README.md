@@ -2,7 +2,7 @@
 
 **Live portfolio:** [Public website](https://srca-intex-portfolio.nickwhite0918.workers.dev/) · [Interactive sample workspace](https://srca-intex-portfolio.nickwhite0918.workers.dev/demo/) · [Hosting and retirement guide](docs/PORTFOLIO.md)
 
-**Course project archive (December 14, 2026):** The free portfolio contains the public site and fictional browser-local CRM, field and review demonstrations. The original Node/Express/EJS/PostgreSQL application remains below as source. AWS deployment and recovery workflows are disabled. The verified Cloudflare portfolio is live. The approved AWS retirement is in progress; the former AWS sites are being removed.
+**Course project archive (December 14, 2026):** The free portfolio contains the public site and fictional browser-local CRM, field and review demonstrations. The original Node/Express/EJS/PostgreSQL application remains below as source. AWS deployment and recovery workflows are disabled. Both former AWS course projects have been retired; final checks across 17 enabled regions found no remaining checked billable hosting/storage resources. Use the Cloudflare portfolio links above.
 
 One shared JavaScript application for Solomon Rise & Care Association: public website, staff administration, and an installable offline field app.
 
