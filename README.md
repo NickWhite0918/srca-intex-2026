@@ -1,10 +1,12 @@
 # SRCA · INTEX 2026
 
-**Portfolio archive (December 14, 2026):** The course project is complete. `npm run build:portfolio` builds a free static portfolio distribution in `artifacts/portfolio`, with the public site and browser-local, fictional CRM/review/field demonstrations. See [portfolio hosting and retirement](docs/PORTFOLIO.md). The original application below remains available as source; AWS deployment and recovery workflows are intentionally disabled. AWS shutdown and Cloudflare publication are still pending verification, so the old environment links below are historical and may eventually stop working.
+**Live portfolio:** [Public website](https://srca-intex-portfolio.nickwhite0918.workers.dev/) · [Interactive sample workspace](https://srca-intex-portfolio.nickwhite0918.workers.dev/demo/) · [Hosting and retirement guide](docs/PORTFOLIO.md)
+
+**Course project archive (December 14, 2026):** The free portfolio contains the public site and fictional browser-local CRM, field and review demonstrations. The original Node/Express/EJS/PostgreSQL application remains below as source. AWS deployment and recovery workflows are disabled. The verified Cloudflare portfolio is live. The approved AWS retirement is in progress; the former AWS sites are being removed.
 
 One shared JavaScript application for Solomon Rise & Care Association: public website, staff administration, and an installable offline field app.
 
-**Live team environment:** https://srca.3-06.is404.net · [Staff sign-in](https://srca.3-06.is404.net/login) · [Deployment record](docs/DEPLOYMENT.md). It is a working foundation with labeled sample projects; the remaining feature and course checks are listed below.
+**Former AWS team environment:** https://srca.3-06.is404.net. This is a historical assignment link; use the portfolio above. The original [deployment record](docs/DEPLOYMENT.md) is retained as course evidence.
 
 **Organization handoff:** [HANDOFF-README.md](HANDOFF-README.md) gives the transfer and student-access removal sequence. The canonical detailed guide is [docs/HANDOFF.md](docs/HANDOFF.md); Admins also have Settings → Handoff in the app. [Temporary live test login](docs/TEST-LOGIN.md) is a separately enabled, seven-day full-Admin exception; ordinary staff still use MFA.
 
